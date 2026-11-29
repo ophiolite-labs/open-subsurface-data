@@ -322,8 +322,11 @@ in `drive-chrome.mjs`); further laptop numbers come from the owner's own visits.
 | globe, North Dakota z6 | 924 ms | 113 ms | our files from the worker | 60 (60), longest 18 ms |
 
 Before (26 Nov, the same window, five clean visits): median 1729 ms, worst 2294 ms. After: median
-1465 ms, worst **4395 ms**. The line (worst of five clean first visits under 2 s, and a used profile
-under 2 s) is **not met** on this batch, and the laptop 2 s line stays a recorded known miss:
+1465 ms, worst **4395 ms**. Ruling 1's bar (worst of five clean first visits on the Mac under 2 s, and
+a used profile under 2 s) is **not met** on this batch. Ruling 15 (29 Nov) withdrew that bar: the line
+is now read from the controller's numbers (Chromium and WebKit, median and worst of five) and the
+owner's own manual first visits in Chrome and Safari, each under 2 s. Until then the laptop 2 s line
+stays a recorded known miss. What this batch shows:
 
 - The worst is the first visit after #111's deploy. Its first byte range of `outlines.pmtiles` (the
   archive's header) took 2845 ms (600 to 3445 ms); in the four visits after it the same range took
