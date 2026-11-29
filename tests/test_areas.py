@@ -122,12 +122,9 @@ def test_empty_areas_dir_writes_empty_index_and_no_record_key(tmp_path):
     assert not list(out.glob("areas-*.geojson"))
 
 
-def test_live_page_requests_none_of_the_new_files():
-    """First load unchanged (acceptance 8, the half this lane holds): the live page names no area file."""
-    for name in ("app.js", "index.html"):
-        p = paths.ROOT / "site" / name
-        if p.exists():
-            assert "areas" not in p.read_text(), name
+# test_live_page_requests_none_of_the_new_files is gone with the old front page (E53): app.js is the
+# map-and-list page, which reads data/areas-<kind>.json when a kind is drawn; its first load is held
+# under 1 MB by the budget test in tests/site/speed.test.mjs.
 
 
 # --- guards (acceptance 7 and the Codex findings) ------------------------------------------------------
