@@ -347,6 +347,18 @@ test('J7 opens a row and reads when, why at this level, and the starter project'
   await context.close();
 });
 
+test('J7 (E53) from an opened row\'s level badge, what the levels mean is one click away', async () => {
+  const { context, page, errors } = await open(NORTH_SEA);
+  await page.locator('#list > ul > li .title').first().click();
+  const badge = page.locator('#detail a.badges');
+  assert.equal(await badge.getAttribute('href'), 'how.html#levels');
+  await badge.click();
+  await page.waitForURL(/how\.html#levels$/);
+  assert.equal(await page.locator('#levels').innerText(), 'The levels');
+  await page.waitForFunction(() => { const r = document.getElementById('levels').getBoundingClientRect(); return r.top >= 60 && r.top < innerHeight; }, null, { timeout: 5000 });   // in view, below the bar
+  assert.deepEqual(errors, []);
+  await context.close();
+});
 test('J7 a click on a feature opens its row', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
   // a dot alone under the pointer, well inside the map; the pointer is in page coordinates

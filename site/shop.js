@@ -666,7 +666,7 @@
     d.innerHTML = `
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
-      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <span class="badges">${levelBadge(r)}</span> ${accessIcon(r.origin.access)}</p>
+      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What the levels mean">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
       <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${inBag(r.id)}"><span>${inBag(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
       <section class="when"><h3>When</h3><p>${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `</p><p class="stated">${esc(r.period.stated)}` : '') : 'Not stated by the publisher.'}</p></section>
@@ -681,7 +681,7 @@
       <section class="python"><h3>Read in Python</h3><pre><code>import json, urllib.request
 fc = json.load(urllib.request.urlopen("${esc(geo)}"))
 mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></pre></section>
-      <p class="how"><a href="how.html">What the levels mean</a></p>`;
+      <p class="how"><a href="how.html#levels">What the levels mean</a> · <a href="how.html#why">what each reason means</a></p>`;
     d.querySelector('.back').onclick = () => closeDetail();
     d.querySelector('.plus').onclick = () => toggleBag(r.id);
     d.hidden = false; $('list').hidden = true; d.scrollTop = 0;

@@ -179,3 +179,4 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
   .osd-ctrl button { height: 32px; padding: 0 8px; font-size: 12px; }
   .maplibregl-ctrl-bottom-left .osd-ctrl { max-width: calc(100vw - 130px); }
 }
+#detail a.badges { text-decoration: none; }   /* E53: the level badge leads to what the levels mean */
