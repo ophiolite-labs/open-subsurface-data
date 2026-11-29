@@ -48,3 +48,26 @@ filter and the row.
 **Ownership and dependencies.** Coding lane (surface), alone on `site/**` and `tests/site/**`
 while open. Paths: `site/**` (not `site/data/`), `tests/site/**`, `tests/fixtures/site/**`,
 `tools/shot.mjs`, `README.md`, `CONTRIBUTING.md`, `docs/program/evidence/e53/**`.
+
+**Amendments, 29 Nov 2026 (supervisor; OSD-D43, OSD-D44, E54).**
+
+- *Gate (OSD-D43, rule A).* The lane opens when J13 is lit and the journey passes whole. The
+  laptop "usable within 2 s" line is not part of the gate: it is a recorded known miss, shown
+  as such on `/status.html` (one sentence with the owner's two readings and the date), and stays
+  E50's work. Acceptance 4 is unchanged (not worse on the controller than before the switch).
+- *Words (OSD-D44), the lane's first commit.* No bag, basket, cart or shop words anywhere a
+  visitor reads: pages, titles, aria labels, the meta description, the Python file's comments,
+  README, `changes/**` titles. The words are those of OSD-D44. A test greps the built pages and
+  the golden Python file for the four words and fails on any. Internal ids, file names and test
+  names follow where the rename onto `index.html` touches them anyway; the charters keep the
+  family's working title. Extra paths for this: `src/osd/script.py` and its golden files
+  (comment wording only), `changes/**` titles.
+- *E54.* The one loader line for `foot.js` is carried through the renames; the foot line sits
+  inside the map's attribution. `site/sw.js` and `?measure=1` (E50) keep working at `/`; a
+  visitor whose browser holds the old page's worker and caches gets the new page on the first
+  visit after the switch (test with a profile that visited the old front page).
+- *Mac rule (owner, 26 Nov).* At most 6 browser openings a day on the owner's MacBook, one batch,
+  final numbers only; acceptance 4 is measured on the controller.
+- *Known and to be fixed in this lane:* with Names on, country names appear twice (ours and the
+  base map's).
+
