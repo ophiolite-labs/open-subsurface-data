@@ -4,7 +4,12 @@ A verified catalogue of open subsurface datasets (wells, seismic, horizons, prod
 shown on one map, retrievable with one manifest, and readable by [Ophiolite](https://ophiolite.dev)
 and by any tool that reads GeoJSON or STAC.
 
-Status: scaffold, 23 October 2026. Nine records, placeholder outlines, verifier at level L1.
+[opensubsurfacedata.org](https://opensubsurfacedata.org) opens on a map and a list: move the map and
+the list is the datasets in view; search, filter, open a row to read when, why at this level and how
+it is obtained; select the datasets you want and get the data as a Python file or a file list. Every
+dataset's level and last check are on [the status page](https://opensubsurfacedata.org/status.html).
+
+![The front page: the list of datasets in view beside the map](docs/program/evidence/e53/front-desktop.png)
 
 ## What "verified" means
 
@@ -27,7 +32,7 @@ records/<publisher>/<dataset>.yaml   facts about the dataset as published (schem
 outlines/<publisher>__<dataset>.geojson  outlines in WGS84 (schema/outline.schema.json)
 schema/                              the three contracts: record, verification, outline
 src/osd/                             tools: validate, verify, build, status
-site/                                the map (static, MapLibre, no server)
+site/                                the front page: map and list (static, MapLibre, no server)
 build/                               generated: catalog/ (published) and verification/ (per record)
 docs/                                ARCHITECTURE.md, ENGINEERING.md, program/ (queue and charters)
 ```
