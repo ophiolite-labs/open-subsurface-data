@@ -298,6 +298,48 @@ the published page once the cuts are merged. The owner capped the Chrome windows
 MacBook at six a day, in one batch: the six of 26 Nov were the next-day return visit and the five
 runs above, so the after batch runs on a later day.
 
+### 29 Nov 2026: the after batch on the MacBook (#111 published)
+
+Chrome 158 on the owner's MacBook (M1 Pro, Metal), the owner's window (1860 x 1173 inner, 2x), the
+published page at the note's address, `drive-chrome.mjs`. Six window openings, 13:57-13:59 UTC, back
+to back: five clean first visits, each in a new temporary profile, and one visit in a used profile
+(the disk cache and connections of four other sites, opened first: an encyclopedia article, two news
+front pages, a code host's explore page; no extensions), in which the return visit and the two globe
+views rode on the same window. The count was capped by the owner: six a day on 26 Nov, and from
+29 Nov, after this batch, three automated openings a day across all lanes with no loops (the guard
+in `drive-chrome.mjs`); further laptop numbers come from the owner's own visits.
+
+| visit | usable | list | at first idle | pictures a second (display) |
+|---|---|---|---|---|
+| clean 1 | **4395 ms** | 3579 ms | 32 req, 407 kB | 60 (60) |
+| clean 2 | 1319 ms | 517 ms | 32 req, 407 kB | 60 (60) |
+| clean 3 | 1326 ms | 488 ms | 32 req, 407 kB | 60 (60) |
+| clean 4 | 1537 ms | 659 ms | 32 req, 407 kB | 60 (60) |
+| clean 5 | 1465 ms | 508 ms | 32 req, 407 kB | 60 (60) |
+| used profile | 1275 ms | 477 ms | 33 req, 412 kB | 60 (60) |
+| its return visit (same window) | 566 ms | 130 ms | 0 bytes of our files from the network | 60 (60) |
+| globe, first view (z3.3) | 2350 ms | 115 ms | our files from the worker | 60 (60), longest 18 ms |
+| globe, North Dakota z6 | 924 ms | 113 ms | our files from the worker | 60 (60), longest 18 ms |
+
+Before (26 Nov, the same window, five clean visits): median 1729 ms, worst 2294 ms. After: median
+1465 ms, worst **4395 ms**. The line (worst of five clean first visits under 2 s, and a used profile
+under 2 s) is **not met** on this batch, and the laptop 2 s line stays a recorded known miss:
+
+- The worst is the first visit after #111's deploy. Its first byte range of `outlines.pmtiles` (the
+  archive's header) took 2845 ms (600 to 3445 ms); in the four visits after it the same range took
+  15-42 ms, and every other file was as fast as theirs. Everything that waits on the outlines (the
+  list, the base map's labels after it) moved by the same ~2.9 s. That is Pages' CDN serving a range
+  of a just-deployed file for the first time from this place: the 4.8 s caveat of 25 Nov, now seen
+  on one file. It is not in our code, and a cut on our side cannot remove it; a first visitor right
+  after a deploy meets it.
+- Without that visit the four clean visits are 1319-1537 ms and the used profile 1275 ms, all with
+  more than 460 ms to spare.
+- The return visit took nothing of ours from the network (the worker, OSD-D40). The globe holds the
+  display's 60 a second at both views on this laptop (measurement 4; the controller's 11 a second is
+  its software rendering).
+
+The JSONs are kept outside the repository (`~/.local/share/osd-program/e50-keep/e50-after-*.json`).
+
 ### Measurement 4, the globe with every well: the method, and the controller's numbers
 
 What is measured: the measuring mode's line 2 (pictures a second over the scripted drag and zoom,

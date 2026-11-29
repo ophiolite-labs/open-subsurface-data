@@ -3,7 +3,9 @@
 // the site is served from this checkout (tests/site/harness.mjs: Pages' validators and byte ranges) and
 // the server's log says what crossed the network. One browser, on the controller:
 //
-//   node docs/program/evidence/e50/return-visit.mjs [--browser webkit|chromium] [--wait-min 11]
+//   node docs/program/evidence/e50/return-visit.mjs [--browser webkit|chromium] [--wait-min 11] [--profile DIR]
+//
+// --profile keeps the browser's storage on disk in DIR (as Safari does) instead of in memory; remove DIR after.
 //
 // Visit 1: the note's address (z5 over 57/3), the window of the owner's Safari (850 x 929 at 2x).
 // After --wait-min minutes, in the same profile: visit 2 at the address the owner's return visit had
@@ -12,11 +14,12 @@ import { chromium, webkit } from 'playwright';
 import { serve } from '../../../../tests/site/harness.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const BROWSER = arg('browser', 'webkit'), WAIT = Number(arg('wait-min', '11'));
+const BROWSER = arg('browser', 'webkit'), WAIT = Number(arg('wait-min', '11')), PROFILE = arg('profile', '');
 const log = [], server = await serve({ log });
-const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
+const kind = BROWSER === 'webkit' ? webkit : chromium, window_ = { viewport: { width: 850, height: 929 }, deviceScaleFactor: 2 };
+const browser = PROFILE ? null : await kind.launch();
+const context = PROFILE ? await kind.launchPersistentContext(PROFILE, window_) : await browser.newContext(window_);
 try {
-  const context = await browser.newContext({ viewport: { width: 850, height: 929 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
   const visit = async (label, hash) => {
     const from = log.length;
@@ -44,4 +47,4 @@ try {
   await probe(`after ${WAIT} min`);
   await visit(`visit 2, +${WAIT} min, the owner's drifted address`, 'map=4.00/57.0000/3.0000');
   await visit('visit 3, the note\'s address', 'map=5.00/57.0000/3.0000');
-} finally { await browser.close(); server.close(); }
+} finally { await context.close(); if (browser) await browser.close(); server.close(); }
