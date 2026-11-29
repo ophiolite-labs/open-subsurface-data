@@ -53,13 +53,19 @@ licence file, `source.sha256` is the digest of the licences as read (the feature
 | File | Source | Licence (as read) | CC0 | Credit line | Terms read |
 |---|---|---|---|---|---|
 | `licence/no.geojson` | Sodir, Norway: <https://factmaps.sodir.no/api/rest/services/Factmaps/FactMapsWGS84/FeatureServer/616> (production licences, current: `prlStatus` ACTIVE), block names from layers 615 and 802; terms <https://data.norge.no/nlod/en/2.0> (Sodir's open-data page names NLOD 2.0) | Norwegian Licence for Open Government Data (NLOD) 2.0; any purpose; no sub-licensing; changes must be indicated (outlines simplified by Open Subsurface Data) | no | Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Norwegian Offshore Directorate | 25 Nov 2026 (Sodir page via archive copy of 23 Jun 2025; live page awaits a browser check, owner action 140) |
+| `licence/gb.geojson` | NSTA, United Kingdom: <https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/UKCS%20offshore%20petroleum%20licence%20blocks%20WGS84/FeatureServer/0> (UKCS offshore) and <https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/England%20onshore%20petroleum%20licence%20blocks%20WGS84/FeatureServer/0> (England onshore), one row per licence and block, the rows of one `LICREF` dissolved, block names `BLOCKREF` (current: `LICSTATUS` Extant); both items' licence is the "NSTA Open User Licence", which links to the terms <https://www.nstauthority.co.uk/media/u51lhvio/nsta-user-agreeement-june-2023.pdf> | NSTA User Agreement (June 2023): copy, publish, adapt, "exploit the Information non-commercially"; attribution statement required. **Non-commercial use only; not for reuse in commercial products** (OSD-D38: this site is a non-commercial display) | no | Contains information provided by the North Sea Transition Authority and/or other third parties. | 25 Nov 2026; re-opened 26 Nov 2026 |
 | `licence/us.geojson` | BOEM, United States offshore: <https://gis.boem.gov/arcgis/rest/services/BOEM_BSEE/MMC_Layers/MapServer/15> (oil and gas leases, current: `LEASE_STATUS_CD` PROD, PRIMRY, UNIT, SOP, DSO, OPERNS; the 34 renewable-energy leases, RENACV, left out), the block on the lease row (`ACLABS`); NAD83 geographic, drawn as served; terms <https://www.boem.gov/about-boem/disclaimer-liability-and-endorsement> | Public information, "may be distributed or copied"; credit requested | yes | Leases: Bureau of Ocean Energy Management (BOEM), MarineCadastre.gov; simplified, not official | 25 Nov 2026 |
 
 NLOD 2.0 §2, as read: "The licensee, subject to the limitations that follow from this licence, may use the
 information for any purpose and in all contexts, by: copying the information and distributing the information
 to others, modifying the information and/or combining the information with other information, and copying and
 distributing such changed or combined information." BOEM, as read (disclaimer page): the information is public and "may be distributed or copied";
-"Use of appropriate byline/photo/image credit is requested." The United Kingdom (NSTA) is held (non-commercial
-grant; OSD-D38). BLM onshore leases (MLRS) are not drawn: 32,406 of its 466,838 cases are "Authorized"; a
+"Use of appropriate byline/photo/image credit is requested." NSTA User Agreement (June 2023), as read on
+26 Nov 2026: "You are free to: copy, publish, distribute and transmit the Information; adapt the Information;
+exploit the Information non-commercially." and "You must (where you do any of the above): acknowledge the source
+of the Information by including the following attribution statement: Contains information provided by the North
+Sea Transition Authority and/or other third parties." The owner ruled this site a non-commercial display
+(OSD-D38, 26 Nov 2026): the UK outlines are drawn here, and the ruling does not cover commercial reuse of
+`gb.geojson`, by Ophiolite or anyone. BLM onshore leases (MLRS) are not drawn: 32,406 of its 466,838 cases are "Authorized"; a
 sample page of 2,000 simplified at 100 m measures 754 bytes a lease, about 24 MB for all, over the 5 MB a
 country may add (E51 stop rule; `docs/program/evidence/e51/slice3-us-read.md`).

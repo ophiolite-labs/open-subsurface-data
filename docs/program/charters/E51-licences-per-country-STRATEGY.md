@@ -55,7 +55,7 @@ main. `make check` never runs it or `osd areas read` (test).
 | 3 empty, failed, shrunken reads | `test_empty_read_leaves_the_file`, `test_http_error_leaves_the_file`, `test_a_fifth_missing_is_read`, `test_more_than_a_fifth_missing_is_refused`, `test_same_count_other_ids_is_refused` |
 | 3, F14 guards | `test_refused_reads_leave_the_file` (8 cases), `test_validate_refuses_a_licence_file_not_in_sources_md`, `test_unchanged_read_leaves_the_file` |
 | 4 the count, blocks, 26 licences | `test_licence_holding_a_well_is_written_and_the_other_not`, `test_record_blocks_are_its_licences_blocks`, `test_26_licences_give_no_block_list` |
-| 5 real numbers | `test_real_norway_licences_hold_datasets` (full build), numbers in the PR body |
+| 5 real numbers | `test_real_licences_hold_datasets` (full build), numbers in the PR body |
 | 7 the workflow | `test_workflow_never_pushes_main_and_states_its_permissions`, `test_pr_and_issue_texts`; a dry run on this pull request |
 | 8 offline, size | `test_check_never_reads_regulators`, `test_real_licence_file_under_5_mb`; `make check` timed |
 
@@ -110,3 +110,31 @@ file keeps its shape and content.
 | 6 no Licences part without licence data | `J8 switches Countries / Provinces / Basins: ...` (three parts) |
 | the first load holds no licence index; bytes before and after | `budget: the first load ...` (real catalogue); numbers in the PR |
 | the per-kind files | `tests/test_areas_read.py::test_each_kind_has_its_own_index_file_equal_to_areas_json` |
+
+## United Kingdom: NSTA, non-commercial (OSD-D38), 29 Nov 2026
+
+**Read.** NSTA ArcGIS Online, "UKCS offshore petroleum licence blocks WGS84" and "England onshore petroleum
+licence blocks WGS84" FeatureServer/0. Both are under the same NSTA User Agreement (June 2023), so England is
+read too. There is one row per licence and block (698 + 193 rows, 345 + 75 licences, all `LICSTATUS` Extant).
+The licence is `LICREF`, the block is `BLOCKREF` on the row, and `edition` is the latest `BLCKSTRTDT` of the licence's
+rows.
+
+**Contract changes, small (schema unchanged).**
+- `service` may be a list of addresses, read in turn, but only with `blocks: {field}`.
+- `licences.dissolve: true` dissolves the rows of one id within one service (`osd.areas.dissolve`: shared edges
+  cancel after a split at T-junctions; the rest chains into rings).
+- Without `dissolve`, a second row of the same id is refused as before.
+- Refused, and the committed file is kept: the same id from two services; a block row without its block name; a
+  block row without a polygon; rows whose boundary does not close ("its block rows do not dissolve").
+
+**Scope.** `gb.geojson` is outside the CC0 dedication. The scope limit "non-commercial use only under the NSTA
+User Agreement (June 2023); not for reuse in commercial products" is in `gb.yaml`, `SOURCES.md` and `README.md`.
+
+| Acceptance | Test (`tests/test_areas_read.py`) |
+|---|---|
+| 2 golden NSTA file: two services, pages, block rows dissolved, T-junction, Surrendered left out | `test_nsta_read_dissolves_block_rows_into_the_golden_file` |
+| 3 guards | `test_nsta_refused_reads_leave_the_file` (onshore not answering, a licence in both services, a block row without a name, rows that do not close), `test_rows_of_one_licence_without_dissolve_are_refused` |
+| dissolve | `test_dissolve_cancels_shared_edges_and_splits_at_t_junctions` |
+| 5 real numbers | `test_real_licences_hold_datasets` (full build: NO and GB hold datasets), numbers in `evidence/e51/slice-gb-read.md` |
+| 8 real file, sizes, non-commercial | `test_real_gb_file_valid_non_commercial_and_all_under_10_mb` |
+| 7 the workflow reads `no us gb` | `test_workflow_never_pushes_main_and_states_its_permissions`; a dry run on this pull request |

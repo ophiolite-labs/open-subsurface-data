@@ -3,6 +3,7 @@
 the guards that keep the committed file, the count and records[].blocks, the workflow. No network."""
 
 import copy
+import itertools
 import json
 import shutil
 from datetime import UTC, datetime
@@ -278,10 +279,10 @@ def test_real_licence_file_under_5_mb_and_valid(tmp_path):
     assert doc["source"]["url"].endswith("/FeatureServer/616") and len(doc["features"]) > 400
 
 
-def test_real_norway_licences_hold_datasets(full_build):
+def test_real_licences_hold_datasets(full_build):
     index = json.loads((full_build / "areas.json").read_text())
     held = index["kinds"]["licence"]["areas"]
-    assert held and all(a["area_id"].startswith("NO:") for a in held)
+    assert {a["area_id"][:3] for a in held} == {"NO:", "GB:"}   # no United States lease holds one yet (slice 3)
     recs = json.loads((full_build / "records.json").read_text())["records"]
     assert any(r.get("blocks") for r in recs)
 
@@ -317,7 +318,7 @@ def test_workflow_never_pushes_main_and_states_its_permissions():
     assert on["schedule"][0]["cron"].split()[2:] == ["*", "*", "1"]   # weekly
     assert wf["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
     assert "push origin main" not in text and "git push" in text and "HEAD:refs/heads/areas-read" in text
-    assert "uv run osd areas read no" in text
+    assert "uv run osd areas read no us gb " in text
 
 
 def test_pr_and_issue_texts(adir):
@@ -428,3 +429,108 @@ def test_real_us_file_under_5_mb_and_valid(tmp_path):
     assert doc["source"]["url"].endswith("/MapServer/15") and len(doc["features"]) > 1500
     total = sum(p.stat().st_size for p in (paths.AREAS_DIR / "licence").glob("*.geojson"))
     assert total < 10_000_000   # acceptance 8: the licence files of all countries together
+
+
+# --- the United Kingdom (NSTA): one row per licence and block, dissolved; two services; non-commercial ---------
+
+NSTA = "https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/"
+NSTA_OFF = NSTA + "UKCS%20offshore%20petroleum%20licence%20blocks%20WGS84/FeatureServer"
+NSTA_ON = NSTA + "England%20onshore%20petroleum%20licence%20blocks%20WGS84/FeatureServer"
+
+
+def nsta() -> dict:
+    return json.loads((LIC / "nsta.json").read_text())
+
+
+def serve_nsta(layers: dict, fail: str | None = None):
+    """The two NSTA services, each answered by `serve` from its part of the fixture."""
+    parts = {NSTA_OFF: serve(layers["offshore"], fail, NSTA_OFF), NSTA_ON: serve(layers["onshore"], fail, NSTA_ON)}
+
+    def get(url: str) -> bytes:
+        return next(g for s, g in parts.items() if url.startswith(s + "/"))(url)
+    return get
+
+
+@pytest.fixture
+def gbdir(tmp_path) -> Path:
+    (tmp_path / "licence").mkdir()
+    shutil.copy(paths.AREAS_DIR / "licence" / "gb.yaml", tmp_path / "licence" / "gb.yaml")
+    return tmp_path
+
+
+def read_gb(gbdir: Path, layers: dict | None = None, fail: str | None = None) -> dict:
+    return areas.read_to_file("gb", serve_nsta(layers or nsta(), fail), TODAY, gbdir)
+
+
+def test_nsta_read_dissolves_block_rows_into_the_golden_file(gbdir):
+    s = read_gb(gbdir)
+    assert s["status"] == "written" and (s["before"], s["after"]) == (0, 3)
+    assert (gbdir / "licence" / "gb.geojson").read_bytes() == (LIC / "gb.geojson").read_bytes()
+    doc = json.loads((LIC / "gb.geojson").read_text())
+    assert [f["properties"] for f in doc["features"]] == [
+        {"area_id": "GB:P90", "name": "P90", "country": "GB", "blocks": ["16/16", "16/21a", "16/22"]},
+        {"area_id": "GB:P2629", "name": "P2629", "country": "GB", "blocks": ["9/3"]},
+        {"area_id": "GB:PEDL1", "name": "PEDL1", "country": "GB", "blocks": ["SK56a", "SK66"]}]
+    p90 = doc["features"][0]["geometry"]   # three blocks, one with a T-junction: one ring, the outer rectangle
+    assert p90["type"] == "Polygon" and len(p90["coordinates"]) == 1
+    assert sorted(map(tuple, p90["coordinates"][0][:-1])) == [(1.0, 57.0), (1.0, 58.0), (2.0, 57.0), (2.0, 58.0)]
+    assert "P777" not in (gbdir / "licence" / "gb.geojson").read_text()   # surrendered: not current
+    assert doc["source"]["credit"] == "Contains information provided by the North Sea Transition Authority and/or other third parties."
+    assert "non-commercial use only; not for reuse in commercial products" in doc["source"]["licence"]
+
+
+def _nsta_break(case: str, layers: dict) -> None:
+    off, on = layers["offshore"]["0"]["features"], layers["onshore"]["0"]["features"]
+    if case == "a licence in both services":
+        on[0]["attributes"]["LICREF"] = "P90"
+    elif case == "a block row without a name":
+        off[1]["attributes"]["BLOCKREF"] = " "
+    elif case == "block rows that do not close":
+        off[1]["geometry"]["rings"][0].pop()
+
+
+@pytest.mark.parametrize(("case", "says"), [("onshore not answering", "not read whole"),
+                                            ("a licence in both services", "read from two services"),
+                                            ("a block row without a name", "a block row without BLOCKREF"),
+                                            ("block rows that do not close", "do not dissolve")])
+def test_nsta_refused_reads_leave_the_file(gbdir, case, says):
+    assert read_gb(gbdir)["status"] == "written"
+    before = (gbdir / "licence" / "gb.geojson").read_bytes()
+    layers = nsta()
+    _nsta_break(case, layers)
+    s = read_gb(gbdir, layers, fail="England" if case == "onshore not answering" else None)
+    assert s["status"] == "refused" and says in s["finding"], s
+    assert (gbdir / "licence" / "gb.geojson").read_bytes() == before
+
+
+def test_rows_of_one_licence_without_dissolve_are_refused(gbdir):
+    p = gbdir / "licence" / "gb.yaml"
+    p.write_text(p.read_text().replace("dissolve: true", "dissolve: false"))
+    assert "'P90' (P90) read twice" in read_gb(gbdir)["finding"]
+
+
+def test_dissolve_cancels_shared_edges_and_splits_at_t_junctions():
+    a = [[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]
+    b = [[1, 0], [1, 1], [2, 1], [2, 0], [1, 0]]
+    top = [[0, 1], [0, 2], [2, 2], [2, 1], [0, 1]]   # its south edge spans a's and b's north edges
+    far = [[5, 5], [5, 6], [6, 6], [6, 5], [5, 5]]
+    rings = areas.dissolve([a, b, top, far])
+    assert len(rings) == 2 and sorted(abs(geometry_area(r)) for r in rings) == [1.0, 4.0]
+    assert [1, 1] not in [q for r in rings for q in r], "the corner inside the union is gone (top's edge split there)"
+
+
+def geometry_area(r: list) -> float:
+    return sum(p[0] * q[1] - q[0] * p[1] for p, q in itertools.pairwise(r)) / 2
+
+
+def test_real_gb_file_valid_non_commercial_and_all_under_10_mb(tmp_path):
+    gb = paths.AREAS_DIR / "licence" / "gb.geojson"
+    assert gb.stat().st_size < 5_000_000
+    d = licence_only(tmp_path)
+    shutil.copy(gb, d / "licence" / "gb.geojson")
+    assert areas.validate_areas(d) == []
+    doc = json.loads(gb.read_text())
+    assert "non-commercial use only" in doc["source"]["licence"] and len(doc["features"]) > 300
+    assert "non-commercial use only" in (paths.AREAS_DIR / "SOURCES.md").read_text().lower()
+    total = sum(p.stat().st_size for p in (paths.AREAS_DIR / "licence").glob("*.geojson"))
+    assert total < 10_000_000   # acceptance 8: the licence files of the three countries together
