@@ -2,7 +2,7 @@
  "changes": [
   {
    "date": "2026-11-26",
-   "title": "Find datasets in the shop, with a list that follows the map.",
+   "title": "Find datasets on the map, with a list that follows it.",
    "link": "/shop.html",
    "pr": 91
   },

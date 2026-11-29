@@ -77,7 +77,7 @@ def test_without_git_or_the_variable_no_build_json_and_the_build_succeeds(tmp_pa
 
 # ---- Acceptance 3: a bad entry refuses the build with the file name -----------------------------------
 
-GOOD = {"date": "2026-11-26", "title": "Find datasets in the shop.", "link": "/shop.html", "pr": 91}
+GOOD = {"date": "2026-11-26", "title": "Find datasets on the map.", "link": "/shop.html", "pr": 91}
 
 
 def bad_dir(tmp_path, doc: dict) -> Path:

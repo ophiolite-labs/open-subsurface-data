@@ -1,6 +1,6 @@
 Open Subsurface Data: worth opening today (2026-11-26)
 
-- Find datasets in the shop, with a list that follows the map.
+- Find datasets on the map, with a list that follows it.
   https://opensubsurfacedata.org/shop.html
 - Read a dataset in Python with one line.
   https://opensubsurfacedata.org/how.html#card-python
