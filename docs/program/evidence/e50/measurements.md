@@ -343,6 +343,48 @@ stays a recorded known miss. What this batch shows:
 
 The JSONs are kept outside the repository (`~/.local/share/osd-program/e50-keep/e50-after-*.json`).
 
+### 29 Nov 2026: a return visit after days (ruling 16), on the controller in WebKit
+
+The owner's Safari visit three days after the last took 3977 ms to the list, with `records.json` from
+the worker and every tile range from the network. `return-days.mjs` makes that visit in Playwright's
+WebKit (850 x 929 at 2x):
+- the worker is stopped: the browser is closed and opened again on the same on-disk profile;
+- the worker's caches are kept;
+- the HTTP cache has expired: every answer is `max-age=0`;
+- every answer waits 40 ms, a laptop's round trip to Pages.
+
+Each return visit follows its own first visit, three rounds, the order rotated. Medians in ms:
+
+| return visit after days | list: first → return | usable: first → return | outlines header ends | bodies of our files from the server |
+|---|---|---|---|---|
+| files unchanged | 883 → 730 | 1851 → 1763 | 485 → 453 | 41 → **0** |
+| a deploy in between | 861 → **955** | 1836 → **1961** | 478 → **593** | 41 → **41** |
+| unchanged, with the three fetch preloads of before #111 | 873 → 641 | 1828 → 1707 | 509 → 419 | 41 → 0 |
+| a deploy in between, with the preloads | 857 → **947** | 1815 → **1855** | 495 → **594** | 41 → **41** |
+
+What this shows:
+
+- **A deploy throws the worker's cache away.** GitHub Pages gives every published file the deploy's
+  time: on 29 Nov all of `data/` carried 13:56 UTC, the publish of #111. The ETag (time and size)
+  and Last-Modified change with every push to main, a markdown-only one included. Four were
+  published on 29 Nov between 13:52 and 14:03 UTC. The worker tells "the same file" by time and size,
+  so after any deploy it takes every file as changed and fetches every range again.
+- **That return visit is slower than a first visit.** About 100 ms to the list. Before an archive's
+  first range the worker waits for its `HEAD`, then fetches the range: one extra round trip in series.
+  Then it deletes the old cache and keeps the new one. That is a defect of the cache design, but a
+  small one: it is not the owner's 4 s.
+- **`records.json` "no body"** is the worker's copy from the last visit. After a deploy that copy is
+  one build behind until the next visit (stale-while-revalidate).
+- **Where the owner's 4 s most likely went.** The visit fell in that hour of deploys, before #111 was
+  on the page. On the first visit after a deploy, Pages' CDN served the first range of
+  `outlines.pmtiles` in 2845 ms (this lane's Mac visit at 13:57 UTC, above); the next four took
+  15-42 ms. A deploy also makes every range a network range, so each one can meet that cold CDN. The
+  view was the widest of the three visits, z2 with 99 datasets in the list. The controller cannot
+  reproduce a cold CDN; the owner's visit time in UTC would settle it.
+- **The amber "stale" badge on every row** is not the cache. Every record's `checked_at` on the live
+  site is 28 Oct (235 records) or 31 Oct (2). The badge appears after 30 days, which for 28 Oct is
+  27 Nov: the verify workflow has not refreshed the records' check date for a month.
+
 ### Measurement 4, the globe with every well: the method, and the controller's numbers
 
 What is measured: the measuring mode's line 2 (pictures a second over the scripted drag and zoom,
