@@ -12,7 +12,7 @@
 //   deploy     a deploy in between: GitHub Pages gives every file the deploy's time (Last-Modified and
 //              the ETag's first half; seen 29 Nov: all of data/ at 13:56, #111's publish), so the
 //              worker sees every file as changed
-//   same+pre, deploy+pre   the same with shop.html's three fetch preloads, as the page was before #111
+//   same+pre, deploy+pre   the same with the page's three fetch preloads, as the page was before #111
 //              (the owner's visit)
 // The server answers after --rtt ms (a round trip to Pages from a laptop), from this checkout's site/.
 import { webkit } from 'playwright';
@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
   try {
     if (!file.startsWith(SITE)) throw new Error('outside');
     let body = await readFile(file);
-    if (p === '/shop.html' && st.preload) body = Buffer.from(String(body).replace(/(<link rel="preload"[^\n]*pmtiles\.js[^\n]*>)/, `$1\n${PRELOADS}`));
+    if (p === '/index.html' && st.preload) body = Buffer.from(String(body).replace(/(<link rel="preload"[^\n]*pmtiles\.js[^\n]*>)/, `$1\n${PRELOADS}`));
     const mtime = Math.floor((await stat(file)).mtimeMs / 1000) + st.shift;
     const v = { etag: `"${mtime.toString(16)}-${body.length.toString(16)}"`, 'last-modified': new Date(mtime * 1000).toUTCString(), 'cache-control': 'max-age=0' };
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
@@ -61,7 +61,7 @@ const server = createServer(async (req, res) => {
   } catch { st.log.push({ t, method: req.method, path: p, status: 404, bytes: 0 }); res.writeHead(404).end(); }
 });
 await new Promise(ok => server.listen(0, '127.0.0.1', ok));
-const URL_ = `http://127.0.0.1:${server.address().port}/shop.html?measure=1#${HASH}`;
+const URL_ = `http://127.0.0.1:${server.address().port}/?measure=1#${HASH}`;
 
 async function visit(profile, label) {
   const context = await webkit.launchPersistentContext(profile, { viewport: { width: 850, height: 929 }, deviceScaleFactor: 2 });

@@ -13,7 +13,7 @@ import { writeFileSync } from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const BROWSER = arg('browser', 'chromium');
-const URL_ = arg('url', 'https://opensubsurfacedata.org/shop.html?measure=1#map=5.00/57.0000/3.0000');
+const URL_ = arg('url', 'https://opensubsurfacedata.org/?measure=1#map=5.00/57.0000/3.0000');
 const OUT = arg('out', `build/e50-phone-list-${BROWSER}`);
 const browser = await (BROWSER === 'webkit' ? webkit : chromium).launch();
 try {

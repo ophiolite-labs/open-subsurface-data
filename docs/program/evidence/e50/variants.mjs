@@ -30,7 +30,7 @@ import { dirname } from 'node:path';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const BROWSER = arg('browser', 'chromium'), RUNS = Number(arg('runs', '3'));
 const VARIANTS = arg('variants', 'base,no-sw,no-areas,neither').split(',');
-const URL_ = arg('url', 'https://opensubsurfacedata.org/shop.html?measure=1#map=5.00/57.0000/3.0000');
+const URL_ = arg('url', 'https://opensubsurfacedata.org/?measure=1#map=5.00/57.0000/3.0000');
 const OUT = arg('out', `build/e50-variants-${BROWSER}.json`);
 const SITE = new URL(URL_).origin;
 
@@ -86,7 +86,7 @@ try {
     const context = await browser.newContext(options);
     if (v === 'no-sw' || v === 'neither') await context.addInitScript(noSw);
     if (v === 'no-areas' || v === 'neither') await context.addInitScript(noAreas);
-    if (v === 'routed' || v === 'no-preload') await context.route(u => u.pathname.endsWith('/shop.html'), async route => {
+    if (v === 'routed' || v === 'no-preload') await context.route(u => (u.pathname.endsWith('/') || u.pathname.endsWith('/index.html')), async route => {
       const res = await route.fetch(), html = await res.text();
       await route.fulfill({ response: res, body: v === 'routed' ? html : html.split('\n').filter(l => !/rel="preload"[^>]*as="fetch"/.test(l)).join('\n') }); });
     for (const kind of ['first', 'return']) {

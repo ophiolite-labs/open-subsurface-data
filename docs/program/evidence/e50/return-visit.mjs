@@ -24,7 +24,7 @@ try {
   const visit = async (label, hash) => {
     const from = log.length;
     await page.goto('about:blank');
-    await page.goto(server.url + 'shop.html?measure=1#' + hash);
+    await page.goto(server.url + '?measure=1#' + hash);
     const r = await page.evaluate(() => window.osdMeasure.done, null, { timeout: 240000 });
     const controlled = await page.evaluate(() => !!navigator.serviceWorker.controller);
     await page.waitForTimeout(3000);
@@ -34,8 +34,8 @@ try {
     console.log(`${label} (${hash}): usable ${r.idleMs} ms, view z${r.view.zoom}, controlled ${controlled}; ` +
       `from the server: ${JSON.stringify(by)}; zoom back ${JSON.stringify(r.zoomOutBack.back.files)}`);
   };
-  // What the worker holds, read from a page of the site that is not the shop (shop.css).
-  const probe = async label => { await page.goto(server.url + 'shop.css');
+  // What the worker holds, read from a page of the site that is not the map (robots.txt).
+  const probe = async label => { await page.goto(server.url + 'robots.txt');
     const s = await page.evaluate(async () => { const keys = await caches.keys(), reg = await navigator.serviceWorker.getRegistration();
       let entries = 0; for (const k of keys) entries += (await (await caches.open(k)).keys()).length;
       return { caches: keys.length, entries, names: keys.map(k => k.split('|').slice(1).join('|')), worker: reg ? (reg.active ? reg.active.state : 'no active') : 'none' }; });

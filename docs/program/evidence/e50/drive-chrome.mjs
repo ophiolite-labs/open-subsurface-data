@@ -8,7 +8,7 @@
 //
 // Limited by the owner to 3 openings a day across all lanes (the guard below); never run it in a loop.
 // It opens a Chrome window on the Mac (the Mac's own GPU), opens URL (default the published
-// /shop.html?measure=1#map=5.00/57.0000/3.0000), waits for the measuring mode's numbers
+// /?measure=1#map=5.00/57.0000/3.0000), waits for the measuring mode's numbers
 // (window.osdMeasure.done), adds the browser's own GPU line, writes them as JSON and closes Chrome.
 // --keep leaves the profile on the Mac for the return visit (measurement 2: run again with the same
 // --profile after more than ten minutes and the next day); without it the profile is removed.
@@ -36,7 +36,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 const flag = k => process.argv.includes('--' + k);
 const HOST = arg('host', 'macbook');
 const SERVE = arg('serve') && resolve(arg('serve')), SERVE_PORT = 8766, MAX_AGE = Number(arg('max-age', '600'));
-const URL_ = arg('url', `${SERVE ? `http://127.0.0.1:${SERVE_PORT}` : 'https://opensubsurfacedata.org'}/shop.html?measure=1#map=5.00/57.0000/3.0000`);
+const URL_ = arg('url', `${SERVE ? `http://127.0.0.1:${SERVE_PORT}` : 'https://opensubsurfacedata.org'}/?measure=1#map=5.00/57.0000/3.0000`);
 const PROFILE = arg('profile', '/tmp/osd-e50-chrome');
 const PORT = Number(arg('port', '9333'));
 const OUT = arg('out', `build/e50-chrome-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
