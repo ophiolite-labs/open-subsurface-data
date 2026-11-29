@@ -1,0 +1,332 @@
+{
+ "README": "E51 United Kingdom fixture: NSTA's two 'petroleum licence blocks WGS84' layers (layer 0 of each service), one row per licence and block, maxRecordCount 2 so every read pages. P90's three blocks dissolve into one rectangle (16/16's south edge meets two blocks: the split at 1.5); P777 is surrendered (not read); PEDL1 is onshore.",
+ "offshore": {
+  "0": {
+   "description": {
+    "name": "PETROLEUM_LICENCES_BLOCKS_WGS84_PROD_A",
+    "type": "Feature Layer",
+    "maxRecordCount": 2,
+    "objectIdField": "OBJECTID",
+    "geometryType": "esriGeometryPolygon",
+    "advancedQueryCapabilities": {
+     "supportsPagination": true
+    },
+    "spatialReference": {
+     "wkid": 4326,
+     "latestWkid": 4326
+    },
+    "fields": [
+     {
+      "name": "OBJECTID",
+      "type": "esriFieldTypeOID"
+     },
+     {
+      "name": "LICREF",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "BLOCKREF",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "LICSTATUS",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "BLCKSTRTDT",
+      "type": "esriFieldTypeDate"
+     }
+    ]
+   },
+   "features": [
+    {
+     "attributes": {
+      "OBJECTID": 1,
+      "LICREF": "P90",
+      "BLOCKREF": "16/21a",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         1.0,
+         57.0
+        ],
+        [
+         1.0,
+         57.5
+        ],
+        [
+         1.5,
+         57.5
+        ],
+        [
+         1.5,
+         57.0
+        ],
+        [
+         1.0,
+         57.0
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "OBJECTID": 2,
+      "LICREF": "P90",
+      "BLOCKREF": "16/22",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         1.5,
+         57.0
+        ],
+        [
+         1.5,
+         57.5
+        ],
+        [
+         2.0,
+         57.5
+        ],
+        [
+         2.0,
+         57.0
+        ],
+        [
+         1.5,
+         57.0
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "OBJECTID": 3,
+      "LICREF": "P90",
+      "BLOCKREF": "16/16",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1769817600000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         1.0,
+         57.5
+        ],
+        [
+         1.0,
+         58.0
+        ],
+        [
+         2.0,
+         58.0
+        ],
+        [
+         2.0,
+         57.5
+        ],
+        [
+         1.0,
+         57.5
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "OBJECTID": 4,
+      "LICREF": "P2629",
+      "BLOCKREF": "9/3",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         1.0,
+         60.0
+        ],
+        [
+         1.0,
+         60.2
+        ],
+        [
+         1.4,
+         60.2
+        ],
+        [
+         1.4,
+         60.0
+        ],
+        [
+         1.0,
+         60.0
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "OBJECTID": 5,
+      "LICREF": "P777",
+      "BLOCKREF": "22/4a",
+      "LICSTATUS": "Surrendered",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         1.0,
+         58.5
+        ],
+        [
+         1.0,
+         58.7
+        ],
+        [
+         1.2,
+         58.7
+        ],
+        [
+         1.2,
+         58.5
+        ],
+        [
+         1.0,
+         58.5
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ },
+ "onshore": {
+  "0": {
+   "description": {
+    "name": "PETROLEUM_LICENCES_BLOCKS_WGS84_PROD_A",
+    "type": "Feature Layer",
+    "maxRecordCount": 2,
+    "objectIdField": "OBJECTID",
+    "geometryType": "esriGeometryPolygon",
+    "advancedQueryCapabilities": {
+     "supportsPagination": true
+    },
+    "spatialReference": {
+     "wkid": 4326,
+     "latestWkid": 4326
+    },
+    "fields": [
+     {
+      "name": "OBJECTID",
+      "type": "esriFieldTypeOID"
+     },
+     {
+      "name": "LICREF",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "BLOCKREF",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "LICSTATUS",
+      "type": "esriFieldTypeString"
+     },
+     {
+      "name": "BLCKSTRTDT",
+      "type": "esriFieldTypeDate"
+     }
+    ]
+   },
+   "features": [
+    {
+     "attributes": {
+      "OBJECTID": 1,
+      "LICREF": "PEDL1",
+      "BLOCKREF": "SK56a",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         -1.2,
+         53.0
+        ],
+        [
+         -1.2,
+         53.1
+        ],
+        [
+         -1.1,
+         53.1
+        ],
+        [
+         -1.1,
+         53.0
+        ],
+        [
+         -1.2,
+         53.0
+        ]
+       ]
+      ]
+     }
+    },
+    {
+     "attributes": {
+      "OBJECTID": 2,
+      "LICREF": "PEDL1",
+      "BLOCKREF": "SK66",
+      "LICSTATUS": "Extant",
+      "BLCKSTRTDT": 1700000000000
+     },
+     "geometry": {
+      "rings": [
+       [
+        [
+         -1.1,
+         53.0
+        ],
+        [
+         -1.1,
+         53.1
+        ],
+        [
+         -1.0,
+         53.1
+        ],
+        [
+         -1.0,
+         53.0
+        ],
+        [
+         -1.1,
+         53.0
+        ]
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ }
+}

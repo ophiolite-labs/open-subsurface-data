@@ -26,6 +26,7 @@ import json
 import math
 import os
 import re
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -852,7 +853,7 @@ def prepare_to_file(kind: str, path: Path, areas_dir: Path = paths.AREAS_DIR) ->
 READ_AGENT = "areas-reader/1"   # a generic client name (no project or person in requests to regulators)
 SHRINK = 0.2                    # more than this share of the committed licences missing: the read is refused
 BLOCKS_MAX = 25                 # records[].blocks only for a record in at most this many licences
-CONFIG_KEYS = {"country": str, "service": str, "licences": dict, "blocks": dict,
+CONFIG_KEYS = {"country": str, "service": (str, list), "licences": dict, "blocks": dict,
                "tolerance_m": (int, float), "decimals": int, "source": dict}
 SUB_KEYS = {"licences": ("layer", "id", "name", "current", "edition"), "source": ("name", "url", "licence", "credit")}
 JOIN_KEYS = {"licences": ("join",), "blocks": ("layer", "licence", "block"), "block_layer": ("layer", "id", "name")}
@@ -886,6 +887,12 @@ def read_config(cc: str, areas_dir: Path = paths.AREAS_DIR) -> dict:
         for s in subs:
             if cfg[k].get(s) in (None, ""):
                 raise ReadRefused(f"{p.name}: `{k}.{s}` missing")
+    svc = cfg["service"]
+    if isinstance(svc, list) and (not svc or not all(isinstance(u, str) and u for u in svc) or joined):
+        raise ReadRefused(f"{p.name}: `service` is one address, or a list of addresses each serving the licence "
+                          "layer with the block on the row (blocks: {field})")
+    if cfg["licences"].get("dissolve") not in (None, True, False) or (cfg["licences"].get("dissolve") and joined):
+        raise ReadRefused(f"{p.name}: `licences.dissolve` is true or false, and only with blocks: {{field}}")
     if cfg.get("wkid", 4326) not in GEOGRAPHIC:
         raise ReadRefused(f"{p.name}: wkid {cfg['wkid']} is not one of the geographic {sorted(GEOGRAPHIC)}")
     cur = cfg["licences"]["current"]
@@ -898,18 +905,28 @@ def read_config(cc: str, areas_dir: Path = paths.AREAS_DIR) -> dict:
 
 def _layer(cfg: dict, which: str, get) -> list[dict]:
     """The attributes and geometry of every feature of one layer, read whole; WGS84 required."""
+    return [f for part in _layers(cfg, which, get) for f in part]
+
+
+def _layers(cfg: dict, which: str, get) -> list[list[dict]]:
+    """The layer read whole from each service named (NSTA: offshore and England onshore), one list each."""
+    svc = cfg["service"]
+    return [_read_layer(u, cfg, which, get) for u in (svc if isinstance(svc, list) else [svc])]
+
+
+def _read_layer(service: str, cfg: dict, which: str, get) -> list[dict]:
     from .verifier import layers
 
-    url = f"{cfg['service'].rstrip('/')}/{cfg[which]['layer']}"
+    url = f"{service.rstrip('/')}/{cfg[which]['layer']}"
     try:
         _, body = layers.export_layer(url, get)
     except (layers.Incomplete, layers.NotWhole) as e:
-        raise ReadRefused(f"layer {cfg[which]['layer']} not read whole: {getattr(e, 'reason', e)}") from None
+        raise ReadRefused(f"layer {url} not read whole: {getattr(e, 'reason', e)}") from None
     doc = json.loads(body)
     sr = doc.get("spatialReference") or {}
     want = cfg.get("wkid", 4326)
     if want not in (sr.get("wkid"), sr.get("latestWkid")):
-        raise ReadRefused(f"layer {cfg[which]['layer']} is not in {GEOGRAPHIC[want]} (wkid {want}; "
+        raise ReadRefused(f"layer {url} is not in {GEOGRAPHIC[want]} (wkid {want}; "
                           f"spatialReference {sr})")
     return doc["features"]
 
@@ -927,16 +944,60 @@ def _current(attrs: dict, cur: dict, layer) -> bool:
     return v == cur["value"] if cur["op"] == "=" else v in cur["value"]
 
 
+def dissolve(rings: list, eps: float = 1e-9) -> list:
+    """Esri rings of adjacent blocks as the rings of their union: an edge drawn both ways (the boundary two
+    blocks share) cancels, after each edge is split at the other rings' vertices that lie on it (a block
+    edge beside two smaller ones). The rest chains into rings, in the input's orientation (Esri: exteriors
+    clockwise). Positions equal within `eps` degrees are one. On NSTA's 420 licences (26 Nov 2026) the union
+    of the block rows has the area of NSTA's own licence outline within 0.007 % (evidence slice-gb)."""
+    def key(q):
+        return round(q[0] / eps), round(q[1] / eps)
+    pts = {key(q): (q[0], q[1]) for r in rings for q in r}
+    edges = []
+    for r in rings:
+        for a, b in itertools.pairwise(r):
+            ka, kb = key(a), key(b)
+            if ka == kb:
+                continue
+            (ax, ay), (bx, by) = pts[ka], pts[kb]
+            dx, dy = bx - ax, by - ay
+            l2 = dx * dx + dy * dy
+            on = sorted((((x - ax) * dx + (y - ay) * dy) / l2, k) for k, (x, y) in pts.items()
+                        if k not in (ka, kb) and 0 < ((x - ax) * dx + (y - ay) * dy) / l2 < 1
+                        and abs((x - ax) * dy - (y - ay) * dx) < 10 * eps * l2 ** 0.5)
+            chain = [ka, *(k for _, k in on), kb]
+            edges += itertools.pairwise(chain)
+    n = Counter(edges)
+    out: dict = {}
+    for (a, b), m in n.items():
+        out.setdefault(a, []).extend([b] * max(0, m - n.get((b, a), 0)))
+    res = []
+    while (start := next((k for k, v in out.items() if v), None)) is not None:
+        ring, cur = [start], start
+        while True:
+            if not out.get(cur):
+                raise ValueError("the boundary does not close")
+            cur = out[cur].pop()
+            ring.append(cur)
+            if cur == start:
+                break
+        res.append([list(pts[k]) for k in ring])
+    return res
+
+
 def read_licences(cfg: dict, get, today: str) -> dict:
     """The area file for one country from its regulator: one feature per current licence, its geometry
-    simplified, its blocks from the join. Raises ReadRefused for every guard."""
+    simplified, its blocks from the join or the row. With `licences.dissolve` a licence is one row per block
+    (NSTA): the rows of one licence, all from one service, are dissolved into one outline and their blocks
+    gathered. Raises ReadRefused for every guard."""
     from .outlines.extractors import esri_geometry
     from .outlines.geometry import Refused as GeometryRefused
     from .outlines.geometry import simplify
 
     lc, bc, kc, cc = cfg["licences"], cfg["blocks"], cfg.get("block_layer"), cfg["country"]
     on_row = bc.get("field")   # the block name on the licence row itself (BOEM: one block a lease)
-    lic = _layer(cfg, "licences", get)
+    melt = bool(lc.get("dissolve"))
+    lic = [(i, f) for i, part in enumerate(_layers(cfg, "licences", get)) for f in part]
     rows = [] if on_row else _layer(cfg, "blocks", get)
     blk = [] if on_row else _layer(cfg, "block_layer", get)
     names: dict = {}
@@ -948,18 +1009,36 @@ def read_licences(cfg: dict, get, today: str) -> dict:
             raise ReadRefused(f"block layer {kc['layer']}: block {a[kc['id']]} named "
                               f"{names[a[kc['id']]]!r} and {a[kc['name']]!r}")
     current: dict = {}   # join value -> (id, name, geometry, edition)
-    seen: set = set()
-    for f in lic:
+    seen: dict = {}      # id -> the service it was read from
+    melted: dict = {}    # with dissolve: join value -> [Esri rings of its block rows]
+    on: dict = {}        # with blocks on the row: join value -> block names
+    for svc, f in lic:
         a = f["attributes"]
         if not _current(a, lc["current"], lc["layer"]):
             continue
         aid, name, key = (_token(a.get(lc["id"])), _token(a.get(lc["name"])), a.get(lc.get("join", lc["id"])))
         if aid in (None, "") or not name or key in (None, ""):
             raise ReadRefused(f"licence layer {lc['layer']}: a current licence without {lc['id']}, {lc['name']} "
-                              f"or {lc['join']}: {aid!r} {name!r}")
-        if aid in seen or key in current:
-            raise ReadRefused(f"licence layer {lc['layer']}: licence {aid!r} ({name}) read twice")
-        seen.add(aid)
+                              f"or {lc.get('join', lc['id'])}: {aid!r} {name!r}")
+        again = aid in seen or key in current
+        if again and not (melt and seen.get(aid) == svc and current[key][1] == name):
+            how = "from two services" if melt and seen.get(aid) not in (None, svc) else "twice"
+            raise ReadRefused(f"licence layer {lc['layer']}: licence {aid!r} ({name}) read {how}")
+        seen[aid] = svc
+        if on_row:
+            b = _token(a.get(on_row))
+            if melt and not b:
+                raise ReadRefused(f"licence {name}: a block row without {on_row}")
+            on.setdefault(key, set()).update([b] if b else [])
+        if melt:
+            rings = (f.get("geometry") or {}).get("rings")
+            if not rings:
+                raise ReadRefused(f"licence {name}: a block row without a polygon")
+            melted.setdefault(key, []).extend(rings)
+            e = current[key][3] if again else None
+            ed = a.get(lc["edition"])
+            current[key] = (aid, name, None, max((x for x in (e, ed) if isinstance(x, int)), default=ed))
+            continue
         try:
             g = esri_geometry(f.get("geometry"))
         except GeometryRefused as e:
@@ -967,13 +1046,18 @@ def read_licences(cfg: dict, get, today: str) -> dict:
         if not g or g["type"] not in ("Polygon", "MultiPolygon"):
             raise ReadRefused(f"licence {name}: no polygon")
         current[key] = (aid, name, g, a.get(lc["edition"]))
-        if on_row:
-            names[key] = a.get(on_row)
     if not current:
         raise ReadRefused(f"licence layer {lc['layer']}: no current licence read")
-    blocks: dict = {k: set() for k in current}
-    if on_row:
-        blocks = {k: {str(v).strip()} if v not in (None, "") and str(v).strip() else set() for k, v in names.items()}
+    for key, rings in melted.items():
+        aid, name, _, ed = current[key]
+        try:
+            g = esri_geometry({"rings": dissolve(rings)})
+        except (GeometryRefused, ValueError) as e:
+            raise ReadRefused(f"licence {name}: its block rows do not dissolve: {e}") from None
+        if not g or g["type"] not in ("Polygon", "MultiPolygon"):
+            raise ReadRefused(f"licence {name}: no polygon")
+        current[key] = (aid, name, g, ed)
+    blocks: dict = {k: set(on.get(k, ())) for k in current}
     for f in rows:
         a = f["attributes"]
         key, bid = a.get(bc["licence"]), a.get(bc["block"])
