@@ -5,17 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How to read the map · Open Subsurface Data</title>
 <meta name="description" content="What the levels on the Open Subsurface Data map mean, and how to open a layer in QGIS or Python.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Roboto:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="page">
+<header id="top"><a class="home" href="./">Open Subsurface Data</a>
+<nav aria-label="Pages"><a href="./">Map</a><a href="how.html" aria-current="page">How it works</a><a href="status.html">Status</a><span id="starterlink" hidden><a href="starters.html">Starter projects</a></span></nav></header>
 <main>
-<p><a href="./">← Back to the map</a><span id="starterlink" hidden> · <a href="starters.html">Starter projects</a></span></p>
 <h1>How to read the map</h1>
 <p class="muted">The map lists open subsurface datasets: wells, seismic, horizons, production. Each one
 is described by a record that repeats what its publisher says. This page explains the level next
 to each dataset, how to take a layer into your own tools, and how to add a dataset.</p>
 
-<h2>The levels</h2>
+<h2 id="levels">The levels</h2>
 <p>Every dataset carries a level. A tool sets it by checking the dataset; nobody types it by hand.
 The levels are a ladder: a dataset reaches a level only after it has passed every level below.</p>
 <table>

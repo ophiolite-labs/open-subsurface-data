@@ -5,23 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Starter projects · Open Subsurface Data</title>
 <meta name="description" content="Open datasets made ready for OpendTect, ResInsight and Python, with every decision written down.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Roboto:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
   .pack { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 8px; }
-  .pack h2.ds { font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--fg); margin: 8px 0 2px; }
-  .pack h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+  .pack h2.ds { font-size: 20px; margin: 8px 0 2px; }
+  .pack h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 6px; }
   .pack dl { display: grid; grid-template-columns: 7em 1fr; gap: 4px 10px; margin: 10px 0; }
   .pack dt { color: var(--muted); } .pack dd { margin: 0; overflow-wrap: anywhere; }
   .pack table { table-layout: fixed; } .pack td, .pack th { overflow-wrap: anywhere; }
   .pack td:first-child { white-space: normal; }
-  .pack tr.chosen td { background: #1f2a1a; } .pack tr.chosen td.src { color: #f2c46b; }
+  .pack tr.chosen td { background: #e1f3e8; } .pack tr.chosen td.src { color: #1f6d43; }
   .pack .apps { display: flex; flex-wrap: wrap; gap: 6px; }
   .pack .app { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 13px; }
   .pack .app span { color: var(--muted); }
   .pack code { overflow-wrap: anywhere; }
   .pack details { margin: 4px 0; font-size: 13px; } .pack summary { cursor: pointer; color: var(--muted); }
   .pack ol li { margin: 4px 0; }
-  .oracle { color: #7be0a8; }
+  .oracle { color: #1f6d43; }
   #ask { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 8px; }
   /* Phone: the decision log reads as rows of two lines; nothing scrolls sideways. */
   @media (max-width: 640px) {
@@ -36,8 +39,9 @@
 </style>
 </head>
 <body class="page">
+<header id="top"><a class="home" href="./">Open Subsurface Data</a>
+<nav aria-label="Pages"><a href="./">Map</a><a href="how.html">How it works</a><a href="status.html">Status</a><a href="starters.html" aria-current="page">Starter projects</a></nav></header>
 <main>
-<p><a href="./">← Back to the map</a> · <a href="how.html">How to read the map</a> · <a href="status.html">Status</a></p>
 <h1>Starter projects</h1>
 <p class="muted">A starter project is an open dataset made ready for your tools: one coordinate system,
 one depth reference, units and null values settled, logs named, delivered in the form OpendTect,

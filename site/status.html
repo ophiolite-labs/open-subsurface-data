@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Verification status · Open Subsurface Data</title>
 <meta name="description" content="Every dataset in the Open Subsurface Data catalogue with its level and the date the verifier last checked it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Roboto:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
 <style>
   .page main { max-width: 1100px; }
+  #status { font-size: 13px; } #status td, #status th { padding: 7px 8px; }
   #status th { cursor: pointer; user-select: none; white-space: nowrap; }
   #status th[aria-sort="ascending"]::after { content: " ▲"; } #status th[aria-sort="descending"]::after { content: " ▼"; }
   #status td.id { min-width: 14em; } #status .p { color: var(--muted); font-size: 12px; display: block; }
@@ -22,8 +26,9 @@
 </style>
 </head>
 <body class="page">
+<header id="top"><a class="home" href="./">Open Subsurface Data</a>
+<nav aria-label="Pages"><a href="./">Map</a><a href="how.html">How it works</a><a href="status.html" aria-current="page">Status</a><span id="starterlink" hidden><a href="starters.html">Starter projects</a></span></nav></header>
 <main>
-<p><a href="./">← Back to the map</a> · <a href="how.html">What the levels mean</a><span id="starterlink" hidden> · <a href="starters.html">Starter projects</a></span></p>
 <h1>Verification status</h1>
 <p class="muted">One row per dataset: the level the verifier reached, when it last checked and why it
 stopped there, in the verifier's words (<a href="how.html#why">what each reason means</a>). A level
@@ -31,6 +36,9 @@ is set by a tool, never typed into a record. Checks run on demand, by the <code>
 which runs <code>osd verify</code> from the
 <a href="https://github.com/ophiolite-labs/open-subsurface-data">repository</a><span id="tool"></span>.
 Click a column to sort.</p>
+<p class="known" id="known-miss"><b>Known miss.</b> On a laptop the page should be usable within
+2 seconds (target 2000 ms). Measured on the maintainer's MacBook on 26 Nov 2026 it took 2326 ms in
+Chrome and 3499 ms in Safari. Being worked on.</p>
 <p id="count" class="muted"></p>
 <div class="wrap">
 <table id="status">

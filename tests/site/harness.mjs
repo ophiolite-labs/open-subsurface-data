@@ -59,6 +59,8 @@ export async function offline(context, unexpected = []) {
       return route.fulfill({ body: await readFile(join(PMTILES, f)), contentType: TYPES[extname(f)] });
     }
     if (u.host === 'tiles.openfreemap.org' && u.pathname.startsWith('/styles/')) return route.fulfill({ json: BLANK_STYLE });
+    // The side pages' web fonts (E53): answered empty, the pages fall back to Georgia and the system font.
+    if (u.host === 'fonts.googleapis.com' || u.host === 'fonts.gstatic.com') return route.fulfill({ body: '', contentType: 'text/css' });
     unexpected.push(u.href);
     return route.abort();
   });
