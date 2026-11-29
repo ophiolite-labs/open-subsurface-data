@@ -298,6 +298,93 @@ the published page once the cuts are merged. The owner capped the Chrome windows
 MacBook at six a day, in one batch: the six of 26 Nov were the next-day return visit and the five
 runs above, so the after batch runs on a later day.
 
+### 29 Nov 2026: the after batch on the MacBook (#111 published)
+
+Chrome 158 on the owner's MacBook (M1 Pro, Metal), the owner's window (1860 x 1173 inner, 2x), the
+published page at the note's address, `drive-chrome.mjs`. Six window openings, 13:57-13:59 UTC, back
+to back: five clean first visits, each in a new temporary profile, and one visit in a used profile
+(the disk cache and connections of four other sites, opened first: an encyclopedia article, two news
+front pages, a code host's explore page; no extensions), in which the return visit and the two globe
+views rode on the same window. The count was capped by the owner: six a day on 26 Nov, and from
+29 Nov, after this batch, three automated openings a day across all lanes with no loops (the guard
+in `drive-chrome.mjs`); further laptop numbers come from the owner's own visits.
+
+| visit | usable | list | at first idle | pictures a second (display) |
+|---|---|---|---|---|
+| clean 1 | **4395 ms** | 3579 ms | 32 req, 407 kB | 60 (60) |
+| clean 2 | 1319 ms | 517 ms | 32 req, 407 kB | 60 (60) |
+| clean 3 | 1326 ms | 488 ms | 32 req, 407 kB | 60 (60) |
+| clean 4 | 1537 ms | 659 ms | 32 req, 407 kB | 60 (60) |
+| clean 5 | 1465 ms | 508 ms | 32 req, 407 kB | 60 (60) |
+| used profile | 1275 ms | 477 ms | 33 req, 412 kB | 60 (60) |
+| its return visit (same window) | 566 ms | 130 ms | 0 bytes of our files from the network | 60 (60) |
+| globe, first view (z3.3) | 2350 ms | 115 ms | our files from the worker | 60 (60), longest 18 ms |
+| globe, North Dakota z6 | 924 ms | 113 ms | our files from the worker | 60 (60), longest 18 ms |
+
+Before (26 Nov, the same window, five clean visits): median 1729 ms, worst 2294 ms. After: median
+1465 ms, worst **4395 ms**. Ruling 1's bar (worst of five clean first visits on the Mac under 2 s, and
+a used profile under 2 s) is **not met** on this batch. Ruling 15 (29 Nov) withdrew that bar: the line
+is now read from the controller's numbers (Chromium and WebKit, median and worst of five) and the
+owner's own manual first visits in Chrome and Safari, each under 2 s. Until then the laptop 2 s line
+stays a recorded known miss. What this batch shows:
+
+- The worst is the first visit after #111's deploy. Its first byte range of `outlines.pmtiles` (the
+  archive's header) took 2845 ms (600 to 3445 ms); in the four visits after it the same range took
+  15-42 ms, and every other file was as fast as theirs. Everything that waits on the outlines (the
+  list, the base map's labels after it) moved by the same ~2.9 s. That is Pages' CDN serving a range
+  of a just-deployed file for the first time from this place: the 4.8 s caveat of 25 Nov, now seen
+  on one file. It is not in our code, and a cut on our side cannot remove it; a first visitor right
+  after a deploy meets it.
+- Without that visit the four clean visits are 1319-1537 ms and the used profile 1275 ms, all with
+  more than 460 ms to spare.
+- The return visit took nothing of ours from the network (the worker, OSD-D40). The globe holds the
+  display's 60 a second at both views on this laptop (measurement 4; the controller's 11 a second is
+  its software rendering).
+
+The JSONs are kept outside the repository (`~/.local/share/osd-program/e50-keep/e50-after-*.json`).
+
+### 29 Nov 2026: a return visit after days (ruling 16), on the controller in WebKit
+
+The owner's Safari visit three days after the last took 3977 ms to the list, with `records.json` from
+the worker and every tile range from the network. `return-days.mjs` makes that visit in Playwright's
+WebKit (850 x 929 at 2x):
+- the worker is stopped: the browser is closed and opened again on the same on-disk profile;
+- the worker's caches are kept;
+- the HTTP cache has expired: every answer is `max-age=0`;
+- every answer waits 40 ms, a laptop's round trip to Pages.
+
+Each return visit follows its own first visit, three rounds, the order rotated. Medians in ms:
+
+| return visit after days | list: first → return | usable: first → return | outlines header ends | bodies of our files from the server |
+|---|---|---|---|---|
+| files unchanged | 883 → 730 | 1851 → 1763 | 485 → 453 | 41 → **0** |
+| a deploy in between | 861 → **955** | 1836 → **1961** | 478 → **593** | 41 → **41** |
+| unchanged, with the three fetch preloads of before #111 | 873 → 641 | 1828 → 1707 | 509 → 419 | 41 → 0 |
+| a deploy in between, with the preloads | 857 → **947** | 1815 → **1855** | 495 → **594** | 41 → **41** |
+
+What this shows:
+
+- **A deploy throws the worker's cache away.** GitHub Pages gives every published file the deploy's
+  time: on 29 Nov all of `data/` carried 13:56 UTC, the publish of #111. The ETag (time and size)
+  and Last-Modified change with every push to main, a markdown-only one included. Four were
+  published on 29 Nov between 13:52 and 14:03 UTC. The worker tells "the same file" by time and size,
+  so after any deploy it takes every file as changed and fetches every range again.
+- **That return visit is slower than a first visit.** About 100 ms to the list. Before an archive's
+  first range the worker waits for its `HEAD`, then fetches the range: one extra round trip in series.
+  Then it deletes the old cache and keeps the new one. That is a defect of the cache design, but a
+  small one: it is not the owner's 4 s.
+- **`records.json` "no body"** is the worker's copy from the last visit. After a deploy that copy is
+  one build behind until the next visit (stale-while-revalidate).
+- **Where the owner's 4 s most likely went.** The visit fell in that hour of deploys, before #111 was
+  on the page. On the first visit after a deploy, Pages' CDN served the first range of
+  `outlines.pmtiles` in 2845 ms (this lane's Mac visit at 13:57 UTC, above); the next four took
+  15-42 ms. A deploy also makes every range a network range, so each one can meet that cold CDN. The
+  view was the widest of the three visits, z2 with 99 datasets in the list. The controller cannot
+  reproduce a cold CDN; the owner's visit time in UTC would settle it.
+- **The amber "stale" badge on every row** is not the cache. Every record's `checked_at` on the live
+  site is 28 Oct (235 records) or 31 Oct (2). The badge appears after 30 days, which for 28 Oct is
+  27 Nov: the verify workflow has not refreshed the records' check date for a month.
+
 ### Measurement 4, the globe with every well: the method, and the controller's numbers
 
 What is measured: the measuring mode's line 2 (pictures a second over the scripted drag and zoom,

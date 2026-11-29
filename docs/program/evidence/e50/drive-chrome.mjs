@@ -6,6 +6,7 @@
 //        [--keep] [--inject site/measure.js] [--serve DIR] [--out FILE] [--label TEXT]
 //        [--window W,H] [--warm URL,URL,...] [--then URL,URL,...]
 //
+// Limited by the owner to 3 openings a day across all lanes (the guard below); never run it in a loop.
 // It opens a Chrome window on the Mac (the Mac's own GPU), opens URL (default the published
 // /shop.html?measure=1#map=5.00/57.0000/3.0000), waits for the measuring mode's numbers
 // (window.osdMeasure.done), adds the browser's own GPU line, writes them as JSON and closes Chrome.
@@ -25,10 +26,11 @@
 // server for a before and an after, when a practice's stop rule asks for both numbers.
 import { chromium } from 'playwright';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const flag = k => process.argv.includes('--' + k);
@@ -42,6 +44,20 @@ if (!/^\/tmp\/osd-e50-[a-z0-9-]+$/.test(PROFILE)) throw new Error('the profile m
 
 const ssh = cmd => execFileSync('ssh', ['-o', 'BatchMode=yes', HOST, cmd], { encoding: 'utf8' });
 const quit = () => { try { ssh(`pkill -f -- '--user-data-dir=${PROFILE}' || true`); } catch { /* gone */ } };
+
+// Owner rule, 29 Nov 2026: at most 3 automated openings of the measuring address on the owner's MacBook
+// per day, in total across all lanes, and only for a number that cannot be had another way (the owner
+// measures by hand and sends the numbers; ask through the supervisor). Never a loop. Counted in
+// ~/.local/share/osd-program/mac-openings-<UTC date>, a number; refused at 3.
+const DAY_CAP = 3, COUNTER = join(homedir(), '.local/share/osd-program', `mac-openings-${new Date().toISOString().slice(0, 10)}`);
+const opened = (() => { try { return Number(readFileSync(COUNTER, 'utf8').trim()) || 0; } catch { return 0; } })();
+if (opened >= DAY_CAP) {
+  console.error(`Refused: ${opened} automated openings on the owner's MacBook today (${COUNTER}); the owner's limit is ${DAY_CAP} a day ` +
+    `across all lanes (29 Nov 2026). Iterate headless on the controller, or ask the supervisor for a manual visit by the owner.`);
+  process.exit(2);
+}
+mkdirSync(dirname(COUNTER), { recursive: true });
+writeFileSync(COUNTER, `${opened + 1}\n`);
 
 quit();
 ssh(`mkdir -p ${PROFILE} && open -na 'Google Chrome' --args --user-data-dir=${PROFILE} --remote-debugging-port=${PORT} ` +
