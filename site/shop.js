@@ -441,6 +441,7 @@
     map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
     map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 3, 1.4] } }, below);
     map.getSource('area-labels').setData(labelsOf(k));
+    baseNames();
   }
   function selectArea() {
     for (const k of KINDS) if (map.getSource(areaSource(k))) map.removeFeatureState({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}) });
@@ -465,8 +466,19 @@
   }
   function setNames(on) {
     state.names = on;
-    if (mapReady) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); }
+    if (mapReady) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); baseNames(); }
     syncMapControls(); writeHash();
+  }
+  // E53: with Names on, the base map's own names of the same kind of area give way to ours, so a
+  // country is named once (the base map's place labels of class country; state for provinces).
+  const BASE_NAMES = { country: /\["==",\["get","class"\],"country"\]/, province: /\["==",\["get","class"\],"(state|province)"\]/ };
+  function baseNames() {
+    const same = state.names && BASE_NAMES[state.kind];
+    for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol' || l['source-layer'] !== 'place') continue;
+      const ofKind = Object.values(BASE_NAMES).some(re => re.test(JSON.stringify(l.filter || '')));
+      if (ofKind) map.setLayoutProperty(l.id, 'visibility', same && same.test(JSON.stringify(l.filter || '')) ? 'none' : 'visible');
+    }
   }
   function setGlobe(on) {
     state.globe = on;
@@ -903,7 +915,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
       if (state.kind !== was.kind) drawKind(state.kind);
       selectArea();
       if (state.globe !== was.globe) map.setProjection({ type: state.globe ? 'globe' : 'mercator' });
-      if (state.names !== was.names) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none'); }
+      if (state.names !== was.names) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none'); baseNames(); }
     }
     applyFilters(); renderBag();
     if (state.sel) { renderDetail(byId[state.sel]); highlight(state.sel); } else closeDetail(true);

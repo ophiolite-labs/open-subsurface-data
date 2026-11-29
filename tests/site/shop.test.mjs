@@ -542,6 +542,39 @@ test('J9 turns Names on and off: one name per drawn area at its label point, and
   }
 });
 
+// E53 (charter amendment): with Names on, a country was named twice, ours and the base map's. The base
+// style's place labels as OpenFreeMap's liberty style has them (26 Nov 2026), over an empty source.
+const placeLayer = (id, filter) => ({ id, type: 'symbol', source: 'openmaptiles', 'source-layer': 'place', filter,
+  layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'] } });
+const BASE_LABELS = { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources: { openmaptiles: { type: 'vector', tiles: ['https://tiles.openfreemap.org/none/{z}/{x}/{y}.pbf'], bounds: [179.9, -89.9, 179.95, -89.8], maxzoom: 0 } },
+  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e8eaed' } },
+    placeLayer('label_other', ['match', ['get', 'class'], ['city', 'continent', 'country', 'state', 'town', 'village'], false, true]),
+    placeLayer('label_state', ['==', ['get', 'class'], 'state']), placeLayer('label_city', ['==', ['get', 'class'], 'city']),
+    placeLayer('label_country_1', ['all', ['==', ['get', 'class'], 'country'], ['==', ['get', 'rank'], 1]]),
+    placeLayer('label_country_3', ['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]])] };
+test('J9 with Names on, a country or a province is named once: the base map\'s names of that kind give way to ours', async () => {
+  const { context, page, errors } = await open(`${FX_VIEW}&o=country`, { routes: async c => { await withAreas(c);
+    await c.route(u => u.host === 'tiles.openfreemap.org' && u.pathname.startsWith('/styles/'), r => r.fulfill({ json: BASE_LABELS })); } });
+  const hidden = () => page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l['source-layer'] === 'place' && (l.layout || {}).visibility === 'none').map(l => l.id).sort());
+  assert.deepEqual(await hidden(), [], 'Names off: the base map names everything');
+  await page.getByRole('button', { name: 'Names', exact: true }).click();
+  assert.deepEqual(await hidden(), ['label_country_1', 'label_country_3'], 'countries: ours only');
+  await page.getByRole('button', { name: KINDS.province, exact: true }).click();
+  await page.waitForFunction(() => window.osdMap.getLayer('areas-fill') && /o=province/.test(location.hash));
+  assert.deepEqual(await hidden(), ['label_state'], 'provinces: ours instead of the base map\'s states; its countries back');
+  await page.getByRole('button', { name: KINDS.basin, exact: true }).click();
+  await page.waitForFunction(() => /o=basin/.test(location.hash));
+  await page.waitForFunction(() => window.osdMap.getStyle().layers.every(l => l['source-layer'] !== 'place' || (l.layout || {}).visibility !== 'none'));
+  await page.getByRole('button', { name: KINDS.country, exact: true }).click();
+  await page.waitForFunction(() => /o=country/.test(location.hash) || !/o=/.test(location.hash));
+  await page.waitForFunction(() => window.osdMap.getStyle().layers.some(l => l.id === 'label_country_1' && (l.layout || {}).visibility === 'none'));
+  await page.getByRole('button', { name: 'Names', exact: true }).click();
+  assert.deepEqual(await hidden(), [], 'Names off: the base map\'s names back');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('J10 switches Flat / Globe: the projection is globe, the hash says so, and J2, J5 and the area click of J8 pass again', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
   await page.getByRole('button', { name: 'Globe', exact: true }).click();
