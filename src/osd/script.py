@@ -1,4 +1,6 @@
-"""The Python file the bag writes (E49): `python -m osd.script <id> [<id> ...] [-o file.py]`.
+"""The Python file of "Get the data" on the front page (E49, OSD-D44).
+
+`python -m osd.script <id> [<id> ...] [-o file.py]`.
 
 `render(entries, today)` is a pure function of the manifest entries `osd manifest <ids>` writes
 (`manifest.from_catalog`, which the page already writes equal, E06) and the date; the rule table is

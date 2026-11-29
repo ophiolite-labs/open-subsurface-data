@@ -133,7 +133,7 @@ def test_the_committed_entries_load_and_every_link_answers_in_the_built_site(ful
         rel = path.lstrip("/")
         target = full_build / rel[len("data/"):] if rel.startswith("data/") else site / rel
         assert target.is_file(), f"{e['link']} ({e['title']}) does not answer: no {target}"
-        if u.fragment and rel == "shop.html":   # the shop's address (site/shop.js readHash): what it names exists
+        if u.fragment and rel in ("index.html", "shop.html"):   # the front page's address (site/app.js readHash; /shop.html sends it on, E53): what it names exists
             h = parse_qs(u.fragment)
             kinds = json.loads((full_build / "areas.json").read_text())["kinds"]
             ids = {r["id"] for r in json.loads((full_build / "records.json").read_text())["records"]}

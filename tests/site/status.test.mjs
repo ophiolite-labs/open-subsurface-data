@@ -79,3 +79,36 @@ test('a column header sorts, a second click reverses', async () => {
   assert.deepEqual(down, [...up].sort().reverse());
   await context.close();
 });
+
+// E53 (OSD-D43): the laptop "usable within 2 s" line is a recorded known miss, said on this page.
+test('status.html says the known miss: the laptop 2 s line, the two readings and their date', async () => {
+  const { context, page, errors, unexpected } = await open();
+  const text = await page.locator('#known-miss').innerText();
+  for (const s of ['2000 ms', '2326 ms in Chrome', '3499 ms in Safari', '26 Nov 2026', 'Being worked on'])
+    assert.ok(text.replace(/\s+/g, ' ').includes(s.replace(/\s+/g, ' ')), `${s} in "${text}"`);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(unexpected, []);
+  await context.close();
+});
+
+// E53: the side pages in the house look: the night-blue bar names the site and leads to the map and
+// to each other; nothing scrolls sideways on a phone.
+test('the side pages carry the house bar back to the map and fit a phone', async () => {
+  for (const [p, width] of [['how.html', 1200], ['status.html', 1200], ['starters.html', 1200], ['how.html', 390], ['status.html', 390], ['starters.html', 390]]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 } });
+    const unexpected = [];
+    await offline(context, unexpected);
+    const page = await context.newPage(), errors = errorsOf(page);
+    await page.goto(server.url + p);
+    await page.waitForLoadState('networkidle');
+    assert.equal(await page.locator('#top a.home').getAttribute('href'), './', p);
+    assert.equal(await page.locator('#top nav a[href="./"]').innerText(), 'Map', p);
+    assert.equal(await page.locator(`#top nav a[aria-current="page"]`).getAttribute('href'), p, p);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('top')).backgroundColor), 'rgb(16, 24, 36)', p);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p} at ${width}: no sideways scroll`);
+    await page.screenshot({ path: join(OUT, `side-${p.replace('.html', '')}-${width}.png`) });
+    assert.deepEqual(errors, [], p);
+    assert.deepEqual(unexpected, [], p);
+    await context.close();
+  }
+});

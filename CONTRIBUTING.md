@@ -28,7 +28,7 @@ turns it into a record pull request with `osd new`.
 
 ## After it merges
 
-- The level and the date of the last check are on the map and on
+- The level and the date of the last check are on the dataset's row on the front page and on
   [the status page](https://opensubsurfacedata.org/status.html).
 - When a later verify run finds that an origin which was reachable is now dead (no answer, 404,
   410, 5xx after a retry), it opens an issue titled `origin dead: <id>` with the HTTP class and

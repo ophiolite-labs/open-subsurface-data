@@ -1,0 +1,14 @@
+# Ten links shared before E53, taken from the site tests of E05-E43 (tests/site/site.test.mjs).
+# One hash per line; '#' lines are comments. The ids the old front page listed for each are in
+# old-links.expected.json, recorded once from the old page before the switch (E53 acceptance 2).
+# The last line is the E27 link without its l=1: the offline build holds no record above L0, so l=1 lists none.
+q=sodir
+k=production&sel=nd-dmr/wells
+q=factpages&map=10/60.55/2.85
+t=2000-2000&dated=1
+t=1990-2000&k=seismic-3d&sel=terranubis/penobscot
+ph=0&map=3.2/55/5
+q=volve&map=3.2/55/5
+pick=sodir/factpages,opm/norne
+k=potential-fields
+k=wellbore-headers&sel=sodir/factpages

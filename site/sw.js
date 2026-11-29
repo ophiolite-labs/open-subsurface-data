@@ -1,4 +1,4 @@
-/* Open Subsurface Data, the browser cache for the shop's data files (E50, OSD-D40).
+/* Open Subsurface Data, the browser cache for the front page's data files (E50, OSD-D40).
 
    Why: GitHub Pages gives one file different ETags from different servers, so after max-age the
    browser's own check of a cached file comes back as a full 200, and every return visit downloads
