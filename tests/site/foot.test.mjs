@@ -109,7 +109,7 @@ test('changes.html lists the fixture\'s three entries newest first under their d
   const rows = await v.page.locator('#changes li').evaluateAll(lis => lis.map(li => ({
     text: li.firstChild.textContent.trim(), open: li.querySelector('a.open').getAttribute('href'), pr: li.querySelector('a.pr').textContent })));
   assert.deepEqual(rows, [
-    { text: 'Find datasets in the shop, with a list that follows the map.', open: '/shop.html', pr: '#91' },
+    { text: 'Find datasets on the map, with a list that follows it.', open: '/shop.html', pr: '#91' },
     { text: 'Read a dataset in Python with one line.', open: '/how.html#card-python', pr: '#90' },
     { text: 'Open the status page to see every dataset\'s level and why.', open: '/status.html', pr: '#80' }]);
   assert.equal(await v.page.locator('#changes a.pr').first().getAttribute('href'), 'https://github.com/ophiolite-labs/open-subsurface-data/pull/91');
@@ -143,7 +143,7 @@ test('shop: foot.js, files.txt and build.json are asked for only after the map i
 
 // ---- The browser cache: what a visitor sees one visit after a deploy -----------------------------------
 
-test('browser cache: one visit after a deploy, the foot line names the new build', async t => {
+test('browser cache: one visit after a deploy, the foot line names the new build', async () => {
   // The visitor has been to the shop (the worker installed, build.json kept); then a deploy: build.json
   // is another file on the host (another commit, another ETag). The next visit's foot line says...
   let deployed = false;
@@ -166,6 +166,5 @@ test('browser cache: one visit after a deploy, the foot line names the new build
   const seen = await page.locator('#osd-foot').innerText();
   console.log('one visit after the deploy the foot line says:', seen);
   await context.close();
-  if (!seen.includes('from 1234567')) t.todo('site/sw.js serves data/build.json from its cache and refreshes it for the visit after (inbox e54 note 1)');
-  else assert.match(seen, /Built 27 Nov 2026 from 1234567/);
+  assert.match(seen, /Built 27 Nov 2026 from 1234567/);   // site/sw.js leaves build.json and changes.json to the network (E50, #111)
 });
