@@ -4,59 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open Subsurface Data</title>
-<meta name="description" content="A verified catalogue of open subsurface datasets on one map.">
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="style.css">
+<meta name="description" content="Open subsurface datasets on one map: look at a place, select what you want, get the data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Roboto:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<!-- E53: ?v= names this version of the page's CSS and JS, so a browser holding the old front page's
+     style.css or app.js never runs them under this HTML. Bump both when a change must not meet an older one. -->
+<link rel="stylesheet" href="style.css?v=e53">
+<!-- E50 (R-S7): the first load's files asked for while maplibre-gl.js downloads, not after it runs -->
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preload" href="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" as="script">
+<!-- No preload of the data files: WebKit (Safari) does not hand a fetch preload to the page's fetch() and
+     downloads each twice (183 kB more at idle); in Chromium they bought nothing measurable (26 Nov,
+     docs/program/evidence/e50/measurements.md). app.js asks for them on its first line. -->
 </head>
 <body>
-<div id="map"></div>
+<header id="top">
+  <h1>Open Subsurface Data</h1>
+  <input id="q" type="search" placeholder="Search a dataset, a publisher or a basin" autocomplete="off" aria-label="Search">
+  <button id="filters-btn" type="button" aria-expanded="false" aria-controls="filters">Filters<span class="n" hidden></span></button>
+  <button id="sel-btn" type="button" aria-expanded="false" aria-controls="selection">Selection<span class="n">0</span></button>
+</header>
 
-<aside id="side">
-  <header>
-    <h1>Open Subsurface Data</h1>
-    <p class="sub">Open datasets, verified, on one map. <a href="how.html">How to read and use it</a> · <a href="status.html">Status</a> · <span id="starterlink" hidden><a href="starters.html">Starter projects</a> · </span><a href="https://github.com/ophiolite-labs/open-subsurface-data" target="_blank" rel="noopener">Contribute</a></p>
-    <input id="q" type="search" placeholder="Search dataset, publisher, basin" autocomplete="off">
-  </header>
-
-  <section id="filters">
-    <h2>Show</h2>
-    <div id="kinds" class="chips"></div>
-    <div class="row">
-      <label>Level at least <select id="minlevel">
-        <option value="0">L0 listed</option><option value="1">L1 reachable</option>
-        <option value="2">L2 checksummed</option><option value="3">L3 outlined</option><option value="4">L4 converted</option>
-      </select></label>
-      <label><input type="checkbox" id="extents" checked> dataset extents</label>
-      <label><input type="checkbox" id="approx" checked> placeholder outlines</label>
-      <label id="starterfilter" hidden><input type="checkbox" id="starter"> with a starter project</label>
+<main>
+  <section id="side" aria-label="Datasets">
+    <div id="sheet-head">
+      <button id="grip" type="button" aria-label="Pull the list up or down"></button>
+      <h2 id="count" aria-live="polite"></h2>
+      <a id="checked" href="status.html" title="Every dataset's level and last check"></a>
+      <button id="filters-btn-sheet" type="button" aria-controls="filters">Filters<span class="n" hidden></span></button>
     </div>
-    <div class="row when" title="The period the publisher states for the dataset; a dataset shows when it overlaps the years">
-      <label>From <input id="from" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="year" autocomplete="off"></label>
-      <label>to <input id="to" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="year" autocomplete="off"></label>
-      <label><input type="checkbox" id="dated"> only dated datasets</label>
-    </div>
+    <div id="area-chip" class="area-chip" hidden></div>
+    <form id="filters" hidden onsubmit="return false">
+      <div class="group"><h3>Holds</h3><div id="kinds" class="chips"></div></div>
+      <div class="group"><h3>Level at least</h3>
+        <select id="minlevel" aria-label="Level at least">
+          <option value="0">L0 listed</option><option value="1">L1 reachable</option><option value="2">L2 checksummed</option>
+          <option value="3">L3 outlined</option><option value="4">L4 converted</option>
+        </select></div>
+      <div class="group"><h3>Years</h3>
+        <label>from <input id="from" type="text" inputmode="numeric" maxlength="4" placeholder="year" autocomplete="off"></label>
+        <label>to <input id="to" type="text" inputmode="numeric" maxlength="4" placeholder="year" autocomplete="off"></label>
+        <label><input type="checkbox" id="dated"> dated only</label></div>
+      <div class="group"><h3>How it is obtained</h3><div id="access" class="chips"></div></div>
+      <div class="group" id="starterfilter" hidden><label><input type="checkbox" id="starter"> with a starter project</label></div>
+      <div class="foot"><button id="clear" type="button">Clear</button><button id="filters-done" type="button">Done</button></div>
+    </form>
+    <div id="list"><ul></ul><p id="more" hidden></p><div id="noplace" hidden><h3>No place stated</h3><ul></ul></div></div>
+    <article id="detail" hidden></article>
   </section>
+  <div id="map"></div>
+  <aside id="selection" hidden aria-label="Your selection"></aside>
+</main>
 
-  <section id="list"><h2>Datasets <span id="count"></span> <button id="pickmode" type="button" title="Tick datasets and download a manifest that osd get reads">Select</button></h2><ul></ul></section>
-
-  <section id="basket" hidden></section>
-
-  <section id="detail" hidden></section>
-
-  <footer id="key">
-    <h2>Key</h2>
-    <div><i class="sw survey"></i> 3D / 2D survey</div>
-    <div><i class="sw field"></i> field or block</div>
-    <div><i class="sw well"></i> wellbore</div>
-    <div><i class="sw extent"></i> dataset extent (from the record, not the data)</div>
-    <div><i class="sw approx"></i> dashed: placeholder, not yet derived from the data</div>
-    <div><i class="sw cluster"></i> wellbores grouped, with count (zoom in to split)</div>
-    <div class="levels"><b>L0</b> listed <b>L1</b> reachable <b>L2</b> checksummed <b>L3</b> outlined <b>L4</b> converted · <span class="stale">stale</span> not checked for 30 days · <span class="blocked">blocked</span> refuses the verifier, no level · <a href="how.html#why">more</a></div>
-  </footer>
-</aside>
-
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="app.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="app.js?v=e53"></script>
 <script>addEventListener('load', () => { let t = 0, n = 0, o = new PerformanceObserver(() => t = 0); o.observe({ type: 'resource' }); const i = setInterval(() => { if (++t > 3 || ++n > 30) { clearInterval(i); o.disconnect(); document.body.append(Object.assign(document.createElement('script'), { src: 'foot.js' })); } }, 500); }) /* E54: the foot line, once the page is quiet */</script>
 </body>
 </html>

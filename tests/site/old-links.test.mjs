@@ -8,22 +8,22 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
-import { shopOffline, shopReady } from './shop-harness.mjs';
+import { frontOffline, frontReady } from './front-harness.mjs';
 
 const WORLD = 'map=0.50/20.0000/0.0000';
 const want = JSON.parse(await readFile(join(ROOT, 'tests', 'fixtures', 'site', 'old-links.expected.json'), 'utf8'));
 const then = new Set(want.catalogue);
-const FRONT = (await readdir(join(ROOT, 'site'))).includes('shop.js') ? 'shop.html' : '';   // '' after the renames
+const FRONT = '';
 let server, browser;
 before(async () => { server = await serve(); browser = await launch(); });
 after(async () => { await browser.close(); server.close(); });
 
 async function open(hash) {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await shopOffline(context);
+  await frontOffline(context);
   const page = await context.newPage(), errors = errorsOf(page);
   await page.goto(server.url + FRONT + '#' + hash);
-  await shopReady(page);
+  await frontReady(page);
   return { context, page, errors };
 }
 
@@ -37,7 +37,7 @@ test('ten old links give the ids the old front page gave', async () => {
       zoom: window.osdMap.getZoom(), center: window.osdMap.getCenter() }));
     assert.equal(seen.sel, link.selected, `${link.hash}: the opened dataset`);
     assert.deepEqual(seen.pick, link.picked, `${link.hash}: the selection`);
-    assert.equal(Number(await a.page.locator('#bag-btn .n').innerText()), link.picked.length, `${link.hash}: the selection's count`);
+    assert.equal(Number(await a.page.locator('#sel-btn .n').innerText()), link.picked.length, `${link.hash}: the selection's count`);
     const m = /(?:^|&)map=([\d.-]+)\/([\d.-]+)\/([\d.-]+)/.exec(link.hash);
     if (m) {
       assert.ok(Math.abs(seen.zoom - Number(m[1])) < 0.01, `${link.hash}: zoom ${seen.zoom}`);

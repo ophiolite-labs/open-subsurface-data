@@ -1,6 +1,6 @@
 // The journey of the family "The map as a shop" (docs/program/charters/MAP-AS-A-SHOP-family.md):
-// fifteen steps by name, over /shop.html. A step no merged slice lights yet is a test.todo naming its
-// epic. Offline, over the build in site/data (`make build`), like site.test.mjs; run by `make site-test`.
+// fifteen steps by name, over / (the front page since E53). A step no merged slice lights yet is a test.todo naming its
+// epic. Offline, over the build in site/data (`make build`); run by `make site-test`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -9,10 +9,10 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { ROOT, serve, launch, errorsOf, ready } from './harness.mjs';
-import { shopOffline, shopReady } from './shop-harness.mjs';
+import { ROOT, serve, launch, errorsOf } from './harness.mjs';
+import { frontOffline, frontReady } from './front-harness.mjs';
 
-const OUT = join(ROOT, 'build', 'site-test', 'shop');
+const OUT = join(ROOT, 'build', 'site-test', 'front');
 const run = promisify(execFile);
 let server, browser;
 before(async () => { await mkdir(OUT, { recursive: true }); server = await serve(); browser = await launch(); });
@@ -25,15 +25,15 @@ const committedAreas = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'are
 const files = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8').catch(() => '')).split('\n');
 const noTiles = !files.includes('outlines.pmtiles') && (process.env.CI ? false : 'no data/outlines.pmtiles (tippecanoe not installed)');
 
-async function open(hash = '', { viewport = DESKTOP, routes, page: path = 'shop.html' } = {}) {
+async function open(hash = '', { viewport = DESKTOP, routes, page: path = '' } = {}) {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
   const unexpected = [];
-  await shopOffline(context, unexpected);
+  await frontOffline(context, unexpected);
   if (routes) await routes(context);
   const page = await context.newPage();
   const errors = errorsOf(page);
   await page.goto(server.url + path + (hash ? '#' + hash : ''));
-  await (path === 'shop.html' ? shopReady(page) : ready(page));
+  await frontReady(page);
   return { context, page, errors, unexpected };
 }
 
@@ -91,7 +91,7 @@ async function assertListFollows(page, recs, where, areas) {
   return got;
 }
 
-// ---- Fixtures shared with site.test.mjs's shape: files on a local origin, the verifier's assets ----
+// ---- Fixtures in the shape the old front page tests used: files on a local origin, the verifier's assets ----
 const FIXTURE = { 'opm--norne': { 'norne/NORNE_ATW2013.DATA': 'RUNSPEC\nTITLE\nNORNE fixture\n' },
   'sodir--factpages': { 'wellbore_exploration_all.csv': 'wlbName,wlbWell\n1/9-1,1/9-1\n' } };
 const MIRRORED = { record_id: 'opm/norne', path: 'norne/NORNE_ATW2013.EGRID', body: 'EGRID fixture\n' };
@@ -163,7 +163,7 @@ async function assertOwnerRules(page) {
   for (const [id, paint] of paints) for (const k of ['fill-color', 'line-color', 'text-color', 'text-halo-color'])
     if (k in paint) assert.equal(typeof paint[k], 'string', `${id} ${k} is one colour, not an expression`);
 }
-const noHorizontalScroll = page => page.evaluate(() => [document.documentElement, document.body, ...document.querySelectorAll('#side, #list, #detail, #bag')]
+const noHorizontalScroll = page => page.evaluate(() => [document.documentElement, document.body, ...document.querySelectorAll('#side, #list, #detail, #selection')]
   .filter(e => e.getClientRects().length).every(e => e.scrollWidth <= e.clientWidth));
 
 // ---- J1 ----------------------------------------------------------------------------------------
@@ -173,7 +173,7 @@ async function j1(viewport, shot) {
   assert.match(await page.locator('#count').innerText(), /^\d+ datasets? in this view$/);
   assert.ok(await page.locator('#list > ul > li').count() > 0, 'a list');
   assert.equal(await page.locator('#map canvas').isVisible(), true, 'the map');
-  assert.equal(await page.locator('#bag-btn').isVisible(), true);
+  assert.equal(await page.locator('#sel-btn').isVisible(), true);
   await assertOwnerRules(page);
   if (shot) await page.screenshot({ path: join(OUT, shot) });
   assert.deepEqual(errors, []);
@@ -198,6 +198,20 @@ async function j2(viewport, tag, more = '') {
   assert.deepEqual(errors, []);
   await context.close();
 }
+test('J1 (E53) the count line leads to the status table: the catalogue\'s size and how many were checked this week', async () => {
+  const day = 864e5, recs = committed.records.map((r, i) => ({ ...r, checked_at: new Date(Date.now() - (i % 3 === 0 ? 2 : 20) * day).toISOString() }));
+  const week = recs.filter((r, i) => i % 3 === 0).length;
+  const { context, page, errors } = await open(NORTH_SEA, { routes: c => c.route('**/data/records.json', r => r.fulfill({ json: { ...committed, records: recs } })) });
+  const line = page.locator('#sheet-head a#checked');
+  assert.equal(await line.innerText(), `${recs.length} datasets, ${week} checked this week`);
+  await line.click();
+  await page.waitForURL(/status\.html$/);
+  await page.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0);
+  assert.equal(await page.locator('#status tbody tr').count(), recs.length);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('J2 pans or zooms and the list is exactly the datasets of the map window, each once, with its count', () => j2(DESKTOP, 'desktop'));
 
 test('J2 the list does not come from the tiles: with every map source removed it still follows the window', async () => {
@@ -258,22 +272,6 @@ test('J4 opens Filters (one button), sets kind and level, closes it; the button 
   await context.close();
 });
 
-test('J4 a live-page hash (q=, t=, starter=1, a kind) opened on /shop.html gives the same ids as the live page gives', async () => {
-  for (const [hash, routes] of [['k=seismic-3d&t=1990-2010', null], ['q=no&k=wellbore-headers&dated=1', null],
-    ['starter=1', withStarters()], ['q=f3&k=seismic-3d&starter=1&t=1980-', withStarters()]]) {
-    const live = await open(hash, { page: '', routes });
-    const liveIds = await live.page.locator('#list li').evaluateAll(ls => ls.map(l => l.dataset.id));
-    await live.context.close();
-    const shop = await open(`${hash}&${WORLD}`, { routes });
-    const got = await listed(shop.page);
-    assert.deepEqual([...got.ids, ...got.noplace].sort(), [...liveIds].sort(), hash);
-    assert.ok(liveIds.length > 0, `${hash}: some datasets`);
-    const h = await shop.page.evaluate(() => location.hash.slice(1));
-    for (const kv of hash.split('&')) assert.ok(h.split('&').includes(kv), `${hash}: ${kv} kept in the shop's address (${h})`);
-    assert.deepEqual(shop.errors, []);
-    await shop.context.close();
-  }
-});
 
 // ---- J5 ----------------------------------------------------------------------------------------
 const styleOf = page => page.evaluate(() => JSON.stringify(window.osdMap.getStyle().layers));
@@ -287,14 +285,14 @@ async function j5(viewport, more = '') {
   const before = await styleOf(page);
   await plus.click();
   assert.equal(await plus.getAttribute('aria-pressed'), 'true', 'the plus became a tick');
-  assert.equal(await page.locator('#bag-btn .n').innerText(), '1');
+  assert.equal(await page.locator('#sel-btn .n').innerText(), '1');
   await page.waitForTimeout(300);
   assert.equal(await styleOf(page), before, 'the map\'s layers and paint are the same (no selection colour)');
   assert.match(await page.evaluate(() => location.hash), new RegExp(`pick=${id.replace('/', '\\/')}`));
   assert.equal(await page.locator('#detail').isHidden(), true, 'the plus does not open the row');
   await plus.focus(); await page.keyboard.press('Enter');
   assert.equal(await plus.getAttribute('aria-pressed'), 'false', 'keyboard reachable; a second press takes it out');
-  assert.equal(await page.locator('#bag-btn .n').innerText(), '0');
+  assert.equal(await page.locator('#sel-btn .n').innerText(), '0');
   assert.deepEqual(errors, []);
   await context.close();
 }
@@ -359,6 +357,51 @@ test('J7 (E53) from an opened row\'s level badge, what the levels mean is one cl
   assert.deepEqual(errors, []);
   await context.close();
 });
+// E53: three behaviours of the old front page that its tests held, held here on the front page.
+test('J7 (kept from the old front page, E43) "Download the pack manifest" writes the manifest/4 osd manifest --starter writes', async () => {
+  const PACK = 'terranubis/f3-demo-2020/starter', NAME = 'terranubis__f3-demo-2020__starter';
+  const { context, page, errors } = await open(`sel=${F3}&${NORTH_SEA}`, { routes: withStarters() });
+  const button = page.locator('#detail section.starter .starter-download');
+  await button.waitFor();
+  const [dl] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  assert.equal(dl.suggestedFilename(), `${NAME}.manifest.json`);
+  const file = join(OUT, `${NAME}.manifest.json`);
+  await dl.saveAs(file);
+  const { stdout } = await run(process.env.UV || 'uv', ['run', '--quiet', 'python', '-c',
+    'import json, sys; from pathlib import Path; from osd import manifest as mf\n' +
+    'page = json.loads(Path(sys.argv[1]).read_text()); mf.read(sys.argv[1])\n' +
+    'want = mf.from_starter(sys.argv[3], catalog_dir=Path(sys.argv[2]), catalog_url=page["catalog_url"])\n' +
+    'assert page["format"] == want["format"] == "osd.manifest/4" and page["entries"] == want["entries"], (page["entries"], want["entries"])\n' +
+    'print("same")', file, E43, PACK], { cwd: ROOT });
+  assert.equal(stdout.trim().split('\n').pop(), 'same');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('J7 (kept from the old front page) a check older than 30 days shows "stale" beside the level, in the row', async () => {
+  const old = new Date(Date.now() - 40 * 864e5).toISOString(), fresh = new Date().toISOString();
+  const { context, page, errors } = await open(`q=volve&${WORLD}`, { routes: c => c.route('**/data/records.json', async route => {
+    const body = JSON.parse(await (await route.fetch()).text());
+    for (const r of body.records) { r.level = 'L1'; r.checked_at = r.id === 'equinor/volve' ? old : fresh; }
+    return route.fulfill({ json: body });
+  }) });
+  assert.equal(await page.locator('#list li[data-id="equinor/volve"] .stale').count(), 1);
+  await page.fill('#q', '');
+  await page.waitForFunction(() => document.querySelectorAll('#list li').length > 1);
+  assert.equal(await page.locator('#list li .stale').count(), 1, 'only the old one');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('J2 (kept from the old front page, E15) a server without byte ranges: the map falls back to outlines.geojson and the list still follows it', { skip: noTiles }, async () => {
+  const { context, page, errors } = await open('map=5/59/5', { routes: c => c.route('**/data/outlines.pmtiles',
+    route => route.fulfill({ status: 200, body: Buffer.alloc(20000) })) });
+  assert.equal(await page.evaluate(() => window.osdMap.getSource('outlines') ? window.osdMap.getSource('outlines').type : null), 'geojson');
+  assert.ok((await listed(page)).ids.length > 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('J7 a click on a feature opens its row', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
   // a dot alone under the pointer, well inside the map; the pointer is in page coordinates
@@ -587,6 +630,22 @@ test('J9 with Names on, a country or a province is named once: the base map\'s n
   await context.close();
 });
 
+test('J8 (E53) on a laptop the opened credits, licence credits and foot line included, never cover the switch of the kind of area', async () => {
+  for (const [viewport, kind] of [[{ width: 1280, height: 800 }, 'licence'], [{ width: 1024, height: 700 }, 'country'], [DESKTOP, 'licence']]) {
+    const { context, page, errors } = await open(`o=${kind}&${NORTH_SEA}`, { viewport });
+    await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});   // the foot line, when the build has build.json
+    await page.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib').classList.add('maplibregl-compact-show'));
+    await page.waitForTimeout(200);
+    const box = sel => page.locator(sel).boundingBox();
+    const sw = await box('.maplibregl-ctrl-bottom-left .osd-ctrl'), at = await box('.maplibregl-ctrl-attrib');
+    const meet = !(at.x >= sw.x + sw.width || sw.x >= at.x + at.width || at.y >= sw.y + sw.height || sw.y >= at.y + at.height);
+    assert.equal(meet, false, `${viewport.width}: credits ${JSON.stringify(at)} meet the switch ${JSON.stringify(sw)}`);
+    await page.screenshot({ path: join(ROOT, 'docs', 'program', 'evidence', 'e53', `credits-open-${viewport.width}.png`) });
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
 test('J10 switches Flat / Globe: the projection is globe, the hash says so, and J2, J5 and the area click of J8 pass again', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
   await page.getByRole('button', { name: 'Globe', exact: true }).click();
@@ -620,40 +679,30 @@ async function roundTrip(file, tag) {
   const { stdout } = await run(process.env.UV || 'uv', ['run', '--quiet', 'python', join(ROOT, 'tests', 'site', 'manifest_roundtrip.py'), file, assets, dest], { cwd: ROOT });
   return JSON.parse(stdout.trim().split('\n').pop());
 }
-// The live page's select mode (E06) on the same ids: the object the selection must write.
-async function liveManifest(pick, name) {
-  const { context, page } = await open(`pick=${pick.join(',')}`, { page: '', routes: withAssets });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
-  await dl.saveAs(join(OUT, name));
-  await context.close();
-  const doc = JSON.parse(await readFile(join(OUT, name), 'utf8'));
-  return { ...doc, created: '' };
-}
 
 async function j11(viewport, tag) {
   const pick = ['opm/norne', F3];
   const { context, page, errors, unexpected } = await open(`${NORTH_SEA}&pick=${pick.join(',')}`, { viewport, routes: withAssets });
-  assert.equal(await page.locator('#bag-btn .n').innerText(), '2');
-  await page.locator('#bag-btn').click();
-  const bag = page.locator('#bag');
-  assert.deepEqual(await bag.locator('.items > li').evaluateAll(ls => ls.map(l => l.dataset.id)), pick);
-  assert.match(await bag.locator(`li[data-id="opm/norne"] .lic`).innerText(), /share-alike: derived work must carry ODbL-1\.0/);
-  assert.match(await bag.locator(`li[data-id="${F3}"] .acc-line`).innerText(), /Sign in at the publisher's page/);
-  assert.equal(await bag.getByText(/Open in Ophiolite/i).count(), 0);
-  assert.equal(await bag.locator('.get h3').innerText(), 'Get the data', 'the action, its choices below it (OSD-D44)');
-  assert.deepEqual(await bag.locator('.get button').allInnerTexts(), ['Python file', 'File list']);
-  const amber = await bag.locator('button').evaluateAll(bs => bs.filter(b => getComputedStyle(b).backgroundColor === 'rgb(224, 145, 47)').map(b => b.id));
+  assert.equal(await page.locator('#sel-btn .n').innerText(), '2');
+  await page.locator('#sel-btn').click();
+  const sel = page.locator('#selection');
+  assert.deepEqual(await sel.locator('.items > li').evaluateAll(ls => ls.map(l => l.dataset.id)), pick);
+  assert.match(await sel.locator(`li[data-id="opm/norne"] .lic`).innerText(), /share-alike: derived work must carry ODbL-1\.0/);
+  assert.match(await sel.locator(`li[data-id="${F3}"] .acc-line`).innerText(), /Sign in at the publisher's page/);
+  assert.equal(await sel.getByText(/Open in Ophiolite/i).count(), 0);
+  assert.equal(await sel.locator('.get h3').innerText(), 'Get the data', 'the action, its choices below it (OSD-D44)');
+  assert.deepEqual(await sel.locator('.get button').allInnerTexts(), ['Python file', 'File list']);
+  const amber = await sel.locator('button').evaluateAll(bs => bs.filter(b => getComputedStyle(b).backgroundColor === 'rgb(224, 145, 47)').map(b => b.id));
   assert.deepEqual(amber, ['python'], 'the one amber button: the Python file (E49)');
   if (viewport === PHONE) for (const id of ['#python', '#download']) {
-    const b = await bag.locator(id).boundingBox();
+    const b = await sel.locator(id).boundingBox();
     assert.ok(b.y + b.height <= PHONE.height && b.x >= 0 && b.x + b.width <= PHONE.width, `${id} is on the phone screen`);
   }
-  const { file, doc, same } = await saveDownload(page, `shop-${tag}.json`);
-  assert.deepEqual(same, await liveManifest(pick, `live-${tag}.json`), 'the object the live page\'s select mode writes');
+  const { file, doc } = await saveDownload(page, `front-${tag}.json`);
   assert.deepEqual(doc.entries.map(e => e.record_id), pick);
-  const entries = await roundTrip(file, `shop-${tag}`);   // equal to `osd manifest` for the same ids, and `osd get` reads it
+  const entries = await roundTrip(file, `front-${tag}`);   // equal to `osd manifest` for the same ids, and `osd get` reads it
   assert.deepEqual(entries.map(e => [e.record_id, e.unresolved && e.unresolved.split(':')[0]]), [['opm/norne', null], [F3, 'access registration']]);
-  const files = bag.locator('#files');
+  const files = sel.locator('#files');
   await files.waitFor();
   assert.equal(await files.locator('pre code').first().innerText(), 'osd get osd.manifest.json --dest data');
   const links = await files.locator('li[data-id="opm/norne"] .file').evaluateAll(ls => ls.map(l => ({ href: l.querySelector('a').href,
@@ -671,14 +720,13 @@ async function j11(viewport, tag) {
 }
 test('J11 opens the selection and gets the data: a manifest for osd get, and direct links for files the catalogue holds', () => j11(DESKTOP, 'desktop'));
 
-test('J11 a sold dataset with terms: the selection writes the manifest/4 the live page writes, equal to osd manifest', async () => {
+test('J11 a sold dataset with terms: the selection writes manifest/4, equal to osd manifest', async () => {
   const PASA = 'pasa/national-petroleum-exploration-database', pick = [PASA, 'opm/norne'];
   const { context, page, errors } = await open(`pick=${pick.join(',')}`, { routes: withAssets });
-  await page.locator('#bag-btn').click();
-  const { file, doc, same } = await saveDownload(page, 'shop-v4.json');
+  await page.locator('#sel-btn').click();
+  const { file, doc } = await saveDownload(page, 'front-v4.json');
   assert.equal(doc.format, 'osd.manifest/4');
-  assert.deepEqual(same, await liveManifest(pick, 'live-v4.json'));
-  const entries = await roundTrip(file, 'shop-v4');
+  const entries = await roundTrip(file, 'front-v4');
   assert.deepEqual(entries.map(e => e.record_id), pick);
   assert.match(await page.locator(`#files li[data-id="${PASA}"] .none`).innerText(), /^Buy the files at the publisher's page/);
   assert.deepEqual(errors, []);
@@ -713,7 +761,7 @@ async function pythonDownload(page, name) {
 }
 test('J12 takes "Get the data", "Python file": the file osd script writes, a sign-in dataset as its comment line', async () => {
   const { context, page, errors, unexpected } = await open(`pick=${FXIDS.join(',')}`, { routes: withApiCatalogue });
-  await page.locator('#bag-btn').click();
+  await page.locator('#sel-btn').click();
   const text = await pythonDownload(page, 'j12-fixture.py');
   assert.equal(text, await readFile(join(API, 'golden.py'), 'utf8'), 'the golden file');
   assert.match(text, /^signin = osd\.get\("fx\/signin"\) +# sign-in needed: left out, sign in at https:\/\/origin\.fixture\.invalid\/signin\/$/m);
@@ -724,7 +772,7 @@ test('J12 takes "Get the data", "Python file": the file osd script writes, a sig
 test('J12 on the built catalogue: the page writes what osd script writes from site/data', async () => {
   const pick = ['opm/norne', F3, 'sodir/factpages'];
   const { context, page, errors } = await open(`pick=${pick.join(',')}`, { routes: async c => c.clock.setFixedTime(new Date(2026, 10, 25, 12)) });
-  await page.locator('#bag-btn').click();
+  await page.locator('#sel-btn').click();
   const text = await pythonDownload(page, 'j12-built.py');
   const { stdout } = await run(process.env.UV || 'uv', ['run', '--quiet', 'python', '-m', 'osd.script', ...pick, '--catalog',
     join(ROOT, 'site', 'data'), '--today', '2026-11-25'], { cwd: ROOT });
@@ -800,7 +848,7 @@ test('J14 shares the address: a second browser shows the same window, filters, o
   await a.page.locator('#list > ul > li .title').nth(2).click();
   await a.page.locator('#detail h2.title').waitFor();
   const seen = async p => ({ count: await p.locator('#count').innerText(), ids: await p.evaluate(() => window.osdShop.listIds()),
-    title: await p.locator('#detail h2.title').innerText(), bag: await p.locator('#bag-btn .n').innerText(),
+    title: await p.locator('#detail h2.title').innerText(), selection: await p.locator('#sel-btn .n').innerText(),
     filters: await p.locator('#filters-btn .n').innerText(),
     pressed: await p.locator('#kinds .chip[aria-pressed="true"], #access .chip[aria-pressed="true"]').allInnerTexts(),
     view: await p.evaluate(() => [window.osdMap.getZoom().toFixed(2), window.osdMap.getCenter().lat.toFixed(3), window.osdMap.getCenter().lng.toFixed(3)]) });
@@ -829,7 +877,7 @@ test('J14 (E48 half) shares the address: a second browser shows the same kind of
   await a.page.locator('#list > ul > li .plus').first().click();
   await idle(a.page);
   const seen = async p => ({ count: await p.locator('#count').innerText(), ids: await p.evaluate(() => window.osdShop.listIds()),
-    chip: await p.locator('#area-chip span').innerText(), pressed: await pressed(p), bag: await p.locator('#bag-btn .n').innerText(),
+    chip: await p.locator('#area-chip span').innerText(), pressed: await pressed(p), selection: await p.locator('#sel-btn .n').innerText(),
     filters: await p.locator('#filters-btn .n').innerText(), layers: await areaLayers(p),
     projection: await p.evaluate(() => window.osdMap.getProjection().type),
     names: (await rendered(p, 'areas-name')).sort(),
@@ -879,22 +927,22 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
 });
 
 // ---- Budget (E36's method) and the live page --------------------------------------------------
-test('budget: the first load of /shop.html on the real catalogue stays under 1 MB from the site; fonts and libraries reported apart', { skip: noTiles }, async () => {
+test('budget: the first load of / on the real catalogue stays under 1 MB from the site; fonts and libraries reported apart', { skip: noTiles }, async () => {
   for (const hash of ['', NORTH_SEA]) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const unexpected = [];
-    await shopOffline(context, unexpected);
+    await frontOffline(context, unexpected);
     const page = await context.newPage();
     const errors = errorsOf(page);
     const log = [];
     page.on('requestfinished', async r => log.push({ url: r.url(), bytes: (await r.sizes()).responseBodySize }));
-    await page.goto(server.url + 'shop.html' + (hash ? '#' + hash : ''));
-    await shopReady(page);
+    await page.goto(server.url + (hash ? '#' + hash : ''));
+    await frontReady(page);
     await page.waitForTimeout(300);
     const sum = rs => rs.reduce((s, r) => s + Math.max(0, r.bytes), 0);
     const site = log.filter(r => r.url.startsWith(server.url));
     const fonts = log.filter(r => /fonts\.(googleapis|gstatic)\.com/.test(r.url)), libs = log.filter(r => /unpkg\.com/.test(r.url));
-    console.log(`# shop first load #${hash}: site ${sum(site)} bytes in ${site.length} requests; libraries ${sum(libs)} bytes (unpkg, uncompressed here);`,
+    console.log(`# front page first load #${hash}: site ${sum(site)} bytes in ${site.length} requests; libraries ${sum(libs)} bytes (unpkg, uncompressed here);`,
       `fonts ${sum(fonts)} bytes (answered empty offline; Google Fonts online)`);
     assert.deepEqual(site.filter(r => /outlines\.geojson|collections\.json|mirror\.json/.test(r.url)), [], 'nothing the first view does not need');
     assert.ok(site.some(r => /areas-country\.json/.test(r.url)) && site.some(r => /areas\.pmtiles/.test(r.url)), 'with Countries on');
@@ -903,7 +951,7 @@ test('budget: the first load of /shop.html on the real catalogue stays under 1 M
     for (const kind of ['Provinces', 'Basins']) {
       const from = log.length;
       await page.getByRole('button', { name: kind, exact: true }).click();
-      await shopReady(page); await page.waitForTimeout(300);
+      await frontReady(page); await page.waitForTimeout(300);
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
       console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
     }
@@ -914,7 +962,3 @@ test('budget: the first load of /shop.html on the real catalogue stays under 1 M
   }
 });
 
-test('R-S1: no live page links to the shop', async () => {
-  for (const f of ['index.html', 'how.html', 'status.html', 'starters.html', 'app.js'])
-    assert.doesNotMatch(await readFile(join(ROOT, 'site', f), 'utf8'), /shop\.html/, f);
-});

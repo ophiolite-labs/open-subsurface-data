@@ -2,20 +2,20 @@
 // page is quiet) over the fixture's build.json, its absence without build.json, /changes.html over the
 // fixture's changes.json, the shop asking for foot.js and build.json only after its map is usable, and
 // what a visitor under the shop's browser cache (site/sw.js, E50) sees one visit after a deploy.
-// Offline, over the build in site/data like shop.test.mjs; the fixtures are tests/fixtures/changes/.
+// Offline, over the build in site/data like front.test.mjs; the fixtures are tests/fixtures/changes/.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
-import { shopOffline, shopReady } from './shop-harness.mjs';
+import { frontOffline, frontReady } from './front-harness.mjs';
 
 const FIX = join(ROOT, 'tests', 'fixtures', 'changes');
 const BUILD = await readFile(join(FIX, 'build.json'), 'utf8');
 const CHANGES = await readFile(join(FIX, 'changes.json'), 'utf8');
 const FILES = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8')).split('\n').filter(f => f && f !== 'build.json');
 const OUT = join(ROOT, 'build', 'site-test', 'e54');
-const PAGES = ['index.html', 'shop.html', 'how.html', 'status.html', 'starters.html'];
+const PAGES = ['index.html', 'how.html', 'status.html', 'starters.html', 'changes.html'];
 const DESKTOP = { width: 1400, height: 900 }, PHONE = { width: 393, height: 690 };
 const COMMIT_URL = 'https://github.com/ophiolite-labs/open-subsurface-data/commit/fccb4d0';
 // The live front page's base map names its makers in the attribution; the offline blank one names
@@ -32,7 +32,7 @@ after(async () => { await browser.close(); server.close(); });
 async function open(page, { stamp = true, viewport = DESKTOP, phone = false } = {}) {
   const context = await browser.newContext(phone ? { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport });
   const unexpected = [];
-  await shopOffline(context, unexpected);
+  await frontOffline(context, unexpected);
   if (page === 'index.html') await context.route(u => u.host === 'tiles.openfreemap.org', r => r.fulfill({ json: ATTRIBUTED_STYLE }));
   await context.route(u => u.pathname === '/data/files.txt', r => r.fulfill({ body: [...FILES, ...(stamp ? ['build.json'] : [])].sort().join('\n') + '\n', contentType: 'text/plain' }));
   await context.route(u => u.pathname === '/data/build.json', r => stamp ? r.fulfill({ body: BUILD, contentType: 'application/json' }) : r.fulfill({ status: 404, body: '' }));
@@ -75,7 +75,7 @@ test('foot line: without build.json no line on any page, no request for it and n
 });
 
 test('foot line: stays in the shop\'s attribution when the map rewrites it (a kind of area switched on)', async () => {
-  const v = await open('shop.html');
+  const v = await open('index.html');
   await v.page.locator('#osd-foot').waitFor({ timeout: 30000 });
   await v.page.evaluate(() => { const a = document.querySelector('.maplibregl-ctrl-attrib-inner'); a.innerHTML = 'Rewritten'; });
   await v.page.waitForFunction(() => document.querySelector('.maplibregl-ctrl-attrib-inner #osd-foot'));
@@ -83,7 +83,7 @@ test('foot line: stays in the shop\'s attribution when the map rewrites it (a ki
 });
 
 test('foot line on a 393 px phone: the shop\'s attribution covers neither the outline switch nor Flat/Globe; (i) opens it with the line', async () => {
-  const v = await open('shop.html', { phone: true });
+  const v = await open('index.html', { phone: true });
   await v.page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
   const overlaps = () => v.page.evaluate(() => {
     const a = document.querySelector('.maplibregl-ctrl-attrib'), r = a.getBoundingClientRect();
@@ -124,11 +124,11 @@ test('changes.html lists the fixture\'s three entries newest first under their d
 test('shop: foot.js, files.txt and build.json are asked for only after the map is usable (its first idle)', async () => {
   for (const phone of [false, true]) {
     const context = await browser.newContext(phone ? { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: DESKTOP });
-    await shopOffline(context, []);
+    await frontOffline(context, []);
     await context.addInitScript(() => { const t = setInterval(() => { if (window.osdMap) { clearInterval(t); window.osdMap.once('idle', () => { window.__usable = performance.now(); }); } }, 2); });
     const page = await context.newPage();
-    await page.goto(server.url + 'shop.html#map=5.00/57.0000/3.0000');
-    await shopReady(page);
+    await page.goto(server.url + '#map=5.00/57.0000/3.0000');
+    await frontReady(page);
     await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });   // on a phone inside the shut attribution
     const r = await page.evaluate(() => ({ usable: window.__usable, at: Object.fromEntries(performance.getEntriesByType('resource')
       .filter(e => /\/(foot\.js|data\/files\.txt|data\/build\.json)$/.test(e.name)).map(e => [e.name.split('/').slice(-1)[0], e.startTime])) }));
@@ -149,19 +149,19 @@ test('browser cache: one visit after a deploy, the foot line names the new build
   let deployed = false;
   const NEW = JSON.stringify({ commit: '1234567', date: '2026-11-27', time: '09:00 UTC' }) + '\n';
   const context = await browser.newContext({ viewport: DESKTOP });
-  await shopOffline(context, [], { serviceWorker: true });
+  await frontOffline(context, [], { serviceWorker: true });
   await context.route(u => u.pathname === '/data/files.txt', r => r.fulfill({ body: [...FILES, 'build.json'].sort().join('\n') + '\n', contentType: 'text/plain' }));
   await context.route(u => u.pathname === '/data/build.json', r => r.fulfill({ body: deployed ? NEW : BUILD, contentType: 'application/json',
     headers: deployed ? { etag: 'W/"7b000000-2f"', 'last-modified': new Date(0x7b000000 * 1000).toUTCString() } : { etag: 'W/"6a000000-2f"', 'last-modified': new Date(0x6a000000 * 1000).toUTCString() } }));
-  const page = await context.newPage(), url = server.url + 'shop.html#map=5.00/57.0000/3.0000';
-  await page.goto(url); await shopReady(page);
+  const page = await context.newPage(), url = server.url + '#map=5.00/57.0000/3.0000';
+  await page.goto(url); await frontReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
   await page.locator('#osd-foot').waitFor({ timeout: 30000 });
-  await page.goto('about:blank'); await page.goto(url); await shopReady(page);   // a visit under the worker: it keeps build.json
+  await page.goto('about:blank'); await page.goto(url); await frontReady(page);   // a visit under the worker: it keeps build.json
   await page.locator('#osd-foot').waitFor({ timeout: 30000 });
   deployed = true;
-  await page.goto('about:blank'); await page.goto(url); await shopReady(page);   // the first visit after the deploy
+  await page.goto('about:blank'); await page.goto(url); await frontReady(page);   // the first visit after the deploy
   await page.locator('#osd-foot').waitFor({ timeout: 30000 });
   const seen = await page.locator('#osd-foot').innerText();
   console.log('one visit after the deploy the foot line says:', seen);

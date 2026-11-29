@@ -1,4 +1,4 @@
-/* Open Subsurface Data, the shop's measuring mode (E50, R-S7). Loaded by shop.js only when the
+/* Open Subsurface Data, the front page's measuring mode (E50, R-S7). Loaded by app.js only when the
    address carries ?measure=1, so the normal page carries none of it. It watches the page load, then
    runs one fixed script, the same on every device, and shows four numbers in a small readout:
      1  usable: milliseconds from navigation start to the map's first `idle` (and to the list's
@@ -22,7 +22,7 @@
     screen: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }, idleMs: null, listMs: null,
     late: false, view: null, refreshHz: null, atIdle: null, firstLoad: null, script: null, zoomOutBack: null, site: null, layers: null, done: false };
   let ready, map = null;
-  // The address stays the one opened: shop.js writes the view into the hash at every move, so without
+  // The address stays the one opened: app.js writes the view into the hash at every move, so without
   // this a reload (or a reopened tab) would measure the script's last view, the ground fit's zoom out
   // included (one level less on a 450 px map at every reload, ruling 13 of 26 Nov). Held from the
   // load to the script's end; "Run again" holds the address it starts from.
@@ -32,11 +32,11 @@
   window.osdMeasure = { result: R, done, run: () => runScript() };
 
   // ---- Watching the first load ----------------------------------------------------------------
-  // shop.js sets window.osdMap right after it makes the map, before the map can be idle.
+  // app.js sets window.osdMap right after it makes the map, before the map can be idle.
   const attach = m => {
     if (map) return;
     map = m;
-    m.on('moveend', () => setTimeout(hold, 0)); // after shop.js's own moveend has written the hash
+    m.on('moveend', () => setTimeout(hold, 0)); // after app.js's own moveend has written the hash
     if (m.loaded() && m.areTilesLoaded()) { R.late = true; R.idleMs = Math.round(performance.now()); start(); return; }
     // The same ground as a map 900 x 600 (a laptop's, or larger): never zoomed in, only out on a smaller map.
     const c = m.getCanvas(), w = c.clientWidth, h = c.clientHeight, z = m.getZoom();
@@ -69,7 +69,7 @@
   function sum(entries) {
     const files = {};
     for (const e of entries) {
-      const f = new URL(e.name).pathname.split('/').pop() || 'shop.html';
+      const f = new URL(e.name).pathname.split('/').pop() || 'index.html';
       const s = files[f] || (files[f] = { requests: 0, bytes: 0, body: 0, how: {}, status: {} });
       s.requests++; s.bytes += e.transferSize || 0; s.body += e.encodedBodySize || 0;
       s.how[how(e)] = (s.how[how(e)] || 0) + 1;

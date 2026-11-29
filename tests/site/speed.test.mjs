@@ -1,19 +1,19 @@
 // The speed practices of Shop 06 (E50; R-S7 of docs/program/charters/MAP-AS-A-SHOP-family.md), each
-// checked over /shop.html, and the measuring mode (/shop.html?measure=1, site/measure.js) run once.
+// checked over /, and the measuring mode (/?measure=1, site/measure.js) run once.
 // A practice not yet in the page is a test.todo naming it: its body runs and reports, it does not
 // fail the run. The tile archives' practices (1: tiles under 500 KB; 6: clustered, one leaf level)
 // are read from the built files by tests/test_tiles.py. Offline, over the build in site/data, like
-// shop.test.mjs; run by `make site-test`. Numbers here are a headless controller's: a method check,
+// front.test.mjs; run by `make site-test`. Numbers here are a headless controller's: a method check,
 // not a measurement of a real machine (docs/program/evidence/e50/measurements.md).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
-import { shopOffline, shopReady } from './shop-harness.mjs';
+import { frontOffline, frontReady } from './front-harness.mjs';
 
 const OUT = join(ROOT, 'build', 'site-test', 'e50');
-const SHOP_JS = await readFile(join(ROOT, 'site', 'shop.js'), 'utf8');
+const SHOP_JS = await readFile(join(ROOT, 'site', 'app.js'), 'utf8');
 const MEASURE_JS = join(ROOT, 'site', 'measure.js');
 // Until shop.js carries its one hook line (`?measure=1` loads measure.js), the test loads the
 // measuring mode itself, before any page script, as the hook will.
@@ -28,7 +28,7 @@ const NORTH_SEA = 'map=5.00/57.0000/3.0000', GULF = 'map=5.00/27.0000/-91.0000',
 async function open(hash = NORTH_SEA, { query = '', measure = false, init, routes, phone = false } = {}) {
   const context = await browser.newContext(phone ? { viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true } : { viewport: DESKTOP });
   const unexpected = [];
-  await shopOffline(context, unexpected);
+  await frontOffline(context, unexpected);
   if (measure && !HOOKED) await context.addInitScript({ path: MEASURE_JS });
   if (init) await context.addInitScript(init);
   if (routes) await routes(context);
@@ -36,8 +36,8 @@ async function open(hash = NORTH_SEA, { query = '', measure = false, init, route
   const errors = errorsOf(page);
   const requested = [];
   page.on('request', r => requested.push(r.url()));
-  await page.goto(server.url + 'shop.html' + query + (hash ? '#' + hash : ''));
-  await shopReady(page);
+  await page.goto(server.url + query + (hash ? '#' + hash : ''));
+  await frontReady(page);
   return { context, page, errors, unexpected, requested };
 }
 
@@ -58,7 +58,7 @@ async function jump(page, hashView) {
 
 // ---- The measuring mode ---------------------------------------------------------------------------
 
-test('measuring mode: /shop.html?measure=1 shows the four numbers and keeps them in window.osdMeasure', async () => {
+test('measuring mode: /?measure=1 shows the four numbers and keeps them in window.osdMeasure', async () => {
   const { context, page, errors, unexpected } = await open(NORTH_SEA, { query: '?measure=1', measure: true });
   const r = await page.evaluate(() => window.osdMeasure.done);
   await page.locator('#osd-measure').screenshot({ path: join(OUT, 'readout.png') });
@@ -111,7 +111,7 @@ test('measuring mode: the address stays the one opened, so a reload measures the
   await page.waitForTimeout(100);
   assert.equal(await page.evaluate(() => location.hash), '#' + NORTH_SEA);
   await page.reload();
-  await shopReady(page);
+  await frontReady(page);
   const again = await page.evaluate(() => window.osdMeasure.done);
   assert.deepEqual(again.view, first.view, 'the reload measured the same view');
   // After the script the page is the shop again: a move writes the hash as it always did.
@@ -282,17 +282,17 @@ test('return visit: a header range answered with the whole file (a stale ETag at
 async function twoVisits({ routes, between } = {}) {
   const log = [], own = await serve({ log });
   const context = await browser.newContext({ viewport: DESKTOP });
-  await shopOffline(context, [], { serviceWorker: true });
+  await frontOffline(context, [], { serviceWorker: true });
   if (routes) await routes(context);
   const page = await context.newPage(), errors = errorsOf(page);
-  const url = own.url + 'shop.html#' + NORTH_SEA;
-  await page.goto(url); await shopReady(page);
+  const url = own.url + '#' + NORTH_SEA;
+  await page.goto(url); await frontReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await page.waitForTimeout(1500); // the first load read once more through the worker
   const first = log.splice(0);
   if (between) await between();
-  await page.goto('about:blank'); await page.goto(url); await shopReady(page); await settle(page);
+  await page.goto('about:blank'); await page.goto(url); await frontReady(page); await settle(page);
   await page.waitForTimeout(500);
   const second = log.splice(0);
   return { context, page, errors, first, second, url, log, close: async () => { await context.close(); own.close(); } };
@@ -346,13 +346,13 @@ test('browser cache: publishing site/sw-off.txt switches it off for a visitor wh
   const v = await twoVisits({ routes: c => c.route(u => u.pathname.endsWith('/sw-off.txt'), r => off ? r.fulfill({ status: 200, body: 'off' }) : r.continue()) });
   assert.equal(await v.page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 1, 'in place before');
   off = true;
-  await v.page.goto('about:blank'); await v.page.goto(v.url); await shopReady(v.page);
+  await v.page.goto('about:blank'); await v.page.goto(v.url); await frontReady(v.page);
   await v.page.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length === 0, null, { timeout: 10000 });
   assert.deepEqual(await v.page.evaluate(async () => (await caches.keys()).filter(k => k.startsWith('osd-data|'))), [], 'its caches deleted');
   // And it stays off: the page registers it again (a registration being removed comes back when
   // registered), and with the switch published it keeps nothing and gives nothing from a cache.
   v.log.splice(0);
-  await v.page.goto('about:blank'); await v.page.goto(v.url); await shopReady(v.page); await v.page.waitForTimeout(1500);
+  await v.page.goto('about:blank'); await v.page.goto(v.url); await frontReady(v.page); await v.page.waitForTimeout(1500);
   assert.ok(dataBodies(v.log).length > 0, 'the data files come from the server again');
   assert.deepEqual(await v.page.evaluate(async () => (await caches.keys()).filter(k => k.startsWith('osd-data|'))), [], 'nothing kept');
   assert.deepEqual(v.errors, []);

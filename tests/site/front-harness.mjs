@@ -1,6 +1,6 @@
-// The shop's half of the offline harness (E47): MapLibre 5 from node_modules (the aliased dev
+// The front page's half of the offline harness (E47): MapLibre 5 from node_modules (the aliased dev
 // dependency `maplibre-gl-5`, so the live page keeps 4.7.1) and the web fonts answered empty, on top
-// of harness.mjs's routes (later routes are tried first). Used by shop.test.mjs and tools/shot.mjs.
+// of harness.mjs's routes (later routes are tried first). Used by front.test.mjs and tools/shot.mjs.
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { ROOT, offline } from './harness.mjs';
@@ -23,7 +23,7 @@ function glyphRange(fontstack, range) {   // glyphs.proto: stacks { name, range,
 }
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
 
-export async function shopOffline(context, unexpected = [], { serviceWorker = false } = {}) {
+export async function frontOffline(context, unexpected = [], { serviceWorker = false } = {}) {
   await offline(context, unexpected);
   // The browser cache (site/sw.js, E50) stays out of the way of tests that route the page's own data
   // requests: an empty worker in its place. speed.test.mjs tests the real one (serviceWorker: true).
@@ -43,7 +43,7 @@ export async function shopOffline(context, unexpected = [], { serviceWorker = fa
 }
 
 // Resolves when the map has loaded its style, the list is counted and the tiles in view are drawn.
-export async function shopReady(page) {
+export async function frontReady(page) {
   await page.waitForFunction(() => window.osdMap && window.osdMap.loaded() && document.getElementById('count').textContent, null, { timeout: 30000 });
   await page.evaluate(() => new Promise(ok => window.osdMap.areTilesLoaded() ? ok() : window.osdMap.once('idle', ok)));
 }

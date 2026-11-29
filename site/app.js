@@ -1,86 +1,174 @@
-/* Open Subsurface Data map. Static: reads what `make build` puts in data/ (records.json, and
-   outlines.pmtiles when the build wrote it, else outlines.geojson; wellbores.geojson if present;
-   wells-z<z>.json, the wells counted on a grid below CLUSTER_BELOW_ZOOM, with the tiles).
-   No framework; one file on purpose (ENGINEERING.md, "surface"). The URL hash is the only state.
-   Select mode (E06): tick datasets, download an osd.manifest/1 file (/4 when a dataset is sold or
-   states terms, E19) that `osd get` reads. Starter projects (E43): a fourth card in the detail panel
-   when the record lists `starters`; data/starters.json is fetched only then. */
+/* Open Subsurface Data, the map and the list on one page (E47; family "The map as a shop"). Static, one file, no
+   framework, nothing imported from app.js. Reads what `make build` puts in data/: records.json (the
+   list and the map's filter), files.txt, outlines.pmtiles or outlines.geojson and wells-z<z>.json (the
+   map), collections.json and mirror.json (the selection, fetched when it is used), starters.json (a
+   detail with a starter project). The URL hash is the only state; its keys are the live page's
+   (q, k, l, t, dated, starter, sel, pick, map) plus `a` for access. The list follows the map window
+   and is computed from records.json, never from the tiles (R-S7). */
 (async function () {
-  // Basemap: OSD-D3. Positron until a dark basemap without a key is confirmed; never add a key.
-  const BASEMAP = 'https://tiles.openfreemap.org/styles/positron';
-  const CLUSTER_BELOW_ZOOM = 7;
+  if (/[?&]measure=1(&|$)/.test(location.search)) document.head.appendChild(Object.assign(document.createElement('script'), { src: 'measure.js' })); // E50: the measuring mode, only on ?measure=1
+  const BASEMAP = 'https://tiles.openfreemap.org/styles/liberty';
+  const PMTILES_JS = 'https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js';
+  const CLUSTER_BELOW_ZOOM = 7;   // as the live page and the build's well grids (E36)
+  const WORLD_ZOOM = 2;           // below it the window is the world: records with no place are listed
   const STALE_DAYS = 30;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // data/files.txt lists what the build wrote, so optional files are known without a 404 probe.
+  // ---- Data ------------------------------------------------------------------------------------
+  // E50: records.json and the countries' area index are asked for at once, beside files.txt and the tile
+  // headers, not one after the other (index.html preloads them while maplibre-gl.js downloads). E51 J13:
+  // the index of the kind the hash draws is asked for with them; other kinds' when chosen.
+  const builtP = fetch('data/records.json').then(r => r.json());
+  const indexOf = k => fetch(`data/areas-${k}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+  const firstKinds = [...new Set(['country', new URLSearchParams(location.hash.slice(1)).get('o') || 'country'])]
+    .filter(k => /^(country|province|basin|licence)$/.test(k));
+  const indexP = Object.fromEntries(firstKinds.map(k => [k, indexOf(k)]));
+  builtP.catch(() => {}); // awaited below, where a failure still stops the page
   const files = (await fetch('data/files.txt').then(r => r.ok ? r.text() : '').catch(() => '')).split('\n');
   const has = f => files.includes(f);
-  // Tiles (E15) when the build wrote them and the server answers range requests (GitHub Pages does,
-  // `python3 -m http.server` does not); otherwise the one GeoJSON, whole.
   const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
-  // A return visit can get the whole file for the header range (the host's ETag moved; E50): the
-  // header is then asked for once more past the browser's cache before falling back to the GeoJSON.
-  const archive = fresh => { const src = new pmtiles.FetchSource(base + 'data/outlines.pmtiles'); src.mustReload = fresh; return new pmtiles.PMTiles(src); };
-  let tiles = has('outlines.pmtiles') && await new Promise(ok => {
-    const s = document.createElement('script'); s.src = 'https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js';
+  // E50: a return visit can hold a stale byte range whose ETag the host no longer gives (GitHub
+  // Pages' ETag for one file differs between its servers); the range then comes back as the whole
+  // file, which the reader refuses. Asked once more past the browser's cache, the tiles stay on.
+  // E48: the same for the area tiles.
+  // E50 (OSD-D40): the byte ranges the first load reads, read again through the browser cache once
+  // it is in place, so a return visit finds them there (see warmCache below).
+  const ranges = new Set(), cached = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
+  const archive = (f, fresh) => { const src = new pmtiles.FetchSource(base + 'data/' + f); src.mustReload = fresh;
+    const get = src.getBytes.bind(src);
+    src.getBytes = (offset, length, ...rest) => { if (!cached) ranges.add(`${src.url} ${offset}-${offset + length - 1}`); return get(offset, length, ...rest); };
+    return new pmtiles.PMTiles(src); };
+  const pmtilesJs = (has('outlines.pmtiles') || has('areas.pmtiles')) && await new Promise(ok => {
+    const s = document.createElement('script'); s.src = PMTILES_JS;
     s.onload = () => ok(true); s.onerror = () => ok(false); document.head.appendChild(s);
-  }) && archive(false);
-  let pmtilesMode = !!tiles && await tiles.getHeader().then(() => true, () => false);
-  if (tiles && !pmtilesMode) { tiles = archive(true); pmtilesMode = await tiles.getHeader().then(() => true, () => false); }
+  });
+  const tilesOf = async f => { if (!pmtilesJs || !has(f)) return null;
+    for (const fresh of [false, true]) { const t = archive(f, fresh); if (await t.getHeader().then(() => true, () => false)) return t; }
+    return null; };
+  const [tiles, areaTiles] = await Promise.all([tilesOf('outlines.pmtiles'), tilesOf('areas.pmtiles')]);
+  const pmtilesMode = !!tiles;
 
-  const built = await (await fetch('data/records.json')).json();
-  // Why each record is at its level (E27): `reasons` by id, the sentence `osd status` prints.
+  const built = await builtP;
   const records = built.records.map(r => ({ ...r, reason: (built.reasons || {})[r.id] || '' }));
-  const outlines = pmtilesMode ? null : await (await fetch('data/outlines.geojson')).json();
-  // Wells below CLUSTER_BELOW_ZOOM are clusters drawn from grids (E36): per zoom, rows of one record's
-  // wells in one cell, [cx, cy, record index, exact, approximate, mean lon, mean lat] (src/osd/build.py
-  // well_grid). On the tile path the build wrote them (the tiles carry no well below that zoom); on the
-  // GeoJSON path the page counts its own points the same way. From CLUSTER_BELOW_ZOOM up wells are single.
-  const wellPoints = has('wellbores.geojson')
-    ? (await (await fetch('data/wellbores.geojson')).json()).features
-    : (outlines ? outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point') : []);
   const byId = Object.fromEntries(records.map(r => [r.id, r]));
   const LEVEL = s => Number((s || 'L0').slice(1));
-  // E43: the build lists published pack ids in a record's `starters`; with none, nothing of it shows.
   const hasStarter = r => !!(r.starters && r.starters.length);
   const anyStarter = records.some(hasStarter);
   const isStale = r => !!r.checked_at && Date.now() - Date.parse(r.checked_at) > STALE_DAYS * 864e5;
-  // A blocked origin awards no level (OSD-D9): its badge says so instead of showing L0.
-  const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>`
-    : `<span class="lvl ${r.level}">${r.level}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
+  const collator = new Intl.Collator('en');
+  const byTitle = (a, b) => collator.compare(a.title, b.title) || (a.id < b.id ? -1 : 1);
 
-  // Dataset extents: one rectangle per record bbox, drawn from the record, not the data.
-  const extents = {
-    type: 'FeatureCollection',
-    features: records.filter(r => r.region && r.region.bbox).map(r => {
-      const [w, s, e, n] = r.region.bbox;
-      return { type: 'Feature', properties: { record_id: r.id, kind: 'dataset-extent', name: r.title,
-        approximate: true, level: r.level, title: r.title, publisher: r.publisher.name, kinds: r.kinds },
-        geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } };
-    })
+  // Which records the outlines draw: the tile set's own statistics (tippecanoe tilestats), or the
+  // GeoJSON when that is the path. A record with a box and nothing drawn becomes one dot (design 6).
+  const outlines = pmtilesMode ? null : has('outlines.geojson') ? await (await fetch('data/outlines.geojson')).json()
+    : { type: 'FeatureCollection', features: [] };
+  const drawn = new Set(pmtilesMode
+    ? await tiles.getMetadata().then(m => {
+      const a = ((m.tilestats || {}).layers || []).flatMap(l => l.attributes || []).find(a => a.attribute === 'record_id');
+      return a && a.values.length === a.count ? a.values : [];
+    }, () => [])
+    : outlines.features.map(f => f.properties.record_id));
+
+  // ---- Areas (E46, E48, E51 J13): the build's index of the areas that hold a dataset, per kind -------
+  // The authority for which areas exist (R-S3); the page computes no containment. One file a kind,
+  // areas-<kind>.json (the kind's entry of areas.json): the countries' and the drawn kind's at the first
+  // load, another kind's when it is chosen, so the licences stay out of the first load.
+  const KIND_LABEL = { country: 'Countries', province: 'Provinces', basin: 'Basins', licence: 'Licences' };
+  const KINDS = Object.keys(KIND_LABEL).filter(k => has(`areas-${k}.json`));
+  const index = { kinds: {} }, areaById = {}, loading = {};
+  const loadKind = k => loading[k] ||= (indexP[k] || indexOf(k)).then(d => {
+    index.kinds[k] = d && Array.isArray(d.areas) ? d : { sources: [], areas: [] };
+    areaById[k] = Object.fromEntries(index.kinds[k].areas.map(a => [a.area_id, a]));
+  });
+  const hashKind = () => { const o = new URLSearchParams(location.hash.slice(1)).get('o'); return KINDS.includes(o) ? o : KINDS[0]; };
+  await Promise.all([...new Set(['country', hashKind()])].filter(k => KINDS.includes(k)).map(loadKind));
+  const areasOf = k => (index.kinds[k] || { areas: [] }).areas;
+  // The credits of the sources whose areas are drawn; licences also name the regulator and the date of the
+  // read that produced them ("Licences: Sodir, as of 2026-11-25"; the date is when the content was read).
+  const regulator = s => (/\(([A-Z][A-Za-z]+)\)/.exec(s.name || '') || [])[1] || s.name;
+  const creditOf = k => {
+    const { sources, areas } = index.kinds[k], used = sources.filter(s => areas.some(a => a.source === s.file));
+    const credits = [...new Set(used.map(s => s.credit).filter(Boolean))].join(', ');
+    return k === 'licence' && used.length ? `Licences: ${used.map(s => `${regulator(s)}, as of ${s.retrieved}`).join('; ')}. ${credits}` : credits;
   };
 
-  // State <-> URL hash. Defaults are left out so a plain link stays plain.
-  //   #q=volve&k=field,survey-3d&l=2&ext=0&ph=0&sel=equinor/volve&map=6.2/58.40/2.00
-  //   #pick=opm/norne,sodir/factpages   select mode with two datasets ticked (`pick=` alone: none yet)
-  //   #t=1990-2000&dated=1   period overlaps 1990 to 2000 (either side may be empty), dated records only (E21)
-  //   #starter=1   only datasets that come with a starter project (E43; ignored while there is none)
-  const DEFAULTS = { q: '', kinds: [], minLevel: 0, extents: true, approx: true, sel: null, pick: null,
-    from: null, to: null, dated: false, starter: false };
-  const state = { ...DEFAULTS, kinds: new Set() };
+  // ---- Where a record is ------------------------------------------------------------------------
+  // The record's bbox; without one the box of the countries the build placed it in (records[].areas,
+  // the boxes from areas.json); without either, no place: listed only at the world view.
+  function countriesBox(r) {
+    const bs = ((r.areas || {}).country || []).map(id => (areaById.country || {})[id]).filter(Boolean).map(a => a.bbox);
+    if (bs.length < 2) return bs[0] || null;
+    if (bs.some(b => b[0] > b[2])) return [-180, Math.min(...bs.map(b => b[1])), 180, Math.max(...bs.map(b => b[3]))];
+    return [Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1])), Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))];
+  }
+  const places = new Map(records.map(r => [r.id, (r.region && r.region.bbox) || countriesBox(r)]));
+  const placeOf = r => places.get(r.id) || null;
+
+  // The window as longitude ranges in [-180, 180] (two when it crosses the antimeridian) and latitudes.
+  function windowOf() {
+    const b = map.getBounds(), w = b.getWest(), e = b.getEast();
+    let ranges;
+    if (e - w >= 360) ranges = [[-180, 180]];
+    else {
+      const k = Math.floor((w + 180) / 360), w0 = w - 360 * k, e0 = e - 360 * k;
+      ranges = e0 > 180 ? [[w0, 180], [-180, e0 - 360]] : [[w0, e0]];
+    }
+    const c = map.getCanvas(), earth = state.globe && 512 * 2 ** map.getZoom() / Math.PI <= Math.min(c.clientWidth, c.clientHeight);
+    if (earth) return { ranges: [[-180, 180]], south: -90, north: 90, world: true };   // the whole globe in view: every dataset
+    return { ranges, south: b.getSouth(), north: b.getNorth(), world: map.getZoom() < WORLD_ZOOM };
+  }
+  // 0 outside, 1 meets the window, 2 wholly inside it.
+  function relation([w, s, e, n], win) {
+    if (s > win.north || n < win.south) return 0;
+    const box = w <= e ? [[w, e]] : [[w, 180], [-180, e]];
+    if (!box.some(([a, b]) => win.ranges.some(([c, d]) => a <= d && b >= c))) return 0;
+    return s >= win.south && n <= win.north && box.every(([a, b]) => win.ranges.some(([c, d]) => a >= c && b <= d)) ? 2 : 1;
+  }
+
+  // ---- State <-> hash ---------------------------------------------------------------------------
+  //   #q=volve&k=field,seismic-3d&l=2&t=1990-2000&dated=1&a=anonymous&starter=1&sel=equinor/volve
+  //   &pick=opm/norne,sodir/factpages&map=5.00/58.0000/3.0000&o=basin&area=usgs-5243&n=1&p=globe
+  // o, area, n and p are E48's: the kind of area drawn, the area clicked, names on, the globe.
+  const ACCESS = {
+    anonymous: { label: 'Download', alt: 'download: anyone can take the files',
+      line: 'Open to anyone: the files download without an account.',
+      svg: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>' },
+    registration: { label: 'Sign-in', alt: 'sign-in: an account at the publisher is needed',
+      line: 'Sign in at the publisher\'s page to get the files.',
+      svg: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' },
+    api: { label: 'API', alt: 'API: the publisher serves the data through an API',
+      line: 'Through the publisher\'s API.',
+      svg: '<path d="M9 4C7 4 6 5 6 7v2c0 1.5-1 2.5-2 3 1 .5 2 1.5 2 3v2c0 2 1 3 3 3"/><path d="M15 4c2 0 3 1 3 3v2c0 1.5 1 2.5 2 3-1 .5-2 1.5-2 3v2c0 2-1 3-3 3"/>' },
+    request: { label: 'On request', alt: 'on request: ask the publisher for the files',
+      line: 'On request: ask the publisher at its page.',
+      svg: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>' },
+    purchase: { label: 'Purchase', alt: 'purchase: the publisher sells the files',
+      line: 'Sold by the publisher: buy the files at its page.',
+      svg: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>' },
+  };
+  const accessIcon = a => { const x = ACCESS[a] || ACCESS.request;
+    return `<span class="acc" data-access="${esc(a)}" role="img" aria-label="${esc(x.alt)}" title="${esc(x.alt)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.svg}</svg></span>`; };
+
+  const state = { q: '', kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
+    kind: KINDS[0] || null, area: null, names: false, globe: false };
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     state.q = (h.get('q') || '').trim().toLowerCase();
     state.kinds = new Set((h.get('k') || '').split(',').filter(Boolean));
     state.minLevel = Math.max(0, Math.min(4, Number(h.get('l')) || 0));
-    state.extents = h.get('ext') !== '0';
-    state.approx = h.get('ph') !== '0';
-    state.sel = byId[h.get('sel')] ? h.get('sel') : null;
-    state.pick = h.has('pick') ? [...new Set(h.get('pick').split(',').filter(id => byId[id]))] : null;
     const t = /^(\d{4})?-(\d{4})?$/.exec(h.get('t') || '') || [];
     state.from = t[1] ? Number(t[1]) : null;
     state.to = t[2] ? Number(t[2]) : null;
     state.dated = h.get('dated') === '1';
+    state.access = new Set((h.get('a') || '').split(',').filter(a => ACCESS[a]));
     state.starter = anyStarter && h.get('starter') === '1';
+    state.sel = byId[h.get('sel')] ? h.get('sel') : null;
+    state.pick = [...new Set((h.get('pick') || '').split(',').filter(id => byId[id]))];
+    state.kind = KINDS.includes(h.get('o')) ? h.get('o') : KINDS[0] || null;
+    state.area = state.kind && (areaById[state.kind] || {})[h.get('area')] ? h.get('area') : null;
+    state.names = h.get('n') === '1';
+    state.globe = h.get('p') === 'globe';
     const m = (h.get('map') || '').split('/').map(Number);
     return m.length === 3 && m.every(Number.isFinite) ? { zoom: m[0], center: [m[2], m[1]] } : null;
   }
@@ -91,45 +179,27 @@
     if (state.minLevel) h.set('l', state.minLevel);
     if (state.from !== null || state.to !== null) h.set('t', `${state.from ?? ''}-${state.to ?? ''}`);
     if (state.dated) h.set('dated', '1');
+    if (state.access.size) h.set('a', [...state.access].sort().join(','));
     if (state.starter) h.set('starter', '1');
-    if (!state.extents) h.set('ext', '0');
-    if (!state.approx) h.set('ph', '0');
     if (state.sel) h.set('sel', state.sel);
-    if (state.pick) h.set('pick', state.pick.join(','));
-    if (map.loaded() || moved) {
+    if (state.pick.length) h.set('pick', state.pick.join(','));
+    if (state.kind && state.kind !== KINDS[0]) h.set('o', state.kind);
+    if (state.area) h.set('area', state.area);
+    if (state.names) h.set('n', '1');
+    if (state.globe) h.set('p', 'globe');
+    if (map && mapReady) {
       const c = map.getCenter();
       h.set('map', `${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`);
     }
     const s = h.toString().replace(/%2F/g, '/').replace(/%2C/g, ',');
-    history.replaceState(null, '', s ? '#' + s : location.pathname + location.search);
+    if (s !== location.hash.slice(1)) history.replaceState(null, '', s ? '#' + s : location.pathname + location.search);
   }
 
-  const view = readHash();
-  let moved = !!view;
-
-  if (pmtilesMode) {
-    const protocol = new pmtiles.Protocol(); protocol.add(tiles); // reuses the header already read
-    maplibregl.addProtocol('pmtiles', protocol.tile);
-  }
-  const map = new maplibregl.Map({
-    container: 'map', style: BASEMAP,
-    center: view ? view.center : [5, 55], zoom: view ? view.zoom : 3.2, attributionControl: { compact: false }
-  });
-  window.osdMap = map; // for the site test and the console; not an API
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), 'top-right');
-
-  const allKinds = [...new Set(records.flatMap(r => r.kinds))].sort();
-
-  // Period (E21): the publisher's stated interval, by year. Only a start runs to today; only an end
-  // runs from the start of record. Undated records pass the window unless `dated` hides them.
+  // ---- Filters: the live page's meaning (app.js matches), plus access -----------------------------
   const year = s => s ? Number(String(s).slice(0, 4)) : null;
   const span = r => r.period && (r.period.start || r.period.end)
     ? [year(r.period.start) ?? -Infinity, year(r.period.end) ?? new Date().getUTCFullYear()] : null;
-  const yearsLabel = r => {
-    const [a, b] = [year(r.period.start), year(r.period.end)];
-    return a === b ? String(a) : `${a ?? ''}–${b ?? 'today'}`;
-  };
-
+  const yearsLabel = r => { const [a, b] = [year(r.period.start), year(r.period.end)]; return a === b ? String(a) : `${a ?? ''}–${b ?? 'today'}`; };
   function matches(r) {
     if (LEVEL(r.level) < state.minLevel) return false;
     const p = span(r);
@@ -137,372 +207,505 @@
     if (state.starter && !hasStarter(r)) return false;
     if (p && ((state.to !== null && p[0] > state.to) || (state.from !== null && p[1] < state.from))) return false;
     if (state.kinds.size && !r.kinds.some(k => state.kinds.has(k))) return false;
+    if (state.access.size && !state.access.has(r.origin.access)) return false;
     if (state.q) {
       const hay = [r.title, r.publisher.name, r.region && r.region.basin, r.region && r.region.country, r.id].join(' ').toLowerCase();
       if (!hay.includes(state.q)) return false;
     }
     return true;
   }
+  // The area clicked (E48): its datasets are the build's ids for it, met with the filters, not the window.
+  const inArea = r => !state.area || areaById[state.kind][state.area].ids.includes(r.id);
+  const filterCount = () => [state.kinds.size, state.minLevel, state.from !== null || state.to !== null, state.dated,
+    state.access.size, state.starter].filter(Boolean).length;
 
-  function visibleIds() { return records.filter(matches).map(r => r.id); }
+  // ---- The map ----------------------------------------------------------------------------------
+  const view = readHash();
+  let map = null, mapReady = false;
+  if (tiles || areaTiles) { const protocol = new pmtiles.Protocol(); for (const t of [tiles, areaTiles]) if (t) protocol.add(t);
+    maplibregl.addProtocol('pmtiles', protocol.tile); }
+  map = new maplibregl.Map({ container: 'map', style: BASEMAP, center: view ? view.center : [6, 56], zoom: view ? view.zoom : 3.3,
+    attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0,
+    // E50 (R-S7): five zoom levels of tiles kept for zooming back; no refetch of tiles the host's
+    // max-age=600 marks expired (the files do not change within a visit); names without the fade.
+    maxTileCacheZoomLevels: 5, refreshExpiredTiles: false, fadeDuration: 0 });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  window.osdMap = map; // for the site test and the console; not an API
+  // E50 (OSD-D40): the browser cache for data/ (site/sw.js), registered after the first idle so it never
+  // competes with the first load. site/sw-off.txt, once published, switches it off for every visitor.
+  // On the first visit the page is not yet under it: once it is, what the first load read is asked
+  // once more (from the browser's HTTP cache, cache: 'force-cache'), and the worker keeps it.
+  const warmCache = () => {
+    for (const e of performance.getEntriesByType('resource')) if (/\/data\/[^/]+\.(json|txt)$/.test(new URL(e.name).pathname)) fetch(e.name, { cache: 'force-cache' }).catch(() => {});
+    for (const r of ranges) { const [u, b] = r.split(' '); fetch(u, { cache: 'force-cache', headers: { range: 'bytes=' + b } }).catch(() => {}); }
+    ranges.clear();
+  };
+  if ('serviceWorker' in navigator) map.once('idle', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(() => cached || (navigator.serviceWorker.controller ? warmCache()
+      : navigator.serviceWorker.addEventListener('controllerchange', warmCache, { once: true }))).catch(() => {}));
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
-  const gridCells = z => 2 ** (z + 3); // 64 px cells at 512 px tiles
+  // The map's own switches (E48): the kind of area and Names bottom left, Flat | Globe bottom right.
+  const control = (html, at) => { const el = document.createElement('div'); el.className = 'maplibregl-ctrl osd-ctrl'; el.innerHTML = html;
+    map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, at); return el; };
+  const seg = (label, items) => `<div class="seg" role="group" aria-label="${label}">${items.map(([v, t]) =>
+    `<button type="button" data-v="${v}" aria-pressed="false">${t}</button>`).join('')}</div>`;
+  const kindCtl = KINDS.length ? control(seg('Areas drawn', KINDS.map(k => [k, KIND_LABEL[k]])) +
+    '<button type="button" class="names" aria-pressed="false">Names</button>', 'bottom-left') : null;
+  const projCtl = control(seg('Projection', [['flat', 'Flat'], ['globe', 'Globe']]), 'bottom-right');
+  if (kindCtl) {
+    kindCtl.querySelectorAll('.seg button').forEach(b => b.onclick = () => setKind(b.dataset.v));
+    kindCtl.querySelector('.names').onclick = () => setNames(!state.names);
+  }
+  projCtl.querySelectorAll('button').forEach(b => b.onclick = () => setGlobe(b.dataset.v === 'globe'));
+  // E53: the opened credits (bottom right) wrap before they reach the switch of the kind of area (bottom left).
+  if (kindCtl && 'ResizeObserver' in window) new ResizeObserver(() => map.getContainer().style.setProperty('--left-w', kindCtl.parentNode.offsetWidth + 'px')).observe(kindCtl.parentNode);
+  function syncMapControls() {
+    if (kindCtl) {
+      kindCtl.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.kind)));
+      kindCtl.querySelector('.names').setAttribute('aria-pressed', String(state.names));
+    }
+    projCtl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'globe') === state.globe)));
+    for (const b of document.querySelectorAll('#list .blk')) b.hidden = state.kind !== 'licence';
+  }
+  syncMapControls();
+
+  // Box-only records: one dot at the middle of the box, its name beside it (not a rectangle).
+  const boxIds = records.filter(r => r.region && r.region.bbox && !drawn.has(r.id)).map(r => r.id);
+  const boxes = { type: 'FeatureCollection', features: boxIds.map((id, i) => {
+    const [w, s, e, n] = byId[id].region.bbox;
+    return { type: 'Feature', id: i, properties: { record_id: id, name: byId[id].title },
+      geometry: { type: 'Point', coordinates: [w <= e ? (w + e) / 2 : ((w + e + 360) / 2 + 180) % 360 - 180, (s + n) / 2] } };
+  }) };
+
+  // Wells below CLUSTER_BELOW_ZOOM: the build's grids (E36; rows [cx, cy, record index, exact, approx,
+  // lon, lat]); on the GeoJSON path without them, the page counts its own points the same way.
+  const gridCells = z => 2 ** (z + 3);
   function cellOf([lon, lat], n) {
     const y = Math.max(-85.05112878, Math.min(85.05112878, lat)) * Math.PI / 180;
     const cl = v => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
     return [cl((lon + 180) / 360), cl((1 - Math.log(Math.tan(y) + 1 / Math.cos(y)) / Math.PI) / 2)];
   }
-  function countWells(points, z) {
+  const wellPoints = outlines ? outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point') : [];
+  function countWells(z) {
     const n = gridCells(z), ri = new Map(), cells = new Map();
-    for (const f of points) {
+    for (const f of wellPoints) {
       const id = f.properties.record_id, [cx, cy] = cellOf(f.geometry.coordinates, n);
       if (!ri.has(id)) ri.set(id, ri.size);
       const k = `${cx}/${cy}/${ri.get(id)}`;
       const c = cells.get(k) || cells.set(k, [cx, cy, ri.get(id), 0, 0, 0, 0]).get(k);
       c[f.properties.approximate ? 4 : 3]++; c[5] += f.geometry.coordinates[0]; c[6] += f.geometry.coordinates[1];
     }
-    const rows = [...cells.values()].map(c => (c[5] /= c[3] + c[4], c[6] /= c[3] + c[4], c));
-    return { zoom: z, cells: n, records: [...ri.keys()], rows };
+    return { records: [...ri.keys()], rows: [...cells.values()].map(c => (c[5] /= c[3] + c[4], c[6] /= c[3] + c[4], c)) };
   }
   const grids = {};
-  const gridAt = z => grids[z] = grids[z] || (pmtilesMode
+  const gridAt = z => grids[z] = grids[z] || (has(`wells-z${z}.json`)
     ? fetch(`data/wells-z${z}.json`).then(r => r.ok ? r.json() : { records: [], rows: [] }).catch(() => ({ records: [], rows: [] }))
-    : Promise.resolve(countWells(wellPoints, z)));
-  const abbrev = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(Math.round(n / 100) / 10)}k` : String(n);
-  // The filters sum the rows they keep per cell: a cell of one well is that well, clickable; else a cluster.
+    : Promise.resolve(countWells(z)));
+  const abbrev = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n);
+  let wellRecords = [];   // wells feature id -> the record ids it counts (for the row highlight)
   function clusters(g, idSet) {
     const cells = new Map();
     for (const [cx, cy, ri, exact, approx, lon, lat] of g.rows) {
-      const id = g.records[ri], k = idSet.has(id) ? exact + (state.approx ? approx : 0) : 0;
+      const id = g.records[ri], k = idSet.has(id) ? exact + approx : 0;
       if (!k) continue;
-      const c = cells.get(cx * 1e5 + cy) || cells.set(cx * 1e5 + cy, { n: 0, lon: 0, lat: 0, id }).get(cx * 1e5 + cy);
-      c.n += k; c.lon += lon * k; c.lat += lat * k;
+      const key = cx * 1e5 + cy;
+      const c = cells.get(key) || cells.set(key, { n: 0, lon: 0, lat: 0, ids: new Set() }).get(key);
+      c.n += k; c.lon += lon * k; c.lat += lat * k; c.ids.add(id);
     }
-    return [...cells.values()].map(c => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [c.lon / c.n, c.lat / c.n] },
-      properties: c.n > 1 ? { point_count: c.n, point_count_abbreviated: abbrev(c.n) } : { record_id: c.id, kind: 'wellbore' } }));
+    wellRecords = [...cells.values()].map(c => c.ids);
+    return [...cells.values()].map((c, i) => ({ type: 'Feature', id: i, geometry: { type: 'Point', coordinates: [c.lon / c.n, c.lat / c.n] },
+      properties: c.n > 1 ? { point_count: c.n, point_count_abbreviated: abbrev(c.n) } : { record_id: [...c.ids][0], kind: 'wellbore' } }));
   }
-  let wellsShown = null; // the grid zoom drawn, or 'single'
+  let wellsShown = null;
   async function drawWells(force) {
     const z = Math.floor(map.getZoom()), want = z < CLUSTER_BELOW_ZOOM ? Math.max(0, z) : 'single';
     if (want === wellsShown && !force) return;
     wellsShown = want;
-    const idSet = new Set(visibleIds());
-    const features = want !== 'single' ? clusters(await gridAt(want), idSet)
-      : pmtilesMode ? [] // the tiles draw single wells (wells-tiles)
-      : wellPoints.filter(f => idSet.has(f.properties.record_id) && (state.approx || !f.properties.approximate));
-    if (wellsShown === want) map.getSource('wells').setData({ type: 'FeatureCollection', features });
+    const idSet = new Set(records.filter(inArea).filter(matches).map(r => r.id));
+    let features;
+    if (want !== 'single') features = clusters(await gridAt(want), idSet);
+    else {
+      features = pmtilesMode ? [] : wellPoints.filter(f => idSet.has(f.properties.record_id))
+        .map((f, i) => ({ ...f, id: i }));
+      wellRecords = features.map(f => new Set([f.properties.record_id]));
+    }
+    if (wellsShown === want && map.getSource('wells')) { map.getSource('wells').setData({ type: 'FeatureCollection', features }); highlight(lit.id); }
   }
 
-  let ready = false;
-  function applyFilters() {
-    const ids = visibleIds();
-    renderList(ids);
-    writeHash();
-    if (!ready) return;
-    const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
-    const approxFilter = state.approx ? true : ['!', ['get', 'approximate']];
-    for (const l of Object.keys(LAYER_BASE)) {
-      map.setFilter(l, ['all', LAYER_BASE[l], idFilter, approxFilter]);
-    }
-    for (const l of ['extents-fill', 'extents-line']) {
-      map.setLayoutProperty(l, 'visibility', state.extents ? 'visible' : 'none');
-      map.setFilter(l, ['all', idFilter]);
-    }
-    map.setFilter('picked-line', ['in', ['get', 'record_id'], ['literal', state.pick || []]]);
-    if (pmtilesMode) map.setFilter('wells-tiles', ['all', WELL, idFilter, approxFilter]);
-    drawWells(true);
-  }
-
-  // line-dasharray takes no data expression in MapLibre 4, so derived and placeholder
-  // outlines are two line layers each.
+  const HL = ['boolean', ['feature-state', 'hl'], false];
+  const NIGHT = '#101824';
   const SURVEY = ['in', ['get', 'kind'], ['literal', ['survey-3d', 'survey-2d']]];
   const FIELD = ['in', ['get', 'kind'], ['literal', ['field', 'block']]];
   const DERIVED = ['!', ['get', 'approximate']];
   const PLACEHOLDER = ['==', ['get', 'approximate'], true];
   const WELL = ['all', ['==', ['get', 'kind'], 'wellbore'], ['==', ['geometry-type'], 'Point']];
   const LAYER_BASE = {
-    'surveys-fill': SURVEY, 'surveys-line': ['all', SURVEY, DERIVED], 'surveys-dash': ['all', SURVEY, PLACEHOLDER],
     'fields-fill': FIELD, 'fields-line': ['all', FIELD, DERIVED], 'fields-dash': ['all', FIELD, PLACEHOLDER],
+    'surveys-fill': SURVEY, 'surveys-line': ['all', SURVEY, DERIVED], 'surveys-dash': ['all', SURVEY, PLACEHOLDER],
+    ...(pmtilesMode ? { 'wells-tiles': WELL } : {}),
   };
+  const CLICKABLE = ['surveys-fill', 'fields-fill', 'wells', 'boxes', ...(pmtilesMode ? ['wells-tiles'] : [])];
 
-  map.on('load', () => {
-    // Outlines: PMTiles (source-layer "outlines", same properties as the GeoJSON) when the build
-    // wrote data/outlines.pmtiles, else the one GeoJSON.
-    // feature_id is the tile feature id (promoteId), as it is the GeoJSON feature's identity.
+  // E50: our sources and layers go in as soon as the base map's style is read ('style.load'), not
+  // at 'load', which waits for every base map tile, sprite and font: our tiles load beside them.
+  map.once('style.load', () => {
+    const src = pmtilesMode ? { source: 'outlines', 'source-layer': 'outlines' } : { source: 'outlines' };
     map.addSource('outlines', pmtilesMode
       ? { type: 'vector', url: 'pmtiles://' + base + 'data/outlines.pmtiles', promoteId: { outlines: 'feature_id' } }
-      : { type: 'geojson', data: outlines });
-    const src = pmtilesMode ? { source: 'outlines', 'source-layer': 'outlines' } : { source: 'outlines' };
-    map.addSource('extents', { type: 'geojson', data: extents });
+      : { type: 'geojson', data: outlines, promoteId: 'feature_id' });
     map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'extents-fill', type: 'fill', source: 'extents', paint: { 'fill-color': '#6ea8fe', 'fill-opacity': 0.06 } });
-    map.addLayer({ id: 'extents-line', type: 'line', source: 'extents', paint: { 'line-color': '#6ea8fe', 'line-width': 1, 'line-dasharray': [3, 3], 'line-opacity': 0.7 } });
-    map.addLayer({ id: 'picked-line', type: 'line', source: 'extents', filter: ['in', ['get', 'record_id'], ['literal', []]], paint: { 'line-color': '#ffffff', 'line-width': 2.5 } });
-    map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': 0.18 } });
-    map.addLayer({ id: 'fields-line', type: 'line', ...src, filter: LAYER_BASE['fields-line'], paint: { 'line-color': '#e5484d', 'line-width': 2 } });
-    map.addLayer({ id: 'fields-dash', type: 'line', ...src, filter: LAYER_BASE['fields-dash'], paint: { 'line-color': '#e5484d', 'line-width': 2, 'line-dasharray': [2, 2] } });
-    map.addLayer({ id: 'surveys-fill', type: 'fill', ...src, filter: LAYER_BASE['surveys-fill'], paint: { 'fill-color': '#f2a93b', 'fill-opacity': 0.2 } });
-    map.addLayer({ id: 'surveys-line', type: 'line', ...src, filter: LAYER_BASE['surveys-line'], paint: { 'line-color': '#f2a93b', 'line-width': 2 } });
-    map.addLayer({ id: 'surveys-dash', type: 'line', ...src, filter: LAYER_BASE['surveys-dash'], paint: { 'line-color': '#f2a93b', 'line-width': 2, 'line-dasharray': [2, 2] } });
-    map.addLayer({ id: 'wells-cluster', type: 'circle', source: 'wells', filter: ['has', 'point_count'],
-      paint: { 'circle-color': '#3dd68c', 'circle-opacity': 0.85, 'circle-stroke-color': '#0f1419', 'circle-stroke-width': 1,
+    map.addSource('boxes', { type: 'geojson', data: boxes });
+    const line = (color, dash) => ({ 'line-color': ['case', HL, NIGHT, color], 'line-width': ['case', HL, 3.5, 2], ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
+    // Survey outlines step back below zoom 7 (a neutral ink, faint; dense grids would hide the areas)
+    // and take their orange where one survey can be read; a lit one is night blue at every zoom.
+    const SURVEY_INK = '#7b8592', SURVEY_ORANGE = '#d98a1c';
+    const surveyLine = dash => ({ 'line-color': ['step', ['zoom'], ['case', HL, NIGHT, SURVEY_INK], 7, ['case', HL, NIGHT, SURVEY_ORANGE]],
+      'line-width': ['case', HL, 3.5, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 1, 0.3], 7, ['case', HL, 1, 0.75]],
+      ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
+    map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': ['case', HL, 0.4, 0.18] } });
+    map.addLayer({ id: 'fields-line', type: 'line', ...src, filter: LAYER_BASE['fields-line'], paint: line('#e5484d') });
+    map.addLayer({ id: 'fields-dash', type: 'line', ...src, filter: LAYER_BASE['fields-dash'], paint: line('#e5484d', true) });
+    map.addLayer({ id: 'surveys-fill', type: 'fill', ...src, filter: LAYER_BASE['surveys-fill'], paint: { 'fill-color': '#f2a93b', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 0.45, 0], 7, ['case', HL, 0.45, 0.06]] } });
+    map.addLayer({ id: 'surveys-line', type: 'line', ...src, filter: LAYER_BASE['surveys-line'], paint: surveyLine(false) });
+    map.addLayer({ id: 'surveys-dash', type: 'line', ...src, filter: LAYER_BASE['surveys-dash'], paint: surveyLine(true) });
+    const glyphs = !!map.getStyle().glyphs;
+    map.addLayer({ id: 'wells-cluster', type: 'circle', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
+      paint: { 'circle-color': '#2f9e63', 'circle-opacity': 0.85, 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 3, 1],
         'circle-radius': ['step', ['get', 'point_count'], 10, 50, 14, 500, 19, 5000, 25] } });
-    if (map.getStyle().glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['has', 'point_count'],
+    if (glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
       layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Regular'] },
-      paint: { 'text-color': '#0f1419' } });
-    const WELL_PAINT = { 'circle-color': '#3dd68c', 'circle-radius': 4, 'circle-stroke-color': '#0f1419', 'circle-stroke-width': 1 };
-    // On the tile path single wells come from the tiles from CLUSTER_BELOW_ZOOM up (exact positions,
-    // feature_id promoted); a one-well cell below it is drawn here like every cluster.
-    map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['!', ['has', 'point_count']], paint: WELL_PAINT });
+      paint: { 'text-color': '#ffffff' } });
+    const WELL_PAINT = { 'circle-color': '#2f9e63', 'circle-radius': ['case', HL, 6, 4], 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 2, 1] };
+    map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['!', ['has', 'point_count']], paint: WELL_PAINT,
+      ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) }); // from it the tiles draw the wells
     if (pmtilesMode) map.addLayer({ id: 'wells-tiles', type: 'circle', ...src, filter: WELL, minzoom: CLUSTER_BELOW_ZOOM, paint: WELL_PAINT });
-    map.on('zoom', () => drawWells());
+    map.addLayer({ id: 'boxes', type: 'circle', source: 'boxes',
+      paint: { 'circle-color': NIGHT, 'circle-radius': ['case', HL, 7, 4.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', HL, 2.5, 1.5] } });
+    if (glyphs) map.addLayer({ id: 'boxes-name', type: 'symbol', source: 'boxes',
+      layout: { 'text-field': ['get', 'name'], 'text-size': 10.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.8, 0],
+        'text-optional': true, 'text-max-width': 12, 'text-padding': 6, visibility: state.names ? 'visible' : 'none' },
+      paint: { 'text-color': '#3d4756', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
 
-    for (const l of ['surveys-fill', 'fields-fill', 'wells', 'extents-fill', ...(pmtilesMode ? ['wells-tiles'] : [])]) {
-      map.on('click', l, e => state.pick ? tick(e.features[0].properties.record_id) : select(e.features[0].properties.record_id));
+    if (KINDS.length) {
+      map.addSource('area-labels', { type: 'geojson', data: labelsOf(state.kind) });
+      if (glyphs) map.addLayer({ id: 'areas-name', type: 'symbol', source: 'area-labels',
+        layout: { 'text-field': ['get', 'name'], 'text-size': 13, 'text-font': ['Noto Sans Bold'], 'text-max-width': 9,
+          'text-padding': 1, visibility: state.names ? 'visible' : 'none' },
+        paint: { 'text-color': AREA_TEXT, 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 } });
+      drawKind(state.kind);
+      // A dataset feature under the pointer wins; otherwise the area is the filter (a second click clears it).
+      map.on('click', 'areas-fill', e => {
+        if (map.queryRenderedFeatures(e.point, { layers: [...CLICKABLE, 'wells-cluster'].filter(l => map.getLayer(l)) }).length) return;
+        if (e.features[0].source !== areaSource(state.kind)) return;   // the kind chosen is not drawn yet
+        const id = e.features[0].properties.area_id;
+        setArea(id === state.area ? null : id, true);
+      });
     }
-    map.on('click', 'wells-cluster', e => {
-      const f = e.features[0];
-      map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(Math.floor(map.getZoom()) + 2, CLUSTER_BELOW_ZOOM) });
-    });
-    for (const l of ['surveys-fill', 'fields-fill', 'wells', 'wells-cluster', 'extents-fill', ...(pmtilesMode ? ['wells-tiles'] : [])]) {
+    for (const l of CLICKABLE) map.on('click', l, e => openRow(e.features[0].properties.record_id));
+    map.on('click', 'wells-cluster', e => map.easeTo({ center: e.features[0].geometry.coordinates,
+      zoom: Math.min(Math.floor(map.getZoom()) + 2, CLUSTER_BELOW_ZOOM) }));
+    for (const l of [...CLICKABLE, 'wells-cluster', ...(KINDS.length ? ['areas-fill'] : [])]) {
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
     }
-    map.on('moveend', () => { moved = true; writeHash(); });
-    ready = true;
+    map.on('zoom', () => drawWells());
+    map.on('moveend', () => { renderList(); writeHash(); });
+    // Tiles that arrive after the highlight get it too (debounced: sourcedata fires per tile).
+    let again = 0;
+    map.on('sourcedata', e => { if (e.sourceId === 'outlines' && e.tile && lit.id) { clearTimeout(again); again = setTimeout(() => highlight(lit.id), 120); } });
+    if (state.globe) map.setProjection({ type: 'globe' });
+    // On a phone the credits start folded under their (i), so the switches at the bottom stay reachable.
+    if (matchMedia('(max-width: 720px)').matches) for (const el of document.querySelectorAll('.maplibregl-compact-show')) el.classList.remove('maplibregl-compact-show');
+    mapReady = true;
     applyFilters();
+    if (state.area) { selectArea(); if (!view) fitArea(); }
+    if (state.sel) highlight(state.sel);
+    if (state.sel && !view) fitTo(state.sel);
   });
 
-  // Controls
-  const kindsEl = document.getElementById('kinds');
-  const chips = {};
-  for (const k of allKinds) {
-    const c = document.createElement('span'); c.className = 'chip'; c.textContent = k; c.dataset.kind = k;
-    c.onclick = () => { state.kinds.has(k) ? state.kinds.delete(k) : state.kinds.add(k); syncControls(); applyFilters(); };
-    kindsEl.appendChild(c); chips[k] = c;
+  // ---- Areas on the map (E48): one kind at a time; its source added the first time it is chosen and
+  // kept, its two layers the only area layers in the style; the same lilac for every area (R-S2).
+  const AREA = '#34465f', AREA_TEXT = '#1d2838';   // one neutral slate for every area (R-S2)
+  const SEL = ['boolean', ['feature-state', 'sel'], false];
+  const labelsOf = k => ({ type: 'FeatureCollection', features: areasOf(k).map(a => ({ type: 'Feature',
+    properties: { area_id: a.area_id, name: a.name }, geometry: { type: 'Point', coordinates: a.label } })) });
+  const areaSource = k => `areas-${k}`;
+  const areaTarget = (k, id) => ({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}), id });
+  function drawKind(k) {
+    for (const l of ['areas-fill', 'areas-line']) if (map.getLayer(l)) map.removeLayer(l);
+    if (!map.getSource(areaSource(k))) map.addSource(areaSource(k), areaTiles
+      ? { type: 'vector', url: 'pmtiles://' + base + 'data/areas.pmtiles', promoteId: { [`areas_${k}`]: 'area_id' }, attribution: creditOf(k) }
+      : { type: 'geojson', data: base + `data/areas-${k}.geojson`, promoteId: 'area_id', attribution: creditOf(k) });
+    const src = { source: areaSource(k), ...(areaTiles ? { 'source-layer': `areas_${k}` } : {}) };
+    const below = map.getLayer('fields-fill') ? 'fields-fill' : undefined;
+    map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
+    map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 3, 1.4] } }, below);
+    map.getSource('area-labels').setData(labelsOf(k));
+    baseNames();
   }
-  const $ = id => document.getElementById(id);
-  $('minlevel').onchange = e => { state.minLevel = Number(e.target.value); applyFilters(); };
-  $('extents').onchange = e => { state.extents = e.target.checked; applyFilters(); };
-  $('approx').onchange = e => { state.approx = e.target.checked; applyFilters(); };
-  $('q').oninput = e => { state.q = e.target.value.trim().toLowerCase(); applyFilters(); };
-  // A year counts once it has four digits; a half-typed one leaves that side open.
+  function selectArea() {
+    for (const k of KINDS) if (map.getSource(areaSource(k))) map.removeFeatureState({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}) });
+    if (state.area) map.setFeatureState(areaTarget(state.kind, state.area), { sel: true });
+  }
+  function fitArea() {
+    const b = areaById[state.kind][state.area].bbox;
+    map.fitBounds(b[0] <= b[2] ? [[b[0], b[1]], [b[2], b[3]]] : [[b[0], b[1]], [b[2] + 360, b[3]]], { padding: 40, maxZoom: 9 });
+  }
+  function setArea(id, ease) {
+    state.area = id;
+    if (mapReady) { selectArea(); if (id && ease) fitArea(); }
+    applyFilters();
+  }
+  // The switch answers at once; a kind not read yet is drawn when its index arrives (unless another was chosen).
+  async function setKind(k) {
+    if (k === state.kind) return;
+    state.kind = k; state.area = null; syncMapControls();
+    if (!index.kinds[k]) { await loadKind(k); if (k !== state.kind) return; }
+    if (mapReady) { drawKind(k); selectArea(); }
+    syncMapControls(); applyFilters();
+  }
+  function setNames(on) {
+    state.names = on;
+    if (mapReady) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); baseNames(); }
+    syncMapControls(); writeHash();
+  }
+  // E53: with Names on, the base map's own names of the same kind of area give way to ours, so a
+  // country is named once (the base map's place labels of class country; state for provinces).
+  const BASE_NAMES = { country: /\["==",\["get","class"\],"country"\]/, province: /\["==",\["get","class"\],"(state|province)"\]/ };
+  function baseNames() {
+    const same = state.names && BASE_NAMES[state.kind];
+    for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol' || l['source-layer'] !== 'place') continue;
+      const ofKind = Object.values(BASE_NAMES).some(re => re.test(JSON.stringify(l.filter || '')));
+      if (ofKind) map.setLayoutProperty(l.id, 'visibility', same && same.test(JSON.stringify(l.filter || '')) ? 'none' : 'visible');
+    }
+  }
+  function setGlobe(on) {
+    state.globe = on;
+    if (mapReady) map.setProjection({ type: on ? 'globe' : 'mercator' });
+    syncMapControls(); writeHash();
+    if (mapReady) map.once('render', () => renderList());
+  }
+
+  function fitTo(id) {
+    const b = placeOf(byId[id]);
+    if (b && b[0] <= b[2]) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
+  }
+
+  // A row hovered or opened lights its features by feature state; the style itself never changes.
+  const lit = { id: null, targets: [] };
+  function highlight(id) {
+    for (const t of lit.targets) map.removeFeatureState(t, 'hl');
+    lit.id = id; lit.targets = [];
+    if (!id || !mapReady) return;
+    const add = t => { map.setFeatureState(t, { hl: true }); lit.targets.push(t); };
+    const o = pmtilesMode ? { source: 'outlines', sourceLayer: 'outlines' } : { source: 'outlines' };
+    if (drawn.has(id)) for (const f of map.querySourceFeatures('outlines', { ...(pmtilesMode ? { sourceLayer: 'outlines' } : {}),
+      filter: ['==', ['get', 'record_id'], id] })) if (f.id !== undefined) add({ ...o, id: f.id });
+    const b = boxIds.indexOf(id);
+    if (b >= 0) add({ source: 'boxes', id: b });
+    wellRecords.forEach((ids, i) => { if (ids.has(id)) add({ source: 'wells', id: i }); });
+  }
+
+  function applyFilters() {
+    renderList();
+    syncFilterButtons();
+    writeHash();
+    if (!mapReady) return;
+    const ids = records.filter(inArea).filter(matches).map(r => r.id);
+    const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
+    for (const [l, f] of Object.entries(LAYER_BASE)) map.setFilter(l, ['all', f, idFilter]);
+    map.setFilter('boxes', idFilter);
+    if (map.getLayer('boxes-name')) map.setFilter('boxes-name', idFilter);
+    drawWells(true);
+  }
+
+  // ---- The list ---------------------------------------------------------------------------------
+  const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>`
+    : `<span class="lvl ${esc(r.level)}">${esc(r.level)}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
+  const isSelected = id => state.pick.includes(id);
+  const plusButton = r => `<button type="button" class="plus" aria-pressed="${isSelected(r.id)}" aria-label="${isSelected(r.id) ? `Remove ${esc(r.title)} from the selection` : `Select ${esc(r.title)}`}"></button>`;
+  // J13: while Licences are drawn the row names the blocks of the licences the dataset sits in
+  // (records[].blocks, for 1 to 25 licences), else how many licences it sits in.
+  const blocksLabel = r => r.blocks ? `blocks ${r.blocks.slice(0, 4).join(', ')}${r.blocks.length > 4 ? ` +${r.blocks.length - 4}` : ''}`
+    : ((r.areas || {}).licence || []).length ? `in ${r.areas.licence.length} licences` : '';
+  const rows = new Map();
+  function rowOf(r) {
+    let li = rows.get(r.id);
+    if (li) return li;
+    li = document.createElement('li'); li.dataset.id = r.id; li.tabIndex = 0;
+    li.innerHTML = `${plusButton(r)}<div class="t"><span class="title">${esc(r.title)}</span><span class="p">${esc(r.publisher.name)}</span>
+      <span class="m">${esc(r.kinds.join(', '))}${span(r) ? ` · <span class="yr">${esc(yearsLabel(r))}</span>` : ''}${blocksLabel(r)
+        ? `<span class="blk"${state.kind === 'licence' ? '' : ' hidden'}> · ${esc(blocksLabel(r))}</span>` : ''}</span></div>
+      <div class="s"><span class="badges">${levelBadge(r)}</span>${accessIcon(r.origin.access)}</div>`;
+    li.querySelector('.plus').onclick = e => { e.stopPropagation(); toggleSelected(r.id); };
+    li.onclick = () => openRow(r.id);
+    li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) openRow(r.id); };
+    li.onmouseenter = () => highlight(r.id);
+    li.onmouseleave = () => highlight(state.sel);
+    rows.set(r.id, li);
+    return li;
+  }
+  let shown = { ids: [], noplace: [] };
+  function renderList() {
+    if (!mapReady) { $('count').textContent = ''; return; }
+    renderChip();
+    if (state.area) {
+      const a = areaById[state.kind][state.area], inIt = records.filter(r => a.ids.includes(r.id) && matches(r)).sort(byTitle);
+      shown = { ids: inIt.map(r => r.id), noplace: [] };
+      $('count').textContent = `${inIt.length} dataset${inIt.length === 1 ? '' : 's'} in ${a.name}`;
+      document.querySelector('#list > ul').replaceChildren(...inIt.map(rowOf));
+      $('noplace').hidden = true; $('more').hidden = true;
+      return;
+    }
+    const win = windowOf(), placed = [], noplace = [], outside = [];
+    for (const r of records) {
+      if (!matches(r)) continue;
+      const b = placeOf(r);
+      if (!b) { if (win.world) noplace.push(r); else outside.push(r); continue; }
+      const rel = relation(b, win);
+      if (rel) placed.push([rel, r]); else outside.push(r);
+    }
+    placed.sort((x, y) => (y[0] - x[0]) || byTitle(x[1], y[1]));
+    noplace.sort(byTitle);
+    shown = { ids: placed.map(p => p[1].id), noplace: noplace.map(r => r.id) };
+    const n = placed.length + noplace.length;
+    $('count').textContent = `${n} dataset${n === 1 ? '' : 's'} in this view`;
+    document.querySelector('#list > ul').replaceChildren(...placed.map(p => rowOf(p[1])));
+    $('noplace').hidden = !noplace.length;
+    $('noplace').querySelector('ul').replaceChildren(...noplace.map(rowOf));
+    const more = $('more');
+    more.hidden = !(state.q && outside.length);
+    if (!more.hidden) {
+      more.innerHTML = `<button type="button">${outside.length} more outside this view</button>`;
+      more.firstChild.onclick = () => showAll(outside);
+    }
+  }
+  function renderChip() {
+    const c = $('area-chip'), a = state.area && areaById[state.kind][state.area];
+    c.hidden = !a;
+    if (!a) return;
+    c.innerHTML = `<span>${esc(a.name)}</span><button type="button" aria-label="Clear the area ${esc(a.name)}">✕</button>`;
+    c.querySelector('button').onclick = () => setArea(null);
+  }
+  function showAll(list) {
+    const bs = list.map(placeOf).filter(b => b && b[0] <= b[2]);
+    if (!bs.length) { map.easeTo({ zoom: WORLD_ZOOM - 0.5 }); return; }
+    map.fitBounds([[Math.min(...bs.map(b => b[0])), Math.min(...bs.map(b => b[1]))], [Math.max(...bs.map(b => b[2])), Math.max(...bs.map(b => b[3]))]],
+      { padding: 40, maxZoom: 8 });
+  }
+  function refreshRow(id) {
+    const li = rows.get(id);
+    if (li) { const p = li.querySelector('.plus'); p.setAttribute('aria-pressed', String(isSelected(id)));
+      p.setAttribute('aria-label', isSelected(id) ? `Remove ${byId[id].title} from the selection` : `Select ${byId[id].title}`); }
+    const d = $('detail').querySelector(`.plus[data-id="${CSS.escape(id)}"]`);
+    if (d) { d.setAttribute('aria-pressed', String(isSelected(id))); d.lastChild.textContent = isSelected(id) ? 'Selected' : 'Select'; }
+  }
+
+  // ---- Filters panel ----------------------------------------------------------------------------
+  const allKinds = [...new Set(records.flatMap(r => r.kinds))].sort();
+  const chip = (el, value, label, set) => {
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.textContent = label; c.dataset.value = value;
+    c.onclick = () => { set().has(value) ? set().delete(value) : set().add(value); syncControls(); applyFilters(); };
+    el.appendChild(c); return c;
+  };
+  const kindChips = allKinds.map(k => chip($('kinds'), k, k, () => state.kinds));
+  const accessValues = Object.keys(ACCESS).filter(a => records.some(r => r.origin.access === a));
+  const accessChips = accessValues.map(a => chip($('access'), a, ACCESS[a].label, () => state.access));
   const yearOf = v => /^\d{4}$/.test(v.trim()) ? Number(v) : null;
+  $('minlevel').onchange = e => { state.minLevel = Number(e.target.value); applyFilters(); };
   $('from').oninput = e => { state.from = yearOf(e.target.value); applyFilters(); };
   $('to').oninput = e => { state.to = yearOf(e.target.value); applyFilters(); };
   $('dated').onchange = e => { state.dated = e.target.checked; applyFilters(); };
   $('starter').onchange = e => { state.starter = e.target.checked; applyFilters(); };
-  $('starterfilter').hidden = $('starterlink').hidden = !anyStarter;
+  $('starterfilter').hidden = !anyStarter;
+  $('q').oninput = e => { state.q = e.target.value.trim().toLowerCase(); applyFilters(); };
+  $('clear').onclick = () => { Object.assign(state, { kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false });
+    syncControls(); applyFilters(); };
+  const setFilters = open => {
+    $('filters').hidden = !open;
+    for (const b of [$('filters-btn'), $('filters-btn-sheet')]) b.setAttribute('aria-expanded', String(open));
+    if (open) { closeDetail(true); $('side').classList.add('up'); }
+  };
+  $('filters-btn').onclick = $('filters-btn-sheet').onclick = () => setFilters($('filters').hidden);
+  $('filters-done').onclick = () => setFilters(false);
 
   function syncControls() {
-    for (const k of allKinds) chips[k].classList.toggle('on', state.kinds.has(k));
+    kindChips.forEach(c => c.setAttribute('aria-pressed', String(state.kinds.has(c.dataset.value))));
+    accessChips.forEach(c => c.setAttribute('aria-pressed', String(state.access.has(c.dataset.value))));
     $('minlevel').value = String(state.minLevel);
-    $('extents').checked = state.extents;
-    $('approx').checked = state.approx;
     if ($('q').value.trim().toLowerCase() !== state.q) $('q').value = state.q;
     for (const k of ['from', 'to']) if (yearOf($(k).value) !== state[k]) $(k).value = state[k] ?? '';
     $('dated').checked = state.dated;
     $('starter').checked = state.starter;
   }
-
-  function renderList(ids) {
-    const ul = document.querySelector('#list ul'); ul.innerHTML = '';
-    $('count').textContent = `(${ids.length} of ${records.length})`;
-    for (const id of ids) {
-      const r = byId[id];
-      const li = document.createElement('li'); li.className = id === state.sel ? 'sel' : '';
-      li.dataset.id = id;
-      const box = state.pick ? `<input type="checkbox" class="tick" aria-label="select ${esc(r.title)}"${state.pick.includes(id) ? ' checked' : ''}>` : '';
-      li.innerHTML = `${box}<span class="badges">${levelBadge(r)}</span><span class="t">${esc(r.title)}<span class="p">${esc(r.publisher.name)}${span(r) ? `<span class="yr">${esc(yearsLabel(r))}</span>` : ''}</span></span>`;
-      li.onclick = e => { if (state.pick) { e.preventDefault(); tick(id); } else select(id, true); };
-      ul.appendChild(li);
-    }
+  function syncFilterButtons() {
+    const n = filterCount();
+    for (const b of [$('filters-btn'), $('filters-btn-sheet')]) { const s = b.querySelector('.n'); s.hidden = !n; s.textContent = n; }
   }
 
-  // "23 Oct 2026": the day the verifier established the level, in UTC as checked_at states it.
+  // ---- The detail: today's panel as plain sections ------------------------------------------------
   const day = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-
-  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-
-  function closeDetail() { $('detail').hidden = true; state.sel = null; renderList(visibleIds()); writeHash(); }
-
-  function select(id, fly) {
-    if (state.pick) return;
-    state.sel = id; const r = byId[id];
-    renderList(visibleIds());
+  function openRow(id) {
+    state.sel = id;
+    setFilters(false);
+    renderDetail(byId[id]);
+    highlight(id);
     writeHash();
-    const d = $('detail'); d.hidden = false;
-    const geo = base + 'data/outlines.geojson';
+  }
+  function closeDetail(quiet) {
+    if (!state.sel && $('detail').hidden) return;
+    state.sel = null; $('detail').hidden = true; $('list').hidden = false;
+    highlight(null);
+    if (!quiet) writeHash();
+  }
+  function renderDetail(r) {
+    const d = $('detail'), geo = base + 'data/outlines.geojson', l = r.licence;
     const issues = (r.known_issues || []).map(x => `<li>${esc(x)}</li>`).join('');
+    const region = [r.region && r.region.basin, r.region && r.region.country].filter(Boolean).join(', ');
     d.innerHTML = `
-      <span class="close" title="close">✕</span>
-      <h3><span class="title">${esc(r.title)}</span> ${levelBadge(r)}</h3>
-      <div style="color:var(--muted)">${esc(r.summary || '')}</div>
-      <dl>
-        <dt>Why this level</dt><dd class="why"><span class="reason">${esc(r.reason || 'never verified')}</span>${r.checked_at
-          ? `<br><span class="checked">checked ${esc(day(r.checked_at))}</span>${isStale(r) ? ` (stale: older than ${STALE_DAYS} days)` : ''}` : ''}</dd>
-        <dt>Publisher</dt><dd><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a></dd>
-        <dt>Origin</dt><dd><a href="${esc(r.origin.url)}" target="_blank" rel="noopener">${esc(r.origin.url)}</a> (${esc(r.origin.access)})</dd>
-        <dt>Licence</dt><dd>${esc(r.licence.name)}${r.licence.spdx ? ' (' + esc(r.licence.spdx) + ')' : ''}<br>redistribution ${esc(r.licence.redistribution)}, attribution ${esc(r.licence.attribution)}</dd>
-        <dt>Holds</dt><dd>${r.kinds.map(esc).join(', ')}</dd>
-        <dt>When</dt><dd class="when">${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? '<br>' + esc(r.period.stated) : '') : 'not stated by the publisher'}</dd>
-        <dt>Region</dt><dd>${esc([r.region && r.region.basin, r.region && r.region.country].filter(Boolean).join(', ') || '—')}</dd>
-      </dl>
-      ${issues ? `<div><b>Known issues</b><ul>${issues}</ul></div>` : ''}
-      <div class="cards">
-        <div class="card"><b>Open in QGIS</b>Layer → Add Layer → Vector, protocol HTTP, this address; filter on record_id.<code>${esc(geo)}</code></div>
-        <div class="card"><b>Read in Python</b><code>import json, urllib.request
+      <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+      <h2 class="title">${esc(r.title)}</h2>
+      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What the levels mean">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
+      <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${isSelected(r.id)}"><span>${isSelected(r.id) ? 'Selected' : 'Select'}</span></button>
+      <p class="summary">${esc(r.summary || '')}</p>
+      <section class="when"><h3>When</h3><p>${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `</p><p class="stated">${esc(r.period.stated)}` : '') : 'Not stated by the publisher.'}</p></section>
+      <section class="why"><h3>Why this level</h3><p><span class="reason">${esc(r.reason || 'never verified')}</span>${r.checked_at
+        ? ` <span class="checked">checked ${esc(day(r.checked_at))}</span>${isStale(r) ? ` (stale: older than ${STALE_DAYS} days)` : ''}` : ''}</p></section>
+      <section class="get"><h3>How to get it</h3><p>${esc((ACCESS[r.origin.access] || ACCESS.request).line)} <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">The origin page</a>.</p></section>
+      <section class="licence"><h3>Licence</h3><p>${esc(l.name)}${l.spdx ? ' (' + esc(l.spdx) + ')' : ''}; redistribution ${esc(l.redistribution)}, attribution ${esc(l.attribution)}.</p></section>
+      <section class="holds"><h3>Holds</h3><p>${esc(r.kinds.join(', '))}${region ? `. ${esc(region)}` : ''}.</p></section>
+      ${issues ? `<section class="issues"><h3>Known issues</h3><ul>${issues}</ul></section>` : ''}
+      ${hasStarter(r) ? '<section class="starter"><h3>Starter project</h3><p class="hint">…</p></section>' : ''}
+      <section class="qgis"><h3>Open in QGIS</h3><p>Layer → Add Layer → Vector, protocol HTTP, this address; filter on record_id.</p><pre><code>${esc(geo)}</code></pre></section>
+      <section class="python"><h3>Read in Python</h3><pre><code>import json, urllib.request
 fc = json.load(urllib.request.urlopen("${esc(geo)}"))
-mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></div>
-        <div class="card"><b>Get the data</b>Follow the origin link above, or press Select above the list, tick datasets and download a manifest for osd get.</div>
-        ${hasStarter(r) ? '<div class="card starter"><b>Starter project</b><span class="hint">…</span></div>' : ''}
-      </div>
-      <p class="how"><a href="how.html">What the levels mean, and these cards explained</a></p>`;
-    d.querySelector('.close').onclick = closeDetail;
-    if (hasStarter(r)) starterCard(d.querySelector('.card.starter'), r);
-    if (fly && r.region && r.region.bbox) map.fitBounds(r.region.bbox, { padding: 60, maxZoom: 9, duration: 700 });
+mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></pre></section>
+      <p class="how"><a href="how.html#levels">What the levels mean</a> · <a href="how.html#why">what each reason means</a></p>`;
+    d.querySelector('.back').onclick = () => closeDetail();
+    d.querySelector('.plus').onclick = () => toggleSelected(r.id);
+    d.hidden = false; $('list').hidden = true; d.scrollTop = 0;
+    if (hasStarter(r)) starterSection(d.querySelector('section.starter'), r);
   }
 
-  // ---- Select mode (E06 slice 2). Deletable: this block, the `pick` hash key, #pickmode, #basket,
-  // the picked-line layer and the tick() calls. The file it writes is osd.manifest/1 as
-  // src/osd/manifest.py writes it for a Collection selection (schema/manifest.schema.json), or /4 with
-  // the catalogue snapshot when an entry is sold or states terms (E19); the site test checks the two
-  // agree entry for entry and that `osd get` reads it. `terms` is copied whole, as the record states it.
-  const MANIFEST_FORMAT = 'osd.manifest/1';
-  const MANIFEST_FORMAT_4 = 'osd.manifest/4';
-  const LICENCE_FIELDS = ['name', 'spdx', 'url', 'redistribution', 'attribution', 'share_alike', 'statement', 'terms'];
-  const ASSET_FIELDS = ['href', 'title', 'roles', 'file:size', 'file:checksum'];
-  const collectionId = id => id.replaceAll('/', '--');
-  let collections = null; // data/collections.json, fetched on the first tick: assets are the verifier's files
-  const loadCollections = () => collections = collections || fetch('data/collections.json').then(r => r.json())
-    .then(d => Object.fromEntries(d.collections.map(c => [c.id, c])));
-  const pick = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
-  const licenceLabel = l => l.spdx || l.name;
-
-  // The manifest's `unresolved` repeats what `osd manifest` writes (src/osd/manifest.py), which goes by
-  // access; what the person reads in the basket is the verifier's reason once the record was checked.
-  const whyNoFiles = r => r.checked_at && LEVEL(r.level) < 2 && r.reason ? r.reason : noAssetsReason(r);
-  function noAssetsReason(r) {
-    const a = r.origin.access;
-    return a === 'registration' || a === 'request'
-      ? `access ${a}: sign in or ask at the origin page; no file address is published to us`
-      : a === 'purchase' ? 'access purchase: the publisher sells the files; buy them at the origin page'
-      : 'the verifier has hashed no file with a fetch address for this record; get the files at the origin page';
-  }
-
-  function manifestEntry(r, col) {
-    const e = { collection_id: collectionId(r.id), record_id: r.id, title: r.title, origin_url: r.origin.url,
-      access: r.origin.access, licence: pick(r.licence, LICENCE_FIELDS) };
-    if (r.known_issues && r.known_issues.length) e.known_issues = [...r.known_issues];
-    e.assets = Object.fromEntries(Object.entries((col && col.assets) || {}).map(([k, a]) => [k, pick(a, ASSET_FIELDS)]));
-    if (Object.keys(e.assets).length) e.coverage = 'sampled'; else e.unresolved = noAssetsReason(r);
-    return e;
-  }
-
-  async function buildManifest() {
-    const cols = await loadCollections();
-    const entries = state.pick.map(id => manifestEntry(byId[id], cols[collectionId(id)]));
-    const v4 = entries.some(e => e.access === 'purchase' || 'terms' in e.licence);
-    const doc = { format: v4 ? MANIFEST_FORMAT_4 : MANIFEST_FORMAT, created: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-      catalog_url: base + 'data/stac/catalog.json', selection: 'collections', entries };
-    if (v4) doc.metadata = { catalog: { ...built.catalog } };
-    return doc;
-  }
-
-  async function download() {
-    const doc = await buildManifest();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }));
-    a.download = 'osd.manifest.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
-  function setPickMode(on) {
-    state.pick = on ? (state.pick || []) : null;
-    if (on && state.sel) { state.sel = null; $('detail').hidden = true; }
-    applyFilters(); renderBasket();
-  }
-
-  function tick(id) {
-    const i = state.pick.indexOf(id);
-    if (i < 0) state.pick.push(id); else state.pick.splice(i, 1);
-    applyFilters(); renderBasket();
-  }
-
-  // What the person sees before the download: per dataset its licence, the publisher's statement
-  // verbatim (or that none is stated), the stated terms (E19), the files and their digests or the to-do;
-  // then share-alike.
-  function renderBasket() {
-    const b = $('basket'), on = !!state.pick;
-    b.hidden = !on;
-    $('pickmode').textContent = on ? 'Done' : 'Select';
-    $('pickmode').classList.toggle('on', on);
-    if (!on) return;
-    if (!state.pick.length) {
-      b.innerHTML = `<h2>Selected (0)</h2><p class="hint">Tick datasets in the list or on the map. The download is a manifest: <code>osd get osd.manifest.json --dest data</code> fetches the files and checks their sha256.</p>`;
-      return;
-    }
-    const items = state.pick.map(id => {
-      const r = byId[id], l = r.licence;
-      const sa = l.share_alike === true ? `share-alike: derived work must carry ${esc(licenceLabel(l))}`
-        : l.share_alike === false ? 'share-alike: no' : 'share-alike: not stated';
-      return `<li data-id="${esc(id)}"><b>${esc(r.title)}</b> <span class="x" title="remove">✕</span>
-        <div class="lic">${esc(l.name)}${l.spdx ? ' (' + esc(l.spdx) + ')' : ''} · attribution ${esc(l.attribution)} · ${sa}</div>
-        ${l.terms ? `<div class="lic terms">terms, as the record states them: ${esc(l.terms.stated)}</div>` : ''}
-        ${l.statement ? `<blockquote class="stmt">${esc(l.statement)}</blockquote>` : '<div class="stmt none">No attribution statement stated by the publisher in the record.</div>'}
-        <div class="files" data-files="${esc(id)}">files: …</div></li>`;
-    }).join('');
-    const shared = {};
-    for (const id of state.pick) if (byId[id].licence.share_alike === true) {
-      const k = licenceLabel(byId[id].licence); shared[k] = (shared[k] || 0) + 1;
-    }
-    const saLines = Object.entries(shared).sort().map(([lic, n]) =>
-      `<p class="sa">${n} item${n > 1 ? 's' : ''} require${n === 1 ? 's' : ''} derived work to carry ${esc(lic)}.</p>`).join('');
-    b.innerHTML = `<h2>Selected (${state.pick.length})</h2><ul>${items}</ul>
-      ${saLines || '<p class="sa none">No selected item states share-alike.</p>'}
-      <div class="actions"><button id="download" type="button">Download osd.manifest.json</button>
-      <p class="hint">Then <code>osd get osd.manifest.json --dest data</code>: fetches the files, checks each sha256, writes ATTRIBUTION.md. Files are the ones the verifier sampled, not the whole dataset.</p></div>`;
-    b.querySelectorAll('li .x').forEach(x => x.onclick = () => tick(x.closest('li').dataset.id));
-    $('download').onclick = download;
-    loadCollections().then(cols => {
-      for (const el of b.querySelectorAll('[data-files]')) {
-        const id = el.dataset.files, r = byId[id], n = Object.keys((cols[collectionId(id)] || {}).assets || {}).length;
-        el.textContent = n ? `${n} file${n > 1 ? 's' : ''} with the verifier's sha256 (a sample)` : `to-do: ${whyNoFiles(r)}`;
-        el.classList.toggle('todo', !n);
-      }
-    });
-  }
-
-  $('pickmode').onclick = () => setPickMode(!state.pick);
-
-  // ---- Starter projects (E43). Deletable: this block, the fourth card in select(), the `starter` hash
-  // key, #starterlink, #starterfilter and site/starters.html. The page holds no pack text of its own:
-  // everything comes from data/starters.json (E40: every published pack whole, with each artefact's
-  // mirror address) and data/starters/ (the pack document and its fidelity record). The manifest is the
-  // one `osd manifest --starter <pack id>` writes (src/osd/manifest.py from_starter); the site test
-  // checks the two agree entry for entry.
+  // ---- Starter projects (E43), rewritten small: the pack's buttons, licence line, steps, manifest ----
   const APPS = { opendtect: 'OpendTect', resinsight: 'ResInsight', python: 'Python' };
   let packs = null;
   const loadPacks = () => packs = packs || fetch('data/starters.json').then(r => r.ok ? r.json() : { starters: [] })
     .then(d => Object.fromEntries(d.starters.map(p => [p.id, p])), () => ({}));
-  const packFile = id => id.replaceAll('/', '__') + '.json';
-  const packAnchor = id => id.replaceAll('/', '__');
-  const packLicence = l => [l.spdx || l.name, l.attribution === 'required' ? 'attribution required' : '',
-    l.share_alike === true ? 'share-alike' : ''].filter(Boolean).join(' · ');
-  const manifestName = p => p.id.replaceAll('/', '__') + '.manifest.json';
-
-  async function sha256(buf) {
-    return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
+  const anchor = id => id.replaceAll('/', '__');
+  const packLicence = l => [l.spdx || l.name, l.attribution === 'required' ? 'attribution required' : '', l.share_alike === true ? 'share-alike' : ''].filter(Boolean).join(' · ');
+  const manifestName = p => anchor(p.id) + '.manifest.json';
+  const sha256 = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('');
   async function starterManifest(p) {
     const r = byId[p.record_id], assets = {};
     for (const t of p.targets) for (const a of t.artefacts) {
       const title = assets[a.path] ? assets[a.path].title : `${a.path} (${t.application} ${t.version})`;
       assets[a.path] = { href: a.href, title, 'file:size': a.bytes, 'file:checksum': '1220' + a.sha256 };
     }
-    for (const [key, rel, title] of [['starter.json', packFile(p.id), 'the pack document with its decision log (osd.starter/1)'],
+    for (const [key, rel, title] of [['starter.json', anchor(p.id) + '.json', 'the pack document with its decision log (osd.starter/1)'],
       ['fidelity.json', p.fidelity, 'the fidelity record (osd.fidelity/1)']]) {
       const buf = await (await fetch('data/starters/' + rel)).arrayBuffer();
       assets[key] = { href: base + 'data/starters/' + rel, title, 'file:size': buf.byteLength, 'file:checksum': '1220' + await sha256(buf) };
@@ -511,35 +714,24 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     const entry = { collection_id: collectionId(r.id), record_id: r.id, title: p.title, origin_url: r.origin.url,
       access: r.origin.access, licence, assets, coverage: 'complete' };
     if (r.known_issues && r.known_issues.length) entry.known_issues = [...r.known_issues];
-    return { format: MANIFEST_FORMAT_4, created: new Date().toISOString().replace(/\.\d+Z$/, 'Z'),
-      catalog_url: base + 'data/stac/catalog.json', selection: 'collections', entries: [entry], metadata: { catalog: { ...built.catalog } } };
+    return { format: MANIFEST_FORMAT_4, created: now(), catalog_url: base + 'data/stac/catalog.json', selection: 'collections',
+      entries: [entry], metadata: { catalog: { ...built.catalog } } };
   }
-
-  function save(doc, name) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }));
-    a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
-
-  // The fourth card: one button per target in the pack's order (the application and the version the
-  // pack was built against), the licence line, the decision log, and the three steps for the chosen one.
-  async function starterCard(card, r) {
+  async function starterSection(sec, r) {
     const all = await loadPacks();
-    if (!card.isConnected) return;
+    if (!sec.isConnected) return;
     const list = r.starters.map(id => all[id]).filter(Boolean);
-    if (!list.length) { card.remove(); return; }
-    card.innerHTML = '<b>Starter project</b>' + list.map(p => `<div class="pack" data-pack="${esc(p.id)}">
+    if (!list.length) { sec.remove(); return; }
+    sec.innerHTML = '<h3>Starter project</h3>' + list.map(p => `<div class="pack" data-pack="${esc(p.id)}">
       <div class="apps">${p.targets.map((t, i) => `<button type="button" class="app" data-app="${esc(t.application)}" aria-pressed="${i === 0}">${esc(APPS[t.application] || t.application)} <span>${esc(t.version)}</span></button>`).join('')}</div>
-      <div class="lic">${esc(packLicence(p.licence))} · <a href="starters.html#${esc(packAnchor(p.id))}-decisions">what we decided</a></div>
-      <div class="steps"></div>
+      <p class="lic">${esc(packLicence(p.licence))} · <a href="starters.html#${esc(anchor(p.id))}-decisions">what we decided</a></p>
+      <p class="steps"></p>
       <button type="button" class="starter-download">Download the pack manifest</button></div>`).join('');
-    for (const el of card.querySelectorAll('.pack')) {
+    for (const el of sec.querySelectorAll('.pack')) {
       const p = all[el.dataset.pack];
       const steps = app => {
         const t = p.targets.find(t => t.application === app);
-        el.querySelector('.steps').innerHTML = `1. download the pack manifest · 2. <code>osd get ${esc(manifestName(p))} --dest ${esc(packAnchor(p.record_id))}</code> · 3. run <code>${esc(t.import)}</code> (${esc(APPS[app] || app)} ${esc(t.version)})`;
+        el.querySelector('.steps').innerHTML = `1. download the pack manifest · 2. <code>osd get ${esc(manifestName(p))} --dest ${esc(anchor(p.record_id))}</code> · 3. run <code>${esc(t.import)}</code> (${esc(APPS[app] || app)} ${esc(t.version)})`;
         for (const b of el.querySelectorAll('.app')) b.setAttribute('aria-pressed', String(b.dataset.app === app));
       };
       el.querySelectorAll('.app').forEach(b => b.onclick = () => steps(b.dataset.app));
@@ -548,15 +740,199 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     }
   }
 
+  // ---- The selection (OSD-D44) ----------------------------------------------------------------------------------
+  // The manifest is the object the live page's select mode writes (E06; /4 when an entry is sold or
+  // states terms, E19), which `osd manifest` writes for the same ids. The direct links are the files
+  // the catalogue holds: mirror copies (mirror.json) and the verifier's assets of anonymous datasets.
+  const MANIFEST_FORMAT = 'osd.manifest/1', MANIFEST_FORMAT_4 = 'osd.manifest/4';
+  const LICENCE_FIELDS = ['name', 'spdx', 'url', 'redistribution', 'attribution', 'share_alike', 'statement', 'terms'];
+  const ASSET_FIELDS = ['href', 'title', 'roles', 'file:size', 'file:checksum'];
+  const collectionId = id => id.replaceAll('/', '--');
+  const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const pickKeys = (o, keys) => Object.fromEntries(keys.filter(k => k in o).map(k => [k, o[k]]));
+  let collections = null, mirror = null;
+  const loadCollections = () => collections = collections || fetch('data/collections.json').then(r => r.json())
+    .then(d => Object.fromEntries(d.collections.map(c => [c.id, c])));
+  const loadMirror = () => mirror = mirror || fetch('data/mirror.json').then(r => r.ok ? r.json() : { copies: [] })
+    .then(d => d.copies || [], () => []);
+  function noAssetsReason(r) {
+    const a = r.origin.access;
+    return a === 'registration' || a === 'request' ? `access ${a}: sign in or ask at the origin page; no file address is published to us`
+      : a === 'purchase' ? 'access purchase: the publisher sells the files; buy them at the origin page'
+      : 'the verifier has hashed no file with a fetch address for this record; get the files at the origin page';
+  }
+  function manifestEntry(r, col) {
+    const e = { collection_id: collectionId(r.id), record_id: r.id, title: r.title, origin_url: r.origin.url,
+      access: r.origin.access, licence: pickKeys(r.licence, LICENCE_FIELDS) };
+    if (r.known_issues && r.known_issues.length) e.known_issues = [...r.known_issues];
+    e.assets = Object.fromEntries(Object.entries((col && col.assets) || {}).map(([k, a]) => [k, pickKeys(a, ASSET_FIELDS)]));
+    if (Object.keys(e.assets).length) e.coverage = 'sampled'; else e.unresolved = noAssetsReason(r);
+    return e;
+  }
+  async function buildManifest() {
+    const cols = await loadCollections();
+    const entries = state.pick.map(id => manifestEntry(byId[id], cols[collectionId(id)]));
+    const v4 = entries.some(e => e.access === 'purchase' || 'terms' in e.licence);
+    const doc = { format: v4 ? MANIFEST_FORMAT_4 : MANIFEST_FORMAT, created: now(),
+      catalog_url: base + 'data/stac/catalog.json', selection: 'collections', entries };
+    if (v4) doc.metadata = { catalog: { ...built.catalog } };
+    return doc;
+  }
+  function save(doc, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function filesOf(r) {
+    const [cols, held] = await Promise.all([loadCollections(), loadMirror()]);
+    const out = held.filter(c => c.record_id === r.id)
+      .map(c => ({ name: c.path, href: c.href, bytes: c.bytes, sha256: c.sha256, where: 'our mirror' }));
+    if (r.origin.access === 'anonymous') for (const [k, a] of Object.entries((cols[collectionId(r.id)] || {}).assets || {}))
+      if (a.href && !out.some(o => o.href === a.href)) out.push({ name: k, href: a.href, bytes: a['file:size'],
+        sha256: String(a['file:checksum'] || '').replace(/^1220/, ''), where: 'the publisher' });
+    return out;
+  }
+  const bytes = n => n == null ? 'size not stated' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} kB`
+    : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
+  const licenceLine = l => `${l.name}${l.spdx ? ' (' + l.spdx + ')' : ''} · attribution ${l.attribution} · ${l.share_alike === true
+    ? `share-alike: derived work must carry ${l.spdx || l.name}` : l.share_alike === false ? 'share-alike: no' : 'share-alike: not stated'}`;
+
+  // ---- The Python file (E49): the text `osd script <ids>` writes, rule table T1-T8 of
+  // docs/program/charters/E49-the-python-file-STRATEGY.md; the site test holds it equal to the golden file.
+  const PY_INSTALL = 'pip install "osd[readers] @ git+https://github.com/ophiolite-labs/open-subsurface-data"';
+  const PY_KEYWORDS = new Set(('False None True and as assert async await break class continue def del elif else except finally ' +
+    'for from global if import in is lambda nonlocal not or pass raise return try while with yield osd').split(' '));
+  const PY_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const PY_READERS = [[['.las'], 'logs', 'well_logs', 'a table per well'], [['.csv'], 'tables', 'tables', 'a table per file'],
+    [['.sgy', '.segy'], 'cubes', 'segy', 'headers per SEG-Y file']];
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  function pyVariable(id, taken) {
+    let v = id.slice(id.indexOf('/') + 1).toLowerCase().replace(/[^a-z0-9_]/g, '_');
+    if (/^[0-9]/.test(v)) v = 'd_' + v;
+    if (PY_KEYWORDS.has(v)) v += '_';
+    let out = v;
+    for (let n = 2; taken.has(out); n++) out = `${v}_${n}`;
+    taken.add(out);
+    return out;
+  }
+  function pyComment(r, assets) {
+    const a = Object.values(assets);
+    if (!a.length) return ({ registration: 'sign-in needed: left out, sign in at ', request: 'request needed: left out, ask at ',
+      purchase: 'for sale: left out, see ' }[r.origin.access] || 'no file address known: left out, see ') + r.origin.url;
+    const summed = a.filter(x => 'file:checksum' in x), m = summed.filter(x => x.alternate && Object.keys(x.alternate).length).length;
+    const p = a.length - m, k = summed.length;
+    const where = !p ? `${plural(m, 'file')} from our mirror` : !m ? `${plural(p, 'file')} from the publisher`
+      : `${plural(a.length, 'file')}: ${m} from our mirror and ${p} from the publisher`;
+    return `${where}, ${k === a.length ? 'checked' : !k ? 'no checksum recorded' : k + ' checked'}`;
+  }
+  async function pythonFile(today = new Date()) {
+    const cols = await loadCollections(), taken = new Set();
+    const ds = [...new Set(state.pick)].map(id => ({ id, assets: (cols[collectionId(id)] || {}).assets || {} }))
+      .map(d => ({ ...d, code: `${pyVariable(d.id, taken)} = osd.get("${d.id}")`, why: pyComment(byId[d.id], d.assets) }));
+    const width = Math.max(...ds.map(d => d.code.length)) + 2, name = d => d.code.split(' = ')[0];
+    const lines = [`# open-subsurface-data, made ${today.getDate()} ${PY_MONTHS[today.getMonth()]} ${today.getFullYear()} for ${plural(ds.length, 'dataset')}`,
+      `# ${PY_INSTALL}`, '', 'import osd', '', ...ds.map(d => d.code.padEnd(width) + '# ' + d.why), '', ...ds.map(d => `print(${name(d)})`)];
+    for (const [ext, v, method, what] of PY_READERS) {
+      const d = ds.find(x => Object.keys(x.assets).some(k => ext.some(e => k.toLowerCase().endsWith(e))));
+      if (d) { lines.push('', `${v} = ${name(d)}.${method}()  # ${what}`, method === 'segy' ? `print(next(iter(${v}.values())))`
+        : `print(next(iter(${v}.values())).head())`); break; }
+    }
+    return lines.join('\n') + '\n';
+  }
+  function saveText(text, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-python' }));
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function toggleSelected(id) {
+    const i = state.pick.indexOf(id);
+    if (i < 0) state.pick.push(id); else state.pick.splice(i, 1);
+    refreshRow(id); renderSelection(); writeHash();
+  }
+  const setSelection = open => {
+    $('selection').hidden = !open; $('sel-btn').setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('selection-open', open);
+    if (open) renderSelection();
+  };
+  $('sel-btn').onclick = () => setSelection($('selection').hidden);
+  function renderSelection() {
+    const n = state.pick.length;
+    $('sel-btn').querySelector('.n').textContent = n;
+    const b = $('selection');
+    if (b.hidden) return;
+    const items = state.pick.map(id => { const r = byId[id];
+      return `<li data-id="${esc(id)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
+        <p class="lic">${esc(licenceLine(r.licence))}</p>
+        <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}</p></li>`; }).join('');
+    b.innerHTML = `<header><h2>Your selection <span class="n">${n}</span></h2><button type="button" class="close" aria-label="Close your selection">✕</button></header>
+      ${n ? `<ul class="items">${items}</ul>
+      <section class="get"><h3>Get the data</h3>
+      <button id="python" type="button" class="amber">Python file</button>
+      <button id="download" type="button" class="quiet">File list</button></section>
+      <div id="files" hidden></div>`
+      : '<p class="empty">Nothing selected yet. The green plus on a row selects a dataset.</p>'}`;
+    b.querySelector('.close').onclick = () => setSelection(false);
+    b.querySelectorAll('.x').forEach(x => x.onclick = () => toggleSelected(x.closest('li').dataset.id));
+    if (n) { $('download').onclick = download; $('python').onclick = async () => saveText(await pythonFile(), 'osd_get.py'); }
+  }
+  async function download() {
+    save(await buildManifest(), 'osd.manifest.json');
+    const per = await Promise.all(state.pick.map(async id => [byId[id], await filesOf(byId[id])]));
+    const f = $('files');
+    if (!f) return;
+    f.innerHTML = `<h3>The manifest</h3><p><code>osd.manifest.json</code> is saved. Run, in the same folder:</p>
+      <pre><code>osd get osd.manifest.json --dest data</code></pre>
+      <p class="hint">It fetches the files, checks each sha256 and writes ATTRIBUTION.md.</p>
+      <h3>Direct links</h3><ul class="links">${per.map(([r, fs]) => `<li data-id="${esc(r.id)}"><b>${esc(r.title)}</b>${fs.length
+        ? `<ul>${fs.map(x => `<li class="file"><a href="${esc(x.href)}" download>${esc(x.name)}</a> <span class="size">${esc(bytes(x.bytes))}</span> · from ${esc(x.where)}<br><span class="sha">sha256 <code>${esc(x.sha256)}</code></span></li>`).join('')}</ul>`
+        : `<p class="none">${r.origin.access === 'registration' || r.origin.access === 'request'
+          ? `Sign in at <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">the publisher's page</a> to get the files: no file address is published to us.`
+          : r.origin.access === 'purchase' ? `Buy the files at <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">the publisher's page</a>.`
+          : `No file address yet: get the files at <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">the origin page</a>.`}</p>`}</li>`).join('')}</ul>`;
+    f.hidden = false;
+  }
+
+  // ---- Phone: the list is a sheet under the map, pulled up by its head ---------------------------
+  const sheet = $('side');
+  $('grip').onclick = () => sheet.classList.toggle('up');
+  let drag = null;
+  $('sheet-head').addEventListener('pointerdown', e => { drag = { y: e.clientY }; });
+  window.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const dy = e.clientY - drag.y; drag = null;
+    if (dy < -30) sheet.classList.add('up'); else if (dy > 30) sheet.classList.remove('up');
+  });
+
   // A pasted or edited hash in the same tab applies too.
-  window.addEventListener('hashchange', () => {
-    const v = readHash(); syncControls(); applyFilters(); renderBasket();
-    if (state.sel && !state.pick) select(state.sel, !v); else $('detail').hidden = true;
+  window.addEventListener('hashchange', async () => {
+    await loadKind(hashKind());
+    const was = { kind: state.kind, globe: state.globe, names: state.names };
+    const v = readHash(); syncControls(); syncMapControls();
+    if (mapReady) {
+      if (state.kind !== was.kind) drawKind(state.kind);
+      selectArea();
+      if (state.globe !== was.globe) map.setProjection({ type: state.globe ? 'globe' : 'mercator' });
+      if (state.names !== was.names) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none'); baseNames(); }
+    }
+    applyFilters(); renderSelection();
+    if (state.sel) { renderDetail(byId[state.sel]); highlight(state.sel); } else closeDetail(true);
+    for (const id of rows.keys()) refreshRow(id);
     if (v) map.jumpTo(v);
   });
 
+  // For the site test and the console; not an API.
+  // E53: the count line leads to the status table: the whole catalogue and how many were checked in the last seven days.
+  { const week = records.filter(r => r.checked_at && Date.now() - Date.parse(r.checked_at) <= 7 * 864e5).length;
+    $('checked').textContent = `${records.length} datasets, ${week} checked this week`; }
+  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM };
+
   syncControls();
   applyFilters();
-  renderBasket();
-  if (state.sel && !state.pick) select(state.sel, !view);
+  renderSelection();
+  if (state.sel) { renderDetail(byId[state.sel]); }
 })();

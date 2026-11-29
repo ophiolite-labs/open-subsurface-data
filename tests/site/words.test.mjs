@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ROOT, serve, launch, offline, errorsOf } from './harness.mjs';
-import { shopOffline, shopReady } from './shop-harness.mjs';
+import { frontOffline, frontReady } from './front-harness.mjs';
 
 const WORDS = /\b(bags?|baskets?|carts?|shop(s|ping|ped)?)\b/i;
 const NORTH_SEA = 'map=5.00/57.0000/3.0000';
@@ -23,17 +23,16 @@ const read = page => page.evaluate(() => {
 });
 const hits = (where, pairs) => pairs.filter(([, v]) => WORDS.test(v)).map(([k, v]) => `${where} ${k}: …${v.match(new RegExp(`.{0,30}${WORDS.source}.{0,30}`, 'i'))[0]}…`);
 
-// The front page until the renames is /shop.html (E53 step 2 moves it to /).
-const FRONT = (await readdir(join(ROOT, 'site'))).includes('shop.js') ? 'shop.html' : '';
+const FRONT = '';
 
 test('the front page with a row, its detail and the selection open says no bag, basket, cart or shop', async () => {
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
-  await shopOffline(context);
+  await frontOffline(context);
   const page = await context.newPage(), errors = errorsOf(page);
   await page.goto(server.url + FRONT + '#' + NORTH_SEA);
-  await shopReady(page);
+  await frontReady(page);
   const found = hits('empty selection', await read(page));
-  await page.locator('#bag-btn').click();
+  await page.locator('#sel-btn').click();
   found.push(...hits('empty selection open', await read(page)));
   const row = page.locator('#list > ul > li').first();
   await row.locator('.plus').click();
@@ -41,8 +40,8 @@ test('the front page with a row, its detail and the selection open says no bag, 
   await page.locator('#detail h2.title').waitFor();
   found.push(...hits('row selected, detail and selection open', await read(page)));
   assert.deepEqual(found, []);
-  assert.equal(await page.locator('#bag h2').innerText().then(t => t.replace(/\s*\d+$/, '')), 'Your selection');
-  assert.equal(await page.locator('#bag .get h3').innerText(), 'Get the data');
+  assert.equal(await page.locator('#selection h2').innerText().then(t => t.replace(/\s*\d+$/, '')), 'Your selection');
+  assert.equal(await page.locator('#selection .get h3').innerText(), 'Get the data');
   assert.equal(await page.locator('#detail .plus.wide').innerText(), 'Selected');
   assert.match(await row.locator('.plus').getAttribute('aria-label'), /^Remove .+ from the selection$/);
   assert.deepEqual(errors, []);
