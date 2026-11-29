@@ -396,6 +396,7 @@
       // A dataset feature under the pointer wins; otherwise the area is the filter (a second click clears it).
       map.on('click', 'areas-fill', e => {
         if (map.queryRenderedFeatures(e.point, { layers: [...CLICKABLE, 'wells-cluster'].filter(l => map.getLayer(l)) }).length) return;
+        if (e.features[0].source !== areaSource(state.kind)) return;   // the kind chosen is not drawn yet
         const id = e.features[0].properties.area_id;
         setArea(id === state.area ? null : id, true);
       });
@@ -454,11 +455,11 @@
     if (mapReady) { selectArea(); if (id && ease) fitArea(); }
     applyFilters();
   }
+  // The switch answers at once; a kind not read yet is drawn when its index arrives (unless another was chosen).
   async function setKind(k) {
     if (k === state.kind) return;
-    await loadKind(k);
-    if (k === state.kind) return;
-    state.kind = k; state.area = null;
+    state.kind = k; state.area = null; syncMapControls();
+    if (!index.kinds[k]) { await loadKind(k); if (k !== state.kind) return; }
     if (mapReady) { drawKind(k); selectArea(); }
     syncMapControls(); applyFilters();
   }
