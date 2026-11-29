@@ -1,5 +1,5 @@
-/* The one-page shop (E47). House look (R-S9): Merriweather titles, Roboto text, night blue, amber for
-   the one bag action, green for the plus. Rows have a fixed height, so the list does not move when
+/* The map and the list on one page (E47). House look (R-S9): Merriweather titles, Roboto text, night blue, amber for
+   the one action that gets the data, green for the plus. Rows have a fixed height, so the list does not move when
    the fonts arrive (font-display: swap). */
 :root {
   --night: #101824; --amber: #e0912f; --green: #2f9e63; --green-dark: #23784b;
@@ -50,7 +50,7 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 #more { margin: 0; padding: 14px 24px; }
 #more button { background: none; border: 0; padding: 0; color: #1d5fa8; text-decoration: underline; }
 
-/* The plus: green round, a tick when in the bag */
+/* The plus: green round, a tick when selected */
 .plus { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--green); background: var(--green) center/22px no-repeat;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
 .plus:hover { background-color: var(--green-dark); border-color: var(--green-dark); }
@@ -119,7 +119,7 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 #detail .app span { opacity: .75; font-size: 12px; }
 #detail .how { margin-top: 12px; font-size: 13px; }
 
-/* The bag: a panel on the right */
+/* Your selection: a panel on the right */
 #bag { position: fixed; top: var(--top); right: 0; bottom: 0; width: 420px; max-width: 100vw; z-index: 4; background: var(--bg);
   border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(16,24,36,.15); overflow: auto; padding: 0 24px 32px; }
 #bag header { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 12px; }
@@ -138,6 +138,8 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 .amber:hover { background: #c97d22; }
 #bag .quiet { display: block; width: 100%; height: 40px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--fg); font-weight: 500; }
 #bag .quiet:hover { border-color: var(--muted); }
+#bag .get h3 { margin: 18px 0 0; font: 400 17px/1.3 var(--title); }   /* "Get the data", its choices below it (OSD-D44) */
+#bag .get .amber { margin-top: 10px; }
 #files h3 { margin: 18px 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 #files p { margin: 4px 0; }
 #files pre { margin: 6px 0; padding: 8px 10px; background: var(--soft); border-radius: 4px; }

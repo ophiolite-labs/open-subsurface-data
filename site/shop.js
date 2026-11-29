@@ -1,7 +1,7 @@
-/* Open Subsurface Data, the one-page shop (E47; family "The map as a shop"). Static, one file, no
+/* Open Subsurface Data, the map and the list on one page (E47; family "The map as a shop"). Static, one file, no
    framework, nothing imported from app.js. Reads what `make build` puts in data/: records.json (the
    list and the map's filter), files.txt, outlines.pmtiles or outlines.geojson and wells-z<z>.json (the
-   map), collections.json and mirror.json (the bag, fetched when it is used), starters.json (a
+   map), collections.json and mirror.json (the selection, fetched when it is used), starters.json (a
    detail with a starter project). The URL hash is the only state; its keys are the live page's
    (q, k, l, t, dated, starter, sel, pick, map) plus `a` for access. The list follows the map window
    and is computed from records.json, never from the tiles (R-S7). */
@@ -465,7 +465,7 @@
   }
   function setNames(on) {
     state.names = on;
-    if (mapReady) for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+    if (mapReady) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); }
     syncMapControls(); writeHash();
   }
   function setGlobe(on) {
@@ -512,7 +512,7 @@
   const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>`
     : `<span class="lvl ${esc(r.level)}">${esc(r.level)}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
   const inBag = id => state.pick.includes(id);
-  const plusButton = r => `<button type="button" class="plus" aria-pressed="${inBag(r.id)}" aria-label="${inBag(r.id) ? 'In the bag' : 'Add to the bag'}: ${esc(r.title)}"></button>`;
+  const plusButton = r => `<button type="button" class="plus" aria-pressed="${inBag(r.id)}" aria-label="${inBag(r.id) ? `Remove ${esc(r.title)} from the selection` : `Select ${esc(r.title)}`}"></button>`;
   // J13: while Licences are drawn the row names the blocks of the licences the dataset sits in
   // (records[].blocks, for 1 to 25 licences), else how many licences it sits in.
   const blocksLabel = r => r.blocks ? `blocks ${r.blocks.slice(0, 4).join(', ')}${r.blocks.length > 4 ? ` +${r.blocks.length - 4}` : ''}`
@@ -585,9 +585,9 @@
   function refreshRow(id) {
     const li = rows.get(id);
     if (li) { const p = li.querySelector('.plus'); p.setAttribute('aria-pressed', String(inBag(id)));
-      p.setAttribute('aria-label', `${inBag(id) ? 'In the bag' : 'Add to the bag'}: ${byId[id].title}`); }
+      p.setAttribute('aria-label', inBag(id) ? `Remove ${byId[id].title} from the selection` : `Select ${byId[id].title}`); }
     const d = $('detail').querySelector(`.plus[data-id="${CSS.escape(id)}"]`);
-    if (d) { d.setAttribute('aria-pressed', String(inBag(id))); d.lastChild.textContent = inBag(id) ? 'In the bag' : 'Add to the bag'; }
+    if (d) { d.setAttribute('aria-pressed', String(inBag(id))); d.lastChild.textContent = inBag(id) ? 'Selected' : 'Select'; }
   }
 
   // ---- Filters panel ----------------------------------------------------------------------------
@@ -655,7 +655,7 @@
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
       <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <span class="badges">${levelBadge(r)}</span> ${accessIcon(r.origin.access)}</p>
-      <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${inBag(r.id)}"><span>${inBag(r.id) ? 'In the bag' : 'Add to the bag'}</span></button>
+      <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${inBag(r.id)}"><span>${inBag(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
       <section class="when"><h3>When</h3><p>${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `</p><p class="stated">${esc(r.period.stated)}` : '') : 'Not stated by the publisher.'}</p></section>
       <section class="why"><h3>Why this level</h3><p><span class="reason">${esc(r.reason || 'never verified')}</span>${r.checked_at
@@ -726,7 +726,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     }
   }
 
-  // ---- The bag ----------------------------------------------------------------------------------
+  // ---- The selection (OSD-D44) ----------------------------------------------------------------------------------
   // The manifest is the object the live page's select mode writes (E06; /4 when an entry is sold or
   // states terms, E19), which `osd manifest` writes for the same ids. The direct links are the files
   // the catalogue holds: mirror copies (mirror.json) and the verifier's assets of anonymous datasets.
@@ -852,15 +852,16 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     const b = $('bag');
     if (b.hidden) return;
     const items = state.pick.map(id => { const r = byId[id];
-      return `<li data-id="${esc(id)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the bag">Remove</button></div>
+      return `<li data-id="${esc(id)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
         <p class="lic">${esc(licenceLine(r.licence))}</p>
         <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}</p></li>`; }).join('');
-    b.innerHTML = `<header><h2>Bag <span class="n">${n}</span></h2><button type="button" class="close" aria-label="Close the bag">✕</button></header>
+    b.innerHTML = `<header><h2>Your selection <span class="n">${n}</span></h2><button type="button" class="close" aria-label="Close your selection">✕</button></header>
       ${n ? `<ul class="items">${items}</ul>
-      <button id="download" type="button" class="amber">Download the files</button>
-      <button id="python" type="button" class="quiet">Get a Python file</button>
+      <section class="get"><h3>Get the data</h3>
+      <button id="python" type="button" class="amber">Python file</button>
+      <button id="download" type="button" class="quiet">File list</button></section>
       <div id="files" hidden></div>`
-      : '<p class="empty">Nothing in the bag yet. The green plus on a row adds a dataset.</p>'}`;
+      : '<p class="empty">Nothing selected yet. The green plus on a row selects a dataset.</p>'}`;
     b.querySelector('.close').onclick = () => setBag(false);
     b.querySelectorAll('.x').forEach(x => x.onclick = () => toggleBag(x.closest('li').dataset.id));
     if (n) { $('download').onclick = download; $('python').onclick = async () => saveText(await pythonFile(), 'osd_get.py'); }
@@ -902,7 +903,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
       if (state.kind !== was.kind) drawKind(state.kind);
       selectArea();
       if (state.globe !== was.globe) map.setProjection({ type: state.globe ? 'globe' : 'mercator' });
-      if (state.names !== was.names) for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none');
+      if (state.names !== was.names) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none'); }
     }
     applyFilters(); renderBag();
     if (state.sel) { renderDetail(byId[state.sel]); highlight(state.sel); } else closeDetail(true);

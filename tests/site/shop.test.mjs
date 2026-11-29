@@ -289,7 +289,7 @@ async function j5(viewport, more = '') {
   assert.equal(await plus.getAttribute('aria-pressed'), 'true', 'the plus became a tick');
   assert.equal(await page.locator('#bag-btn .n').innerText(), '1');
   await page.waitForTimeout(300);
-  assert.equal(await styleOf(page), before, 'the map\'s layers and paint are the same (no bag colour)');
+  assert.equal(await styleOf(page), before, 'the map\'s layers and paint are the same (no selection colour)');
   assert.match(await page.evaluate(() => location.hash), new RegExp(`pick=${id.replace('/', '\\/')}`));
   assert.equal(await page.locator('#detail').isHidden(), true, 'the plus does not open the row');
   await plus.focus(); await page.keyboard.press('Enter');
@@ -298,7 +298,7 @@ async function j5(viewport, more = '') {
   assert.deepEqual(errors, []);
   await context.close();
 }
-test('J5 presses the green plus on a row: it becomes a tick, the bag count goes up; nothing on the map changes colour', () => j5(DESKTOP));
+test('J5 presses the green plus on a row: it becomes a tick, the Selection count goes up; nothing on the map changes colour', () => j5(DESKTOP));
 
 // ---- J6 ----------------------------------------------------------------------------------------
 test('J6 reads from the row\'s small icon how the dataset is obtained (download, sign-in, API, on request, purchase)', async () => {
@@ -575,7 +575,7 @@ async function roundTrip(file, tag) {
   const { stdout } = await run(process.env.UV || 'uv', ['run', '--quiet', 'python', join(ROOT, 'tests', 'site', 'manifest_roundtrip.py'), file, assets, dest], { cwd: ROOT });
   return JSON.parse(stdout.trim().split('\n').pop());
 }
-// The live page's select mode (E06) on the same ids: the object the bag must write.
+// The live page's select mode (E06) on the same ids: the object the selection must write.
 async function liveManifest(pick, name) {
   const { context, page } = await open(`pick=${pick.join(',')}`, { page: '', routes: withAssets });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#download').click()]);
@@ -595,15 +595,16 @@ async function j11(viewport, tag) {
   assert.match(await bag.locator(`li[data-id="opm/norne"] .lic`).innerText(), /share-alike: derived work must carry ODbL-1\.0/);
   assert.match(await bag.locator(`li[data-id="${F3}"] .acc-line`).innerText(), /Sign in at the publisher's page/);
   assert.equal(await bag.getByText(/Open in Ophiolite/i).count(), 0);
-  assert.equal(await bag.getByRole('button', { name: /python/i }).count(), 1, 'the Python file (E49), beside the amber button');
-  const amber = await bag.locator('#download').evaluate(b => getComputedStyle(b).backgroundColor);
-  assert.equal(amber, 'rgb(224, 145, 47)', 'the one amber button');
-  if (viewport === PHONE) {
-    const b = await bag.locator('#download').boundingBox();
-    assert.ok(b.y + b.height <= PHONE.height && b.x >= 0 && b.x + b.width <= PHONE.width, 'the download button is on the phone screen');
+  assert.equal(await bag.locator('.get h3').innerText(), 'Get the data', 'the action, its choices below it (OSD-D44)');
+  assert.deepEqual(await bag.locator('.get button').allInnerTexts(), ['Python file', 'File list']);
+  const amber = await bag.locator('button').evaluateAll(bs => bs.filter(b => getComputedStyle(b).backgroundColor === 'rgb(224, 145, 47)').map(b => b.id));
+  assert.deepEqual(amber, ['python'], 'the one amber button: the Python file (E49)');
+  if (viewport === PHONE) for (const id of ['#python', '#download']) {
+    const b = await bag.locator(id).boundingBox();
+    assert.ok(b.y + b.height <= PHONE.height && b.x >= 0 && b.x + b.width <= PHONE.width, `${id} is on the phone screen`);
   }
   const { file, doc, same } = await saveDownload(page, `shop-${tag}.json`);
-  assert.deepEqual(same, await liveManifest(pick, `live-${tag}.json`), 'the object the live page\'s basket writes');
+  assert.deepEqual(same, await liveManifest(pick, `live-${tag}.json`), 'the object the live page\'s select mode writes');
   assert.deepEqual(doc.entries.map(e => e.record_id), pick);
   const entries = await roundTrip(file, `shop-${tag}`);   // equal to `osd manifest` for the same ids, and `osd get` reads it
   assert.deepEqual(entries.map(e => [e.record_id, e.unresolved && e.unresolved.split(':')[0]]), [['opm/norne', null], [F3, 'access registration']]);
@@ -618,14 +619,14 @@ async function j11(viewport, tag) {
   assert.match(links[1].text, new RegExp(`${asset['file:size']} B · from the publisher\\s+sha256 ${asset['file:checksum'].slice(4)}`));
   assert.match(await files.locator(`li[data-id="${F3}"] .none`).innerText(), /^Sign in at the publisher's page to get the files/);
   assert.ok(await noHorizontalScroll(page), 'no horizontal scroll');
-  await page.screenshot({ path: join(OUT, `j11-bag-${tag}.png`) });
+  await page.screenshot({ path: join(OUT, `j11-selection-${tag}.png`) });
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
   await context.close();
 }
-test('J11 opens the bag and downloads: a manifest for osd get, and direct links for files the catalogue holds', () => j11(DESKTOP, 'desktop'));
+test('J11 opens the selection and gets the data: a manifest for osd get, and direct links for files the catalogue holds', () => j11(DESKTOP, 'desktop'));
 
-test('J11 a sold dataset with terms: the bag writes the manifest/4 the live page writes, equal to osd manifest', async () => {
+test('J11 a sold dataset with terms: the selection writes the manifest/4 the live page writes, equal to osd manifest', async () => {
   const PASA = 'pasa/national-petroleum-exploration-database', pick = [PASA, 'opm/norne'];
   const { context, page, errors } = await open(`pick=${pick.join(',')}`, { routes: withAssets });
   await page.locator('#bag-btn').click();
@@ -665,7 +666,7 @@ async function pythonDownload(page, name) {
   await dl.saveAs(join(OUT, name));
   return readFile(join(OUT, name), 'utf8');
 }
-test('J12 takes "Get a Python file": the file osd script writes, a sign-in dataset as its comment line', async () => {
+test('J12 takes "Get the data", "Python file": the file osd script writes, a sign-in dataset as its comment line', async () => {
   const { context, page, errors, unexpected } = await open(`pick=${FXIDS.join(',')}`, { routes: withApiCatalogue });
   await page.locator('#bag-btn').click();
   const text = await pythonDownload(page, 'j12-fixture.py');
@@ -742,7 +743,7 @@ test('J13 switches to Licences: P1 drawn, a click on it lists its datasets, the 
 });
 
 // ---- J14 ---------------------------------------------------------------------------------------
-test('J14 shares the address: a second browser shows the same window, filters, opened row and bag', async () => {
+test('J14 shares the address: a second browser shows the same window, filters, opened row and selection', async () => {
   const a = await open();
   await a.page.locator('#filters-btn').click();
   await a.page.locator('#kinds .chip', { hasText: /^seismic-3d$/ }).click();
@@ -768,7 +769,7 @@ test('J14 shares the address: a second browser shows the same window, filters, o
   await a.context.close(); await b.context.close();
 });
 
-test('J14 (E48 half) shares the address: a second browser shows the same kind of area, area, names, globe, filter and bag', async () => {
+test('J14 (E48 half) shares the address: a second browser shows the same kind of area, area, names, globe, filter and selection', async () => {
   const a = await openFx(`${FX_VIEW}`);
   await choose(a.page, 'Provinces');
   const at = await pointIn(a.page, 'XB-W');
