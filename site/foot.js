@@ -1,7 +1,7 @@
 // E54 foot line
 (async u => { try {
   const g = f => fetch(new URL('data/' + f, u)), D = document;
-  if (!/^build\.json$/m.test(await (await g('files.txt')).text())) return;
+  if (!/^build\.json$/m.test(await (await g('files.txt?foot')).text())) return;
   const b = await (await g('build.json')).json(), c = b.commit, [y, n, d] = b.date.split('-'),
     at = D.querySelector('.maplibregl-ctrl-attrib-inner'), s = D.createElement(at ? 'span' : 'p'), a = at?.parentNode;
   s.id = 'osd-foot'; s.title = b.time;
