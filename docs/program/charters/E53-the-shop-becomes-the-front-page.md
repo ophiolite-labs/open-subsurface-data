@@ -66,8 +66,10 @@ while open. Paths: `site/**` (not `site/data/`), `tests/site/**`, `tests/fixture
   inside the map's attribution. `site/sw.js` and `?measure=1` (E50) keep working at `/`; a
   visitor whose browser holds the old page's worker and caches gets the new page on the first
   visit after the switch (test with a profile that visited the old front page).
-- *Mac rule (owner, 26 Nov).* At most 6 browser openings a day on the owner's MacBook, one batch,
-  final numbers only; acceptance 4 is measured on the controller.
+- *Mac rule (owner, 29 Nov, replacing the cap of 6 of 26 Nov).* At most 3 automated browser
+  openings a day on the owner's MacBook across all lanes, and none by this lane: acceptance 4 is
+  measured on the controller; a real-laptop number is asked of the owner as one manual visit
+  through the owner file.
 - *Known and to be fixed in this lane:* with Names on, country names appear twice (ours and the
   base map's).
 
