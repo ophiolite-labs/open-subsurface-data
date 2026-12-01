@@ -91,3 +91,16 @@ live in the check detail, so verification/4 is unchanged. `osd verify` prints th
 the level and `osd status` gives it as a blocked record's reason. Revisit if a publisher answers a
 browser agent with content it refuses the verifier for a reason we should honour (a stated robots
 policy for the origin page, a terms-of-use clause on automated access).
+
+## OSD-D46 (1 Dec 2026, owner direction; two defaults by the supervisor): the front page shows no level code; licences are the first and default outline
+
+Owner, Paper comments of 1 Dec 2026 (13 points, verbatim in the program inbox file
+`owner-paper-comments-2026-12-01.md`): the codes L0 to L4 mean nothing to a visitor and leave the
+interface for words that are also filters at the top; Countries is no outline option; Licences is
+first and on at the start. Charter E55. Two things the owner has not ruled on and that go ahead by
+default, shown live for correction: (a) the words, starting from Listed / Page checked / Files
+checked / Outline from the data / Ready for your tools; (b) licences stay the default even though
+only two countries have them, provided the measured cost to "usable" is reported with the change
+(charter design 5). The record field `level` and its values are unchanged. Status: DECIDED (owner)
+for the direction; DEFAULT for (a) and (b).
+
