@@ -253,3 +253,10 @@ positions, 4 wells (heads, station counts, first and last stations), 2,200 log s
 - Well heads, station counts, first and last stations: equal.
 
 Run 5's survey, wells only: the same 8 unit differences and nothing else.
+
+**Oracle after answer 17** (`compare.py`: a horizon read back from an imported survey is allowed its reader's 16-bit
+storage step per inline, never a round number; everything else keeps 0.001 ms; `allowances` states each step range and
+the largest difference). The same run-6 survey, 2.3 s: 8 horizons at 1,600 positions, 0 differences; steps 0.00057 to
+0.00414 ms; the largest difference `Demo 3`'s 0.00336 ms where 0.00348 ms is allowed, the others 0.00012 ms or less.
+The 8 log-unit differences remain. Test: one, 8 of 8 mutations killed (steps ignored, widened to 0.001, a round number,
+65,535 steps, not halved, no float32 unit, no sentence, largest not tracked).

@@ -966,6 +966,37 @@ def test_oracle_names_what_is_missing_and_follows_renames():
     assert cmp.compare(ref, unit)["differences"] == ["well F03-2: log log0 unit 'm/s_x_kg/m3', reference 'm/s x kg/m3'"]
 
 
+def test_oracle_allows_a_horizon_read_back_its_readers_storage_step_and_says_so():
+    """Answer 17: a horizon from an imported survey is allowed its reader's 16-bit step per inline, never a round
+    number; one without steps keeps 0.001 ms; `allowances` names the step range and the largest difference."""
+    cmp = _oracle()
+    # one inline 400..1055.34 ms: (655.34 / 65534) / 2 + 1055.34 * 2**-23
+    steps = cmp.storage_steps([(100, [400.0, None, 1055.34]), (101, [None, None])])
+    assert list(steps) == ["100"] and abs(steps["100"] - (655.34 / 65534 / 2 + 1055.34 * 2 ** -23)) < 1e-15
+    assert abs(steps["100"] - 0.0051258) < 1e-7
+    ref = _snapshot(cmp)
+    name, (i, x, z) = "Demo 2 --> FS6", ref["horizons"]["Demo 2 --> FS6"]["z"][1]
+    step = 0.004
+    got = copy.deepcopy(ref)
+    got["horizons"][name]["steps"] = {str(i2): step for i2, _, _ in ref["horizons"][name]["z"]}
+    got["horizons"][name]["z"][1][2] = z + 0.0039          # within the step, over 0.001: no difference
+    r = cmp.compare(ref, got)
+    assert r["differences"] == []
+    assert r["allowances"] == [
+        ("horizon Demo 2 --> FS6: z allowed OpendTect's 16-bit horizon storage step of each inline (65,534 steps of its "
+         "Z range, halved, plus one float32 unit; 0.00400 to 0.00400 ms); largest difference within it 0.00390 ms, "
+         "allowed 0.00400 ms there")]
+    got["horizons"][name]["z"][1][2] = z + 0.0041          # just past the step: one difference
+    assert cmp.compare(ref, got)["differences"] == [f"horizon {name}: z at {i}/{x} is {z + 0.0041}, reference {z}"]
+    got["horizons"][name]["z"][1][2] = z + 0.0005
+    got["horizons"][name]["steps"] = {str(i2): 0.0002 for i2, _, _ in ref["horizons"][name]["z"]}
+    assert len(cmp.compare(ref, got)["differences"]) == 1   # a step under 0.001 is not widened to it
+    other = copy.deepcopy(ref)                                # no steps: 0.001 ms, and no allowance sentence
+    other["horizons"]["Demo 0 --> FS4"]["z"][0][2] += 0.0039
+    r = cmp.compare(ref, other)
+    assert len(r["differences"]) == 1 and r["allowances"] == []
+
+
 def test_oracle_seeds_are_part_of_the_output():
     cmp = _oracle()
     assert cmp.positions(1, 3, [100, 102, 1], [300, 301, 1]) == cmp.positions(1, 3, [100, 102, 1], [300, 301, 1])

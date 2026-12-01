@@ -6,11 +6,18 @@ Standard library only, so the same module runs in OpendTect's Python (oracle.py)
 
 A snapshot is a dict:
   {"format": FORMAT, "reader": str, "seeds": {"horizons", "cube", "logs"},
-   "horizons": {name: {"nodes": int, "defined": int, "z": [[inl, crl, z or None], ...]}},
+   "horizons": {name: {"nodes": int, "defined": int, "z": [[inl, crl, z or None], ...],
+                       "steps": {str(inl): step}}},   # "steps" only from a survey the pack's import made
    "cube": None | {"inl": [a, b, s], "crl": [...], "z": [...], "traces": int, "samples": [[inl, crl, [v, ...]], ...]},
    "wells": {name: {"head": [x, y], "stations": int, "first": [dah, tvdss, x, y], "last": [...],
                     "logs": {log: unit}, "samples": [[log, dah, value or None], ...]}}}
 `differences` is a list of sentences, each starting with its category; the pack publishes only at 0.
+
+A horizon read back from an imported survey carries its reader's storage step per inline (`storage_steps`): OpendTect
+keeps each inline's horizon Z in 16 bits, 65,534 steps of that inline's Z range, so a stored node may move by half a
+step plus one float32 unit. Such a horizon's z is allowed exactly that step on its inline, never a round number, and
+`allowances` says so in words with the largest difference seen (supervisor's answer 17, 1 Dec 2026). Everything else,
+a horizon without steps included, keeps TOLERANCE.
 """
 from __future__ import annotations
 
@@ -20,6 +27,7 @@ import random
 FORMAT = "osd.e42.oracle-snapshot/1"
 HORIZON_POSITIONS, CUBE_TRACES, LOG_SAMPLES = 200, 100, 50       # charter design 5
 SEEDS = {"horizons": 20261201, "cube": 20261202, "logs": 20261203}
+STORAGE_STEPS = 65534   # OpendTect 7.0.10's horizon z storage: 65,534 steps of each inline's Z range
 TOLERANCE = {"z": 1e-3, "xy": 1e-3, "depth": 1e-3, "value": 1e-6, "sample": 0.0}   # ms, m, m, relative, absolute
 
 # R1 (docs/program/evidence/e42/rehearsal.md): dGB's survey as deposited, read through odbind on 1 Dec 2026.
@@ -52,6 +60,17 @@ def depth_indices(seed: int, n: int, size: int) -> list[int]:
 def object_seed(seed: int, *names: str) -> int:
     """A stable seed per object (no hash randomisation): the run seed and the names' bytes."""
     return seed * 1_000_003 + sum((i + 1) * b for i, b in enumerate("/".join(names).encode()))
+
+
+def storage_steps(grid) -> dict:
+    """{str(inline): allowance} for a horizon grid [(inline, [z or None, ...]), ...] as the reader holds it: half of one
+    of STORAGE_STEPS steps of the inline's Z range plus one float32 unit at its largest |z|; inlines with no value left out."""
+    out = {}
+    for inline, row in grid:
+        zs = [z for z in row if z is not None]
+        if zs:
+            out[str(int(inline))] = (max(zs) - min(zs)) / STORAGE_STEPS / 2 + max(abs(z) for z in zs) * 2 ** -23
+    return out
 
 
 def _close(a, b, tol: float, relative: bool = False) -> bool:
@@ -95,6 +114,7 @@ def compare(ref: dict, got: dict, names: dict | None = None, tolerance: dict | N
     object name to the name the import gave it (absent: the same name)."""
     tol, names, diff = {**TOLERANCE, **(tolerance or {})}, names or {}, []
     counts = {"horizons": 0, "horizon_positions": 0, "cube_traces": 0, "cube_samples": 0, "wells": 0, "log_samples": 0}
+    allowances = []
     if ref.get("seeds") != got.get("seeds"):
         diff.append(f"seeds: {got.get('seeds')} is not {ref.get('seeds')}")
 
@@ -107,11 +127,20 @@ def compare(ref: dict, got: dict, names: dict | None = None, tolerance: dict | N
         counts["horizons"] += 1
         if (g["nodes"], g["defined"]) != (h["nodes"], h["defined"]):
             diff.append(f"horizon {name}: {g['nodes']} nodes, {g['defined']} defined; reference {h['nodes']}, {h['defined']}")
-        at = {(i, x): z for i, x, z in g["z"]}
+        at, steps, largest = {(i, x): z for i, x, z in g["z"]}, g.get("steps"), (0.0, 0.0)
         for i, x, z in h["z"]:
             counts["horizon_positions"] += 1
-            if (i, x) not in at or not _close(z, at[(i, x)], tol["z"]):
+            allowed = tol["z"] if steps is None else steps.get(str(i), 0.0)
+            if (i, x) not in at or not _close(z, at[(i, x)], allowed):
                 diff.append(f"horizon {name}: z at {i}/{x} is {at.get((i, x))}, reference {z}")
+            elif z is not None and abs(z - at[(i, x)]) > largest[0]:
+                largest = (abs(z - at[(i, x)]), allowed)
+        if steps is not None:
+            allowances.append(
+                f"horizon {name}: z allowed OpendTect's 16-bit horizon storage step of each inline ({STORAGE_STEPS:,} "
+                f"steps of its Z range, halved, plus one float32 unit; {min(steps.values()):.5f} to "
+                f"{max(steps.values()):.5f} ms); largest difference within it {largest[0]:.5f} ms, allowed "
+                f"{largest[1]:.5f} ms there")
     extra = set(gh) - {names.get(n, n) for n in ref.get("horizons") or {}}
     diff += [f"inventory: extra horizon {n}" for n in sorted(extra)]
 
@@ -164,4 +193,4 @@ def compare(ref: dict, got: dict, names: dict | None = None, tolerance: dict | N
             if key not in at or not _close(v, at[key], tol["value"], relative=True):
                 diff.append(f"well {name}: log {log} at {d} m is {at.get(key)}, reference {v}")
     diff += [f"inventory: extra well {n}" for n in sorted(set(gw) - {names.get(n, n) for n in ref.get("wells") or {}})]
-    return {"seeds": ref.get("seeds"), "counts": counts, "differences": diff}
+    return {"seeds": ref.get("seeds"), "counts": counts, "differences": diff, "allowances": allowances}

@@ -51,6 +51,9 @@ def horizons(s, ref, names):
             rows.append([i, x, _num(z[a, b]) if inside else None])
         defined = np.isfinite(z) & (np.abs(z) < 1e29)
         out[names.get(name, name) if ref else name] = {"nodes": int(z.size), "defined": int(defined.sum()), "z": rows}
+        if ref:  # the survey the pack's import made: this reader's storage step per inline (compare.storage_steps)
+            grid = [(il0 + a * ils, [float(v) if ok else None for v, ok in zip(z[a], defined[a])]) for a in range(z.shape[0])]
+            out[names.get(name, name)]["steps"] = compare.storage_steps(grid)
     return out
 
 
@@ -118,7 +121,7 @@ def main(argv):
         print(json.dumps({"frozen": compare.frozen(snap)}))
     else:
         result = compare.compare(ref, snap, names)
-        print(json.dumps({"counts": result["counts"], "differences": len(result["differences"]),
+        print(json.dumps({"counts": result["counts"], "differences": len(result["differences"]), "allowances": result["allowances"],
                           "first": result["differences"][:20]}))
 
 
