@@ -78,6 +78,22 @@ the wording on how.html, status.html, starters.html. C: design 4, 5, 6 (points 6
 (point 12). Each slice bumps `?v=` in `site/index.html`, adds one `changes/` file, and attaches
 laptop and phone screenshots (`docs/program/evidence/e55/`).
 
+*Slice E, added 1 Dec (the owner's Chrome measuring visit on build `4c7fdab`: map and list blank
+for about 10 s; finding file `inbox/finding-blank-map-10s-2026-12-01.md`).* `site/app.js` awaits the
+headers of both tile archives before it makes the map, and the list waits too; on that visit the
+cache worker answered the outlines header only at 10116 ms. Design 10: *the map and the list wait
+on no tile archive.* The map is made and the list drawn from `records.json` at once; each archive's
+source and layers are added when its header arrives; a header that has not come within a stated
+limit (start: 2 s) is asked again past the worker, from the network, and whichever answers first is
+used; an archive that never answers leaves a map and a list that work, without its outlines.
+Acceptance 11: with the outlines header delayed 10 s (and, separately, the areas header), the list
+is drawn and the map usable within the laptop target on the controller, the outlines appear when
+the header does, and no error is thrown; with the header never answering, the same and the network
+retry is observed. status.html's known-miss line gains the reading: Chrome on the owner's MacBook,
+return visit, 10792 ms usable on 1 Dec, 60 of 60 frames a second, cause inside the cache worker not
+verified. The worker's own hold time in the measuring mode, and why it held a cached header 9 s,
+are E50's (`site/sw.js`, `site/measure.js`), not this lane's.
+
 **Acceptance.** Offline, in `tests/site/**`.
 1. No text node or attribute a visitor reads on any page matches `\bL[0-4]\b`; `#l=L2` in an
    address still filters.
