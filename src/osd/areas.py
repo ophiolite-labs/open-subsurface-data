@@ -1133,7 +1133,8 @@ def pr_text(summaries: list[dict], today: str) -> tuple[str, str]:
             f"{s['retrieved'] or '-'} |" for s in summaries]
     body = ("What a user can do after this merges: see the licences as the regulators state them on "
             f"{today}.\n\nWritten by the `areas` workflow (`osd areas read`); `check` gates it like any change. "
-            "A pull request opened by the workflow does not start `check` by itself: close and reopen it.\n\n"
+            "The workflow pushes branch `areas-read` and asks on a standing issue; the supervisor opens this "
+            "pull request, so `check` runs on it.\n\n"
             "| Country | Read | Licences before | After | Change | Retrieved |\n|---|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n")
     return f"Licences read {today}", body

@@ -1,0 +1,22 @@
+# OSD-D45: the second exception to R6 (after OSD-D29's licence read). Once a week this timer dispatches
+# the full all-record `verify` on main, exactly the run a person starts with "Run workflow" and empty ids:
+# the same robots-respecting shards, the same stored results on `verification-results`, and the same
+# `finish` step that dispatches `pages` so the site republishes with the new check dates. It runs nothing
+# else and reaches no publisher itself. A dispatch made with the workflow token starts a run (GitHub docs,
+# "Triggering a workflow from a workflow": GITHUB_TOKEN events do not start runs, except workflow_dispatch
+# and repository_dispatch); verify's own `gh workflow run pages.yml` has relied on that since H2.
+# `workflow_dispatch` here is for a manual try; on main it starts the same all-record verify.
+name: verify-weekly
+on:
+  schedule:
+    - cron: "23 3 * * 0"   # Sunday 03:23 UTC
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - run: gh workflow run verify.yml --repo "${{ github.repository }}" --ref main

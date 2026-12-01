@@ -1,10 +1,12 @@
 # E51 (OSD-D29: the one timer, by owner decision): read each country's licences from its regulator weekly with
-# `osd areas read` and open (or update) one pull request "Licences read <date>" when a file changed. `check`
-# gates that pull request like any change and the supervisor merges it: this workflow never pushes to main.
+# `osd areas read`; when a file changed, push the branch areas-read and comment the before/after summary on
+# the standing issue "Licences read: open the pull request from branch areas-read". GitHub Actions may not
+# create pull requests here (OSD-D45), so the supervisor opens it; `check` gates it like any change and the
+# supervisor merges it: this workflow never pushes to main. A read that changed nothing stays silent.
 # A refused read (no answer, empty, more than a fifth of the licences missing, a failed join) changes nothing
 # and comments on the country's standing issue "Licences: <CC> read refused".
 # Network: the regulators' public licence layers (osd areas read) and GitHub (git push of the branch
-# areas-read, gh pr create/edit, gh issue create/comment). `make check` never runs this.
+# areas-read, gh pr list/edit, gh issue create/reopen/comment). `make check` never runs this.
 # Dispatch is dry unless `dry` is false; a pull request touching this file or a country's rule runs it dry.
 name: areas
 on:
@@ -13,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       dry:
-        description: "read and print the summary only; open no pull request, comment on no issue"
+        description: "read and print the summary only; push no branch, comment on no issue"
         type: boolean
         default: true
   pull_request:
@@ -48,21 +50,35 @@ jobs:
           cat build/areas-read/pr-title.txt build/areas-read/pr-body.md
           git diff --stat -- areas/licence
           for f in build/areas-read/issue-*.md; do [ -e "$f" ] && cat "$f"; done; true
-      - name: open or update the pull request
+      - name: push the branch and hand it to the supervisor on the standing issue
         if: env.DRY != 'true'
         run: |
-          git diff --quiet -- areas/licence && { echo "no licence file changed"; exit 0; }
+          [ -z "$(git status --porcelain -- areas/licence)" ] && { echo "no licence file changed"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c areas-read
           git add areas/licence
           git commit -q -m "$(cat build/areas-read/pr-title.txt)"
           git push --force origin HEAD:refs/heads/areas-read
-          if gh pr view areas-read --json state -q .state 2>/dev/null | grep -qx OPEN; then
-            gh pr edit areas-read --title "$(cat build/areas-read/pr-title.txt)" --body-file build/areas-read/pr-body.md
+          # GitHub Actions may not create pull requests in this repository (30 Nov, OSD-D45; the setting stays):
+          # the supervisor opens it, which also starts `check`. An open one is updated by the push.
+          pr=$(gh pr list --head areas-read --state open --json number -q '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$(cat build/areas-read/pr-title.txt)" --body-file build/areas-read/pr-body.md
+            ask="The open pull request #$pr now carries this read."
           else
-            gh pr create --base main --head areas-read --title "$(cat build/areas-read/pr-title.txt)" --body-file build/areas-read/pr-body.md
+            ask="Open the pull request from branch areas-read (base main) with this title and body; \`check\` runs on it."
           fi
+          { echo "$(date -u +%F): the licence read changed a file and pushed branch \`areas-read\` ($(git rev-parse --short HEAD), run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). $ask"
+            echo; echo "Title: $(cat build/areas-read/pr-title.txt)"; echo; cat build/areas-read/pr-body.md; } > /tmp/handover.md
+          title="Licences read: open the pull request from branch areas-read"
+          n=$(gh issue list --state all --search "in:title \"$title\"" --json number,title -q ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [ -z "$n" ]; then
+            n=$(gh issue create --title "$title" --body "The standing issue of the weekly licence read (E51, OSD-D45): each read that changed a file comments here; the supervisor opens the pull request." | grep -o '[0-9]*$')
+          else
+            gh issue reopen "$n" 2>/dev/null || true
+          fi
+          gh issue comment "$n" --body-file /tmp/handover.md
       - name: comment on the standing issue of each refused country
         if: env.DRY != 'true' && steps.read.outputs.refused != '0'
         run: |
