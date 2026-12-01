@@ -163,6 +163,16 @@
       line: 'Sold by the publisher: buy the files at its page.',
       svg: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>' },
   };
+  // E55 (point 12): the kinds a dataset holds, in readable names, on the chips, the rows and the opened
+  // row; the address and the catalogue keep the slugs. One table; a slug missing here shows as itself.
+  const KIND_NAMES = {
+    'wellbore-headers': 'Well headers', 'wellbore-logs': 'Well logs', 'wellbore-paths': 'Well paths', tops: 'Formation tops',
+    core: 'Core', 'time-depth': 'Time-depth', 'seismic-3d': '3D seismic', 'seismic-2d': '2D seismic', 'seismic-4d': '4D seismic',
+    horizons: 'Horizons', surfaces: 'Surfaces', faults: 'Faults', 'reservoir-model': 'Reservoir model', production: 'Production',
+    pressure: 'Pressure', geochemistry: 'Geochemistry', reports: 'Reports', 'source-list': 'Lists of datasets',
+    'potential-fields': 'Gravity and magnetics', 'velocity-model': 'Velocity model', 'geological-model': 'Geological model',
+    'airborne-em': 'Airborne EM', radiometrics: 'Radiometrics', stress: 'Stress' };
+  const kindName = k => KIND_NAMES[k] || k;
   const accessIcon = a => { const x = ACCESS[a] || ACCESS.request;
     return `<span class="acc" data-access="${esc(a)}" tabindex="0" role="img" aria-label="${esc(x.alt)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.svg}</svg><span class="word" aria-hidden="true">${esc(x.label)}</span></span>`; };
   // E55 (points 10, 11): every how-obtained icon says its words in a tooltip on hover and on keyboard
@@ -245,7 +255,7 @@
     if (state.kinds.size && !r.kinds.some(k => state.kinds.has(k))) return false;
     if (state.access.size && !state.access.has(r.origin.access)) return false;
     if (state.q) {
-      const hay = [r.title, r.publisher.name, r.region && r.region.basin, r.region && r.region.country, r.id].join(' ').toLowerCase();
+      const hay = [r.title, r.publisher.name, r.region && r.region.basin, r.region && r.region.country, r.id, ...r.kinds.map(kindName)].join(' ').toLowerCase();
       if (!hay.includes(state.q)) return false;
     }
     return true;
@@ -570,7 +580,8 @@
 
   function fitTo(id) {
     const b = placeOf(byId[id]);
-    if (b && b[0] <= b[2]) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
+    // a box across the date line (west > east, E55) is fitted the short way, its east end carried past 180
+    if (b) map.fitBounds([[b[0], b[1]], [b[2] + (b[0] > b[2] ? 360 : 0), b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
   }
 
   // A row hovered or opened lights its features by feature state; the style itself never changes.
@@ -617,7 +628,7 @@
     if (li) return li;
     li = document.createElement('li'); li.dataset.id = r.id; li.tabIndex = 0;
     li.innerHTML = `${plusButton(r)}<div class="t"><span class="title">${esc(r.title)}</span><span class="p">${esc(r.publisher.name)}</span>
-      <span class="m">${esc(r.kinds.join(', '))}${span(r) ? ` · <span class="yr">${esc(yearsLabel(r))}</span>` : ''}${blocksLabel(r)
+      <span class="m">${esc(r.kinds.map(kindName).join(', '))}${span(r) ? ` · <span class="yr">${esc(yearsLabel(r))}</span>` : ''}${blocksLabel(r)
         ? `<span class="blk"${state.kind === 'licence' ? '' : ' hidden'}> · ${esc(blocksLabel(r))}</span>` : ''}</span></div>
       <div class="s"><span class="badges">${levelBadge(r)}</span>${accessIcon(r.origin.access)}</div>`;
     li.querySelector('.plus').onclick = e => { e.stopPropagation(); toggleSelected(r.id); };
@@ -693,7 +704,7 @@
     c.onclick = () => { set().has(value) ? set().delete(value) : set().add(value); syncControls(); applyFilters(); };
     el.appendChild(c); return c;
   };
-  const kindChips = allKinds.map(k => chip($('kinds'), k, k, () => state.kinds));
+  const kindChips = allKinds.map(k => chip($('kinds'), k, kindName(k), () => state.kinds));
   const accessValues = Object.keys(ACCESS).filter(a => records.some(r => r.origin.access === a));
   const accessChips = accessValues.map(a => chip($('access'), a, ACCESS[a].label, () => state.access));
   const yearOf = v => /^\d{4}$/.test(v.trim()) ? Number(v) : null;
@@ -750,27 +761,30 @@
   }
   function renderDetail(r) {
     const d = $('detail'), geo = base + 'data/outlines.geojson', l = r.licence;
-    const issues = (r.known_issues || []).map(x => `<li>${esc(x)}</li>`).join('');
     const region = [r.region && r.region.basin, r.region && r.region.country].filter(Boolean).join(', ');
+    const acc = ACCESS[r.origin.access] || ACCESS.request;
+    // E55 (point 12): the summary, then a short table; why this level and known issues are on status.html
+    // and in the catalogue; the QGIS and Python lines stay, folded, below.
+    const when = r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `<span class="stated">${esc(r.period.stated)}</span>` : '') : 'Not stated by the publisher.';
     d.innerHTML = `
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
       <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What was checked, and how">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
       <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${isSelected(r.id)}"><span>${isSelected(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
-      <section class="when"><h3>When</h3><p>${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `</p><p class="stated">${esc(r.period.stated)}` : '') : 'Not stated by the publisher.'}</p></section>
-      <section class="why"><h3>Why this level</h3><p><span class="reason">${esc(r.reason || 'never verified')}</span>${r.checked_at
-        ? ` <span class="checked">checked ${esc(day(r.checked_at))}</span>${isStale(r) ? ` (stale: older than ${STALE_DAYS} days)` : ''}` : ''}</p></section>
-      <section class="get"><h3>How to get it</h3><p>${esc((ACCESS[r.origin.access] || ACCESS.request).line)} <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">The origin page</a>.</p></section>
-      <section class="licence"><h3>Licence</h3><p>${esc(l.name)}${l.spdx ? ' (' + esc(l.spdx) + ')' : ''}; redistribution ${esc(l.redistribution)}, attribution ${esc(l.attribution)}.</p></section>
-      <section class="holds"><h3>Holds</h3><p>${esc(r.kinds.join(', '))}${region ? `. ${esc(region)}` : ''}.</p></section>
-      ${issues ? `<section class="issues"><h3>Known issues</h3><ul>${issues}</ul></section>` : ''}
+      <table class="facts"><tbody>
+        <tr class="when"><th scope="row">When</th><td>${when}</td></tr>
+        <tr class="get"><th scope="row">Get it</th><td><a href="${esc(r.origin.url)}" target="_blank" rel="noopener" title="${esc(acc.line)}">${esc(acc.label)} at the publisher</a></td></tr>
+        <tr class="licence"><th scope="row">Licence</th><td>${esc(l.name)}${l.spdx && l.spdx !== l.name ? ` (${esc(l.spdx)})` : ''}<span class="terms">attribution ${esc(l.attribution)}, redistribution ${esc(l.redistribution)}</span></td></tr>
+        <tr class="holds"><th scope="row">Holds</th><td><ul>${r.kinds.map(k => `<li data-kind="${esc(k)}">${esc(kindName(k))}</li>`).join('')}</ul>${region ? `<span class="where">${esc(region)}</span>` : ''}</td></tr>
+      </tbody></table>
       ${hasStarter(r) ? '<section class="starter"><h3>Starter project</h3><p class="hint">…</p></section>' : ''}
+      <details class="use"><summary>Open in QGIS or Python</summary>
       <section class="qgis"><h3>Open in QGIS</h3><p>Layer → Add Layer → Vector, protocol HTTP, this address; filter on record_id.</p><pre><code>${esc(geo)}</code></pre></section>
       <section class="python"><h3>Read in Python</h3><pre><code>import json, urllib.request
 fc = json.load(urllib.request.urlopen("${esc(geo)}"))
-mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></pre></section>
-      <p class="how"><a href="how.html#levels">What the levels mean</a> · <a href="how.html#why">what each reason means</a></p>`;
+mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></pre></section></details>
+      <p class="how"><a href="how.html#levels">What was checked, and how</a> · <a href="status.html">why, and known issues, on Status</a></p>`;
     d.querySelector('.back').onclick = () => closeDetail();
     d.querySelector('.plus').onclick = () => toggleSelected(r.id);
     d.hidden = false; $('list').hidden = true; d.scrollTop = 0;
