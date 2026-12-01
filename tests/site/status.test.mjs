@@ -81,10 +81,10 @@ test('a column header sorts, a second click reverses', async () => {
 });
 
 // E53 (OSD-D43): the laptop "usable within 2 s" line is a recorded known miss, said on this page.
-test('status.html says the known miss: the laptop 2 s line, the two readings and their date', async () => {
+test('status.html says the known miss: the laptop 2 s line, the latest readings and their dates', async () => {
   const { context, page, errors, unexpected } = await open();
   const text = await page.locator('#known-miss').innerText();
-  for (const s of ['2000 ms', '2326 ms in Chrome', '3499 ms in Safari', '26 Nov 2026', 'Being worked on'])
+  for (const s of ['2000 ms', '3487 ms in Safari', '1 Dec 2026', 'median 1465 ms', 'Being worked on'])
     assert.ok(text.replace(/\s+/g, ' ').includes(s.replace(/\s+/g, ' ')), `${s} in "${text}"`);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);
