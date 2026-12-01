@@ -3,6 +3,7 @@ strategy E40-starter-project-contract-STRATEGY.md): custody/2, verification/7, s
 validity tests, the published projection and the pack manifest. Everything runs offline over the
 fixtures in tests/fixtures/starters/ and the custody snapshot in tests/fixtures/custody/."""
 
+import copy
 import hashlib
 import json
 import shutil
@@ -887,3 +888,128 @@ def test_a_deposit_does_not_satisfy_a_verified_input():
     i["held"] = {"as": "verified", "verifier_run": {"checked_at": "2026-10-29T10:05:00+00:00", "tool_version": "0.1.0"},
                  "path": "F3_Demo_2023_seismic.zip"}
     refused(doc, "input F3_Demo_2023_seismic.zip: path F3_Demo_2023_seismic.zip is not a file of the latest verification of terranubis/f3-demo-2020")
+
+
+# --- E42: the design-5 oracle's pure half (docs/program/evidence/e42/oracle/compare.py) ----------------
+
+def _oracle():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "e42_oracle_compare", paths.ROOT / "docs" / "program" / "evidence" / "e42" / "oracle" / "compare.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _snapshot(cmp) -> dict:
+    """A synthetic snapshot in the oracle's form: the R1 inventory with made-up values (no survey value)."""
+    hz = {name: {"nodes": nodes, "defined": defined,
+                 "z": [[i, x, 400.0 + k] for k, (i, x) in enumerate(cmp.positions(7, 3, [100, 750, 1], [300, 1250, 1]))]}
+          for name, (nodes, defined) in cmp.FROZEN["horizons"].items()}
+    logs = {f"log{k}": "m/s x kg/m3" if k == 0 else "API" for k in range(cmp.FROZEN["logs"])}
+    wells = {name: {"head": [606554.0, 6080126.0], "stations": n, "first": [0.0, -30.0, 606554.0, 6080126.0],
+                    "last": [1500.0, 1470.0, 606560.0, 6080130.0], "logs": dict(logs),
+                    "samples": [["log0", 100.5, 2.5e6], ["log1", 101.0, 55.25]]}
+             for name, n in cmp.FROZEN["wells"].items()}
+    c = cmp.FROZEN["cube"]
+    cube = {"inl": c["inl"], "crl": c["crl"], "z": c["z"], "traces": c["traces"],
+            "samples": [[i, x, [0.0, 12.0, -7.0]] for i, x in cmp.positions(8, 2, c["inl"], c["crl"])]}
+    return {"format": cmp.FORMAT, "reader": "test", "seeds": dict(cmp.SEEDS), "horizons": hz, "cube": cube, "wells": wells}
+
+
+def test_oracle_identical_snapshots_have_no_difference():
+    cmp = _oracle()
+    ref = _snapshot(cmp)
+    r = cmp.compare(ref, copy.deepcopy(ref))
+    assert r["differences"] == [] and r["seeds"] == {"horizons": 20261201, "cube": 20261202, "logs": 20261203}
+    assert r["counts"] == {"horizons": 8, "horizon_positions": 24, "cube_traces": 2, "cube_samples": 6, "wells": 4, "log_samples": 8}
+    assert cmp.frozen(ref) == []
+
+
+def test_oracle_counts_one_difference_per_mutation():
+    """One station shifted 0.01 m, one log sample +1, one horizon z +4 ms: exactly three, one per category."""
+    cmp = _oracle()
+    ref = _snapshot(cmp)
+    got = copy.deepcopy(ref)
+    got["wells"]["F03-4"]["last"][2] += 0.01
+    got["wells"]["F06-1"]["samples"][1][2] += 1
+    got["horizons"]["Demo 2 --> FS6"]["z"][1][2] += 4
+    d = cmp.compare(ref, got)["differences"]
+    assert len(d) == 3
+    assert d[0].startswith("horizon Demo 2 --> FS6: z at ")
+    assert d[1].startswith("well F03-4: last station [1500.0, 1470.0, 606560.01")
+    assert d[2] == "well F06-1: log log1 at 101.0 m is 56.25, reference 55.25"
+    got = copy.deepcopy(ref)
+    got["wells"]["F02-1"]["stations"] = 3
+    assert cmp.compare(ref, got)["differences"] == ["well F02-1: 3 stations, reference 2"]
+    got = copy.deepcopy(ref)
+    got["cube"]["samples"][0][2][1] = 12.5
+    assert [x.split(" differs")[0][:11] for x in cmp.compare(ref, got)["differences"]] == ["cube: trace"]
+
+
+def test_oracle_names_what_is_missing_and_follows_renames():
+    cmp = _oracle()
+    ref = _snapshot(cmp)
+    got = copy.deepcopy(ref)
+    del got["horizons"]["Demo 3  --> Top Foresets"]
+    del got["wells"]["F02-1"]["logs"]["log10"]
+    got["cube"] = None
+    assert cmp.compare(ref, got)["differences"] == [
+        "inventory: missing horizon Demo 3  --> Top Foresets", "inventory: missing cube", "inventory: missing log F02-1/log10"]
+    renamed = copy.deepcopy(ref)
+    renamed["horizons"]["Demo_3_--_Top_Foresets"] = renamed["horizons"].pop("Demo 3  --> Top Foresets")
+    assert cmp.compare(ref, renamed)["differences"] == [
+        "inventory: missing horizon Demo 3  --> Top Foresets", "inventory: extra horizon Demo_3_--_Top_Foresets"]
+    assert cmp.compare(ref, renamed, names={"Demo 3  --> Top Foresets": "Demo_3_--_Top_Foresets"})["differences"] == []
+    unit = copy.deepcopy(ref)
+    unit["wells"]["F03-2"]["logs"]["log0"] = "m/s_x_kg/m3"
+    assert cmp.compare(ref, unit)["differences"] == ["well F03-2: log log0 unit 'm/s_x_kg/m3', reference 'm/s x kg/m3'"]
+
+
+def test_oracle_seeds_are_part_of_the_output():
+    cmp = _oracle()
+    assert cmp.positions(1, 3, [100, 102, 1], [300, 301, 1]) == cmp.positions(1, 3, [100, 102, 1], [300, 301, 1])
+    assert cmp.positions(1, 3, [100, 102, 1], [300, 301, 1]) != cmp.positions(2, 3, [100, 102, 1], [300, 301, 1])
+    assert cmp.positions(1, 6, [100, 102, 1], [300, 301, 1]) == [[100, 300], [100, 301], [101, 300], [101, 301], [102, 300], [102, 301]]
+    assert all(i % 2 == 0 for i, _ in cmp.positions(3, 5, [100, 110, 2], [300, 310, 1]))
+    assert cmp.object_seed(5, "F02-1", "Sonic") != cmp.object_seed(5, "F02-1", "Vp")
+    ref = _snapshot(cmp)
+    got = dict(copy.deepcopy(ref), seeds={**ref["seeds"], "cube": 1})
+    assert cmp.compare(ref, got)["differences"][0].startswith("seeds: ")
+
+
+def test_oracle_frozen_inventory_is_r1():
+    cmp = _oracle()
+    assert sum(n for n, _ in cmp.FROZEN["horizons"].values()) == 4_717_834
+    assert cmp.FROZEN["horizons"]["Demo 2 --> FS6"] == (409591, 303622)
+    assert cmp.FROZEN["wells"] == {"F02-1": 2, "F03-2": 2, "F03-4": 17, "F06-1": 2}
+    snap = _snapshot(cmp)
+    snap["horizons"]["Demo 1 --> MFS4"]["defined"] -= 1
+    snap["wells"]["F03-4"]["stations"] = 16
+    snap["cube"]["traces"] = 619101
+    assert cmp.frozen(snap) == [
+        "frozen: horizon Demo 1 --> MFS4 has 619101 nodes, 619100 defined; R1 619101, 619101",
+        "frozen: well F03-4 has 16 stations; R1 17",
+        "frozen: cube 619101 traces [100, 750, 1] [300, 1250, 1] [0.0, 1848.0, 4.0]; R1 600515 [100, 750, 1] [300, 1250, 1] [0.0, 1848.0, 4.0]"]
+
+
+def test_the_f3_definition_draft_binds_to_the_record_and_the_deposit():
+    """starters/terranubis__f3-demo-2020__f3.yaml (strategy D2-D8): the outline input is the record's input with
+    the digest record/7 gives the deposited zip; the wells and horizons are R1's; no cube while it is held."""
+    from osd import outlines
+    from osd.records import load_records
+    d = yaml.safe_load((paths.ROOT / "starters" / "terranubis__f3-demo-2020__f3.yaml").read_text())
+    rec = load_records()["terranubis/f3-demo-2020"]
+    [i] = d["inputs"]
+    o = i["archive"]["outline_input"]
+    assert {"name": o["name"], "url": o["url"]} == {k: rec["inputs"][0][k] for k in ("name", "url")}
+    assert outlines.stored_inputs(rec["id"], Path("/nonexistent"), rec, [{"path": i["name"], "sha256": i["sha256"]}]) == {o["url"]: o["sha256"]}
+    assert i["held"] == {"as": "deposited", "key": f"mirror/terranubis/f3-demo-2020/{i['sha256']}/{i['name']}"}
+    assert "dGB Earth Sciences" in d["title"] and d["targets"] == ["opendtect", "python", "resinsight"]
+    cmp = _oracle()
+    kinds = {c["kind"]: c["ids"] for c in d["contents"]}
+    assert kinds == {"horizons": list(cmp.FROZEN["horizons"]), "wellbore-paths": list(cmp.FROZEN["wells"]),
+                     "wellbore-logs": list(cmp.FROZEN["wells"])}                    # no seismic-3d: held (inbox 10)
+    topics = {(r["subject"], r["topic"]) for r in d["decisions"]}
+    assert len(topics) == len(d["decisions"]) == 8 * 4 + 4 * 7 + 1
+    assert all(r["note"] for r in d["decisions"] if r["source"] == "chosen")

@@ -227,6 +227,23 @@ mutation it catches:
   part of the output); identical inputs → 0 with the counts frozen.
 - Limit: the frozen counts (traces, stations, logs, horizon nodes) are filled from R1 before commit.
 
+Validation Record (C1, 1 Dec, this host; cube held, so the definition has no `seismic-3d`):
+- The definition, converted to JSON, is accepted by Ophiolite's own check
+  (`ophiolite.starter_archive.definition`), run offline from a `git archive` of `cce46afcc` in a venv
+  under the data folder. The build-time checks (evidence, custody, survey agreement) run at R2.
+- `oracle.py` was run on dGB's survey as deposited, with OpendTect 7.0.10's Python and
+  `--cube "1 Original Seismics"`:
+  - `frozen: []`, so the survey agrees with R1.
+  - A second run with `--positions` against the first gave 0 differences over 8 horizons (1,600
+    positions), 100 traces (46,300 samples), 4 wells and 2,200 log samples. The oracle is
+    deterministic.
+  - Survey files unchanged (253 of 253). The snapshots stay in the work folder; no survey value is
+    committed.
+- The tests run offline in `tests/test_starters.py`: `oracle` and `definition_draft`, 7 tests.
+  8 mutations of `compare.py`, 8 killed.
+- Deferred to R5: the second reader (segyio, lasio) is written when the pack's file layout exists,
+  so that it reads the pack's own files rather than an assumed layout.
+
 ### C2 The outline and the record's two fields
 
 `E42: F3's outline from its survey (cube corners and four well heads)`

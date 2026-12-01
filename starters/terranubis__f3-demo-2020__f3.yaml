@@ -1,0 +1,305 @@
+# E42: the F3 starter pack's definition (ophiolite.starter-definition/1), DRAFT; strategy D2-D8.
+# YAML in git, JSON on disk: the run writes json.dumps(yaml.safe_load(this), indent=2) into the work folder and
+# records both sha256 (a .json under starters/ is checked as a pack). `built_at: RUN` is set by the run.
+# HELD: the cube. No full-grid F3 cube exports (inbox notes 10, 13; answer 10): `seismic-3d` and its four
+# decisions are added only when the Ophiolite program rules on a `nulls` route. Until then this pack has none.
+# The recipe commit is the freshness pin; the first committed run re-pins it (strategy, S-pin).
+# The outline input's sha256 is outline_sums of the deposited zip (record/7, PR #133).
+format: ophiolite.starter-definition/1
+id: terranubis/f3-demo-2020/f3
+record_id: terranubis/f3-demo-2020
+title: 'F3 Demo 2023 by dGB Earth Sciences: horizons and four wells, ready to open'
+summary: 'dGB Earth Sciences'' F3 Demo 2023 survey (Dutch North Sea, CC BY-SA 3.0) as files OpendTect, Python and ResInsight open: eight horizons and the four wells'' paths and logs.'
+built_at: RUN
+recipe:
+  id: ophiolite.starter/b
+  repository: https://github.com/ophiolite-labs/arraybridge
+  commit: cce46afccbd82257d94ae3d098c95ef1380eedea
+inputs:
+- name: F3_Demo_2023.zip
+  file: inputs/F3_Demo_2023.zip
+  sha256: ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a
+  bytes: 4782432978
+  held:
+    as: deposited
+    key: mirror/terranubis/f3-demo-2020/ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a/F3_Demo_2023.zip
+  archive:
+    survey: F3_Demo_2023
+    log_step: 0.5
+    outline_input:
+      name: survey-archive
+      url: https://terranubis.com/datainfo/F3-Demo-2023
+      sha256: 23dea8d5bb3652838662246e84d7c1121ccbc1931ea6e8edd857e225c36cfdb3
+contents:
+- kind: horizons
+  ids:
+  - Demo 7 --> shallow
+  - Demo 6 --> FS8
+  - Demo 5 --> FS7
+  - Demo 4 --> Truncation
+  - Demo 3  --> Top Foresets
+  - Demo 2 --> FS6
+  - Demo 1 --> MFS4
+  - Demo 0 --> FS4
+- kind: wellbore-paths
+  ids: &id001
+  - F02-1
+  - F03-2
+  - F03-4
+  - F06-1
+- kind: wellbore-logs
+  ids: *id001
+decisions:
+- topic: crs
+  subject: Demo 7 --> shallow
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 7 --> shallow
+  value: time
+  source: data
+- topic: units
+  subject: Demo 7 --> shallow
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 7 --> shallow
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 6 --> FS8
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 6 --> FS8
+  value: time
+  source: data
+- topic: units
+  subject: Demo 6 --> FS8
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 6 --> FS8
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 5 --> FS7
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 5 --> FS7
+  value: time
+  source: data
+- topic: units
+  subject: Demo 5 --> FS7
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 5 --> FS7
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 4 --> Truncation
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 4 --> Truncation
+  value: time
+  source: data
+- topic: units
+  subject: Demo 4 --> Truncation
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 4 --> Truncation
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 3  --> Top Foresets
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 3  --> Top Foresets
+  value: time
+  source: data
+- topic: units
+  subject: Demo 3  --> Top Foresets
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 3  --> Top Foresets
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 2 --> FS6
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 2 --> FS6
+  value: time
+  source: data
+- topic: units
+  subject: Demo 2 --> FS6
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 2 --> FS6
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 1 --> MFS4
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 1 --> MFS4
+  value: time
+  source: data
+- topic: units
+  subject: Demo 1 --> MFS4
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 1 --> MFS4
+  value: undefined omitted
+  source: data
+- topic: crs
+  subject: Demo 0 --> FS4
+  value: EPSG:23031
+  source: data
+- topic: domain
+  subject: Demo 0 --> FS4
+  value: time
+  source: data
+- topic: units
+  subject: Demo 0 --> FS4
+  value: ms
+  source: data
+- topic: nulls
+  subject: Demo 0 --> FS4
+  value: undefined omitted
+  source: data
+- topic: vertical-datum
+  subject: F02-1
+  value: KB
+  source: data
+- topic: depth-reference
+  subject: F02-1
+  value: KB
+  source: data
+- topic: depth-kind
+  subject: F02-1
+  value: MD
+  source: data
+- topic: nulls
+  subject: F02-1
+  value: '-999.25'
+  source: data
+- topic: names
+  subject: F02-1
+  value: as in the survey
+  source: data
+- topic: crs
+  subject: F02-1
+  value: EPSG:23031
+  source: data
+- topic: units
+  subject: F02-1
+  value: m
+  source: chosen
+  note: depth in metres; the log unit 'm/s x kg/m3' (P-Impedance, P-Impedance_rel) is written 'm/s_x_kg/m3', a LAS unit holding no space
+- topic: vertical-datum
+  subject: F03-2
+  value: KB
+  source: data
+- topic: depth-reference
+  subject: F03-2
+  value: KB
+  source: data
+- topic: depth-kind
+  subject: F03-2
+  value: MD
+  source: data
+- topic: nulls
+  subject: F03-2
+  value: '-999.25'
+  source: data
+- topic: names
+  subject: F03-2
+  value: as in the survey
+  source: data
+- topic: crs
+  subject: F03-2
+  value: EPSG:23031
+  source: data
+- topic: units
+  subject: F03-2
+  value: m
+  source: chosen
+  note: depth in metres; the log unit 'm/s x kg/m3' (P-Impedance, P-Impedance_rel) is written 'm/s_x_kg/m3', a LAS unit holding no space
+- topic: vertical-datum
+  subject: F03-4
+  value: KB
+  source: data
+- topic: depth-reference
+  subject: F03-4
+  value: KB
+  source: data
+- topic: depth-kind
+  subject: F03-4
+  value: MD
+  source: data
+- topic: nulls
+  subject: F03-4
+  value: '-999.25'
+  source: data
+- topic: names
+  subject: F03-4
+  value: as in the survey
+  source: data
+- topic: crs
+  subject: F03-4
+  value: EPSG:23031
+  source: data
+- topic: units
+  subject: F03-4
+  value: m
+  source: chosen
+  note: depth in metres; the log unit 'm/s x kg/m3' (P-Impedance, P-Impedance_rel) is written 'm/s_x_kg/m3', a LAS unit holding no space
+- topic: vertical-datum
+  subject: F06-1
+  value: KB
+  source: data
+- topic: depth-reference
+  subject: F06-1
+  value: KB
+  source: data
+- topic: depth-kind
+  subject: F06-1
+  value: MD
+  source: data
+- topic: nulls
+  subject: F06-1
+  value: '-999.25'
+  source: data
+- topic: names
+  subject: F06-1
+  value: as in the survey
+  source: data
+- topic: crs
+  subject: F06-1
+  value: EPSG:23031
+  source: data
+- topic: units
+  subject: F06-1
+  value: m
+  source: chosen
+  note: depth in metres; the log unit 'm/s x kg/m3' (P-Impedance, P-Impedance_rel) is written 'm/s_x_kg/m3', a LAS unit holding no space
+- topic: units
+  subject: F3_Demo_2023.zip
+  value: '0.5'
+  source: chosen
+  note: the log step in metres, the wells' own sampling (E138 s1 section 1); odbind resamples each log on it by linear interpolation
+targets:
+- opendtect
+- python
+- resinsight
