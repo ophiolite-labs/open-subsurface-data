@@ -53,3 +53,20 @@ test('ten old links give the ids the old front page gave', async () => {
     await b.context.close();
   }
 });
+
+// E55 (point 6, acceptance 4): Countries is no outline choice any more. A link that drew them opens with
+// no outline drawn, throws nothing, and keeps the rest of what it says (the filters, the view, the row).
+test('an old link with #o=country draws no outline and keeps its other meaning', async () => {
+  const id = 'equinor/volve';
+  const a = await open(`o=country&k=seismic-3d&sel=${encodeURIComponent(id)}&map=5.00/58.0000/2.0000`);
+  await a.page.locator('#detail h2.title').waitFor();
+  assert.equal(await a.page.evaluate(() => window.osdMap.getStyle().layers.some(l => /^areas-(fill|line)$/.test(l.id))), false, 'no outline drawn');
+  assert.deepEqual(await a.page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button[aria-pressed="true"]').count(), 0);
+  assert.deepEqual(await a.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['seismic-3d'], 'the filter it names');
+  assert.equal(await a.page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get('sel')), id, 'the row it opens');
+  assert.equal(await a.page.evaluate(() => window.osdMap.getZoom().toFixed(2)), '5.00', 'the view it names');
+  await a.page.getByRole('button', { name: 'Licences', exact: true }).click();
+  await a.page.waitForFunction(() => (window.osdMap.getLayer('areas-fill') || {}).source === 'areas-licence');
+  assert.deepEqual(a.errors, []);
+  await a.context.close();
+});
