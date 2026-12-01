@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
 import { frontOffline, frontReady } from './front-harness.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const V = readFileSync(join(ROOT, 'site', 'index.html'), 'utf8').match(/app\.js\?v=([\w-]+)/)[1];
 
 let site, browser;
 before(async () => { site = await serve(); browser = await launch(); });
@@ -34,8 +38,8 @@ test('/shop.html#x lands on /#x, and /shop.html?measure=1#x on /?measure=1#x; Ba
 // worker installed with the data in its caches); then this tree, published. The old app.js and
 // style.css here are stand-ins that would break the new page if it ever ran them.
 // Playwright's routes (the offline libraries) switch the browser's HTTP cache off, so the cached old
-// app.js cannot be reproduced here: what is held is that the new page asks for app.js?v=e53 and
-// style.css?v=e53, addresses no browser cache holds, and that the old worker and its caches serve it.
+// app.js cannot be reproduced here: what is held is that the new page asks for app.js?v=<V> and
+// style.css?v=<V> (V as site/index.html names it), addresses no browser cache holds, and that the old worker and its caches serve it.
 const OLD_INDEX = `<!doctype html><title>old</title><link rel="stylesheet" href="style.css"><div id="map"></div>
 <script src="app.js"></script><script>navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
   .then(() => navigator.serviceWorker.controller || new Promise(ok => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })))
@@ -77,8 +81,8 @@ test('a browser that knew the old front page (its app.js and style.css cached, t
   await frontReady(page);
   assert.equal(await page.evaluate(() => window.OLD_APP), undefined, 'the old app.js did not run');
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).display), 'block', 'the old style.css is not applied');
-  assert.match(await page.locator('#count').innerText(), /in this view$/);
-  assert.ok(asked.includes('/app.js?v=e53') && asked.includes('/style.css?v=e53'), asked.filter(a => /app|style/.test(a)).join(' '));
+  assert.match(await page.locator('#count').innerText(), /^\d+ datasets?$/);
+  assert.ok(asked.includes(`/app.js?v=${V}`) && asked.includes(`/style.css?v=${V}`), asked.filter(a => /app|style/.test(a)).join(' '));
   assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'the worker still serves the data');
   assert.deepEqual(errors, []);
   await context.close();

@@ -18,10 +18,10 @@ const E48_SHOTS = (() => {   // Countries, Provinces, Basins over Europe and Nor
   shots.push(['phone-switch', P, '', null]);
   return shots;
 })();
-const E53_SHOTS = (() => {   // the front page; a row opened, its level badge followed to the levels; the count line followed to the status table
+const E53_SHOTS = (() => {   // the front page; a row opened, its level badge followed to the levels; the status link followed to the status table
   const shots = [];
   const levels = async p => { await p.locator('#detail a.badges').click(); await p.waitForURL(/how\.html#levels$/); await p.waitForTimeout(300); };
-  const status = async p => { await p.locator('#checked').click(); await p.waitForURL(/status\.html$/); await p.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0); };
+  const status = async p => { await p.locator('#pages a[href="status.html"]').click(); await p.waitForURL(/status\.html$/); await p.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0); };
   for (const [dev, v] of [['desktop', { width: 1400, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     shots.push([`front-${dev}`, v, '', null]);
     shots.push([`row-opened-${dev}`, v, 'sel=equinor/volve&map=6.00/58.4000/2.0000', null]);

@@ -151,7 +151,21 @@
       svg: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>' },
   };
   const accessIcon = a => { const x = ACCESS[a] || ACCESS.request;
-    return `<span class="acc" data-access="${esc(a)}" role="img" aria-label="${esc(x.alt)}" title="${esc(x.alt)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.svg}</svg></span>`; };
+    return `<span class="acc" data-access="${esc(a)}" tabindex="0" role="img" aria-label="${esc(x.alt)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.svg}</svg><span class="word" aria-hidden="true">${esc(x.label)}</span></span>`; };
+  // E55 (points 10, 11): every how-obtained icon says its words in a tooltip on hover and on keyboard
+  // focus, one element over the page so a row's overflow never clips it; on touch the word stands beside it.
+  const tip = document.createElement('div'); tip.id = 'acc-tip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true; document.body.append(tip);
+  const showTip = el => { const x = ACCESS[el.dataset.access] || ACCESS.request, b = el.getBoundingClientRect();
+    tip.textContent = x.alt[0].toUpperCase() + x.alt.slice(1); tip.hidden = false; el.setAttribute('aria-describedby', 'acc-tip');
+    const w = tip.offsetWidth, h = tip.offsetHeight, below = b.top - h - 8 < 0;
+    tip.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, b.left + b.width / 2 - w / 2))}px`;
+    tip.style.top = `${below ? b.bottom + 8 : b.top - h - 8}px`; };
+  const hideTip = el => { tip.hidden = true; if (el) el.removeAttribute('aria-describedby'); };
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('.acc'); if (el) showTip(el); });
+  document.addEventListener('mouseout', e => { const el = e.target.closest && e.target.closest('.acc'); if (el && !el.contains(e.relatedTarget)) hideTip(el); });
+  document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('acc')) showTip(e.target); });
+  document.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('acc')) hideTip(e.target); });
+  document.addEventListener('scroll', () => hideTip(), true);
 
   const state = { q: '', kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
     kind: KINDS[0] || null, area: null, names: false, globe: false };
@@ -578,7 +592,7 @@
     noplace.sort(byTitle);
     shown = { ids: placed.map(p => p[1].id), noplace: noplace.map(r => r.id) };
     const n = placed.length + noplace.length;
-    $('count').textContent = `${n} dataset${n === 1 ? '' : 's'} in this view`;
+    $('count').textContent = `${n} dataset${n === 1 ? '' : 's'}`;
     document.querySelector('#list > ul').replaceChildren(...placed.map(p => rowOf(p[1])));
     $('noplace').hidden = !noplace.length;
     $('noplace').querySelector('ul').replaceChildren(...noplace.map(rowOf));
@@ -932,9 +946,6 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   });
 
   // For the site test and the console; not an API.
-  // E53: the count line leads to the status table: the whole catalogue and how many were checked in the last seven days.
-  { const week = records.filter(r => r.checked_at && Date.now() - Date.parse(r.checked_at) <= 7 * 864e5).length;
-    $('checked').textContent = `${records.length} datasets, ${week} checked this week`; }
   window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM };
 
   syncControls();

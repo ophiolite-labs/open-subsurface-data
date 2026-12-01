@@ -87,7 +87,7 @@ async function assertListFollows(page, recs, where, areas) {
   assert.deepEqual(got.domNoplace, got.noplace);
   const n = got.ids.length + got.noplace.length;
   assert.equal(new Set([...got.ids, ...got.noplace]).size, n, `${where}: no dataset twice`);
-  assert.equal(got.count, `${n} dataset${n === 1 ? '' : 's'} in this view`);
+  assert.equal(got.count, `${n} dataset${n === 1 ? '' : 's'}`);   // E55 (point 4): no "in this view"
   return got;
 }
 
@@ -170,7 +170,7 @@ const noHorizontalScroll = page => page.evaluate(() => [document.documentElement
 async function j1(viewport, shot) {
   const { context, page, errors, unexpected } = await open('', { viewport });
   assert.equal(await page.locator('#q').isVisible(), true, 'the search bar');
-  assert.match(await page.locator('#count').innerText(), /^\d+ datasets? in this view$/);
+  assert.match(await page.locator('#count').innerText(), /^\d+ datasets?$/);
   assert.ok(await page.locator('#list > ul > li').count() > 0, 'a list');
   assert.equal(await page.locator('#map canvas').isVisible(), true, 'the map');
   assert.equal(await page.locator('#sel-btn').isVisible(), true);
@@ -198,18 +198,22 @@ async function j2(viewport, tag, more = '') {
   assert.deepEqual(errors, []);
   await context.close();
 }
-test('J1 (E53) the count line leads to the status table: the catalogue\'s size and how many were checked this week', async () => {
-  const day = 864e5, recs = committed.records.map((r, i) => ({ ...r, checked_at: new Date(Date.now() - (i % 3 === 0 ? 2 : 20) * day).toISOString() }));
-  const week = recs.filter((r, i) => i % 3 === 0).length;
-  const { context, page, errors } = await open(NORTH_SEA, { routes: c => c.route('**/data/records.json', r => r.fulfill({ json: { ...committed, records: recs } })) });
-  const line = page.locator('#sheet-head a#checked');
-  assert.equal(await line.innerText(), `${recs.length} datasets, ${week} checked this week`);
-  await line.click();
-  await page.waitForURL(/status\.html$/);
-  await page.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0);
-  assert.equal(await page.locator('#status tbody tr').count(), recs.length);
-  assert.deepEqual(errors, []);
-  await context.close();
+test('J1 (E55, points 4 and 5) the front page says neither "in this view" nor "checked this week"; the status table is one click away', async () => {
+  for (const viewport of [DESKTOP, PHONE]) {
+    const { context, page, errors } = await open(NORTH_SEA, { viewport });
+    const text = await page.locator('body').innerText();
+    assert.doesNotMatch(text, /in this view/i);
+    assert.doesNotMatch(text, /checked this week/i);
+    assert.equal(await page.locator('#checked').count(), 0, 'no count line');
+    const link = page.locator('#pages a', { hasText: 'Status' });
+    assert.equal(await link.isVisible(), true, 'the status link is in sight without opening anything');
+    await link.click();
+    await page.waitForURL(/status\.html$/);
+    await page.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0);
+    assert.equal(await page.locator('#status tbody tr').count(), committed.records.length);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
 });
 
 test('J2 pans or zooms and the list is exactly the datasets of the map window, each once, with its count', () => j2(DESKTOP, 'desktop'));
@@ -235,7 +239,7 @@ test('J3 types in the search bar and the list and the map narrow', async () => {
   const before = await page.locator('#count').innerText();
   await page.fill('#q', 'volve');
   assert.deepEqual(await page.locator('#list li').evaluateAll(ls => ls.map(l => l.dataset.id)), ['equinor/volve']);
-  assert.equal(await page.locator('#count').innerText(), '1 dataset in this view');
+  assert.equal(await page.locator('#count').innerText(), '1 dataset');
   const filter = await page.evaluate(() => JSON.stringify(window.osdMap.getFilter('fields-fill')));
   assert.match(filter, /\["literal",\["equinor\/volve"\]\]/, 'the map narrows to the same ids');
   assert.match(await page.evaluate(() => location.hash), /q=volve/);
@@ -313,6 +317,72 @@ test('J6 reads from the row\'s small icon how the dataset is obtained (download,
   await page.locator('#list').screenshot({ path: join(OUT, 'j6-access-icons.png') });
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+test('J6 (E55, points 10, 11) each how-obtained icon says its words: a tooltip on hover and on keyboard focus, in a row and in the opened row; the word beside it on a phone', async () => {
+  const base = byId['opm/norne'];
+  const set = ['anonymous', 'registration', 'api', 'request', 'purchase'].map((a, i) => ({ ...base, id: `j6/${a}`, title: `J6 ${i} ${a}`,
+    origin: { ...base.origin, access: a }, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }));
+  const words = { anonymous: /^Download: anyone can take the files$/, registration: /^Sign-in: an account at the publisher is needed$/,
+    api: /^API: /, request: /^On request: /, purchase: /^Purchase: the publisher sells the files$/ };
+  const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(set) });
+  const tip = page.locator('#acc-tip');
+  for (const a of Object.keys(words)) {
+    const icon = page.locator(`#list li[data-id="j6/${a}"] .acc`);
+    await icon.hover();
+    assert.equal(await tip.isVisible(), true, `${a}: a tooltip on hover`);
+    assert.match(await tip.innerText(), words[a]);
+    const [t, b] = [await tip.boundingBox(), await icon.boundingBox()];
+    assert.ok(Math.abs((t.x + t.width / 2) - (b.x + b.width / 2)) < t.width / 2 + 1 && (t.y + t.height <= b.y || t.y >= b.y + b.height), `${a}: by the icon`);
+    await page.mouse.move(700, 450);
+    assert.equal(await tip.isHidden(), true, `${a}: gone when the pointer leaves`);
+    assert.equal(await icon.locator('.word').isVisible(), false, `${a}: no word beside the icon on a laptop`);
+  }
+  await page.locator('#list li[data-id="j6/purchase"] .plus').focus();
+  await page.keyboard.press('Tab');   // the row, its plus, then its icon
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.access), 'purchase', 'the icon takes keyboard focus');
+  assert.equal(await tip.isVisible(), true, 'a tooltip on focus');
+  assert.match(await tip.innerText(), words.purchase);
+  await page.screenshot({ path: join(OUT, 'j6-access-tooltip.png') });
+  await page.keyboard.press('Tab');
+  assert.equal(await tip.isHidden(), true, 'gone when focus moves on');
+  await page.locator('#list li[data-id="j6/registration"] .title').click();
+  const inRow = page.locator('#detail .pub .acc');
+  await inRow.hover();
+  assert.match(await tip.innerText(), words.registration, 'in the opened row too');
+  await inRow.focus();
+  assert.equal(await tip.isVisible(), true);
+  assert.deepEqual(errors, []);
+  await context.close();
+  const ph = await open(NORTH_SEA, { routes: withRecords(set), viewport: { width: 393, height: 690 } });
+  for (const [a, w] of [['anonymous', 'Download'], ['registration', 'Sign-in'], ['api', 'API'], ['request', 'On request'], ['purchase', 'Purchase']]) {
+    const icon = ph.page.locator(`#list li[data-id="j6/${a}"] .acc`);
+    await icon.scrollIntoViewIfNeeded();
+    const word = icon.locator('.word');
+    assert.equal(await word.isVisible(), true, `${a}: the word beside the icon at 393 px`);
+    assert.equal(await word.innerText(), w);
+    const [sv, wb] = [await icon.locator('svg').boundingBox(), await word.boundingBox()];
+    assert.ok(wb.x >= sv.x + sv.width - 1 && Math.abs((wb.y + wb.height / 2) - (sv.y + sv.height / 2)) < 6, `${a}: beside, on the same line`);
+  }
+  await ph.page.screenshot({ path: join(OUT, 'j6-access-words-phone.png') });
+  assert.deepEqual(ph.errors, []);
+  await ph.context.close();
+});
+
+test('J5 (E55, point 13) the plus of a row that is blocked has the same place as the plus of a plain row', async () => {
+  const base = byId['opm/norne'];
+  const set = [{ ...base, id: 'j5/plain', title: 'J5 a plain row', blocked_since: null, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } },
+    { ...base, id: 'j5/blocked', title: 'J5 b blocked row', blocked_since: '2026-10-21T08:00:00Z', origin: { ...base.origin, access: 'request' }, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }];
+  for (const viewport of [DESKTOP, { width: 393, height: 690 }]) {
+    const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(set), viewport });
+    const [p, b] = [await page.locator('#list li[data-id="j5/plain"] .plus').boundingBox(), await page.locator('#list li[data-id="j5/blocked"] .plus').boundingBox()];
+    assert.equal(await page.locator('#list li[data-id="j5/blocked"] .blocked').innerText(), 'blocked since 2026-10-21');
+    assert.equal(b.x, p.x, `${viewport.width}: the same left edge (${b.x} and ${p.x})`);
+    assert.equal(b.width, p.width);
+    if (viewport === DESKTOP) await page.locator('#list').screenshot({ path: join(OUT, 'j5-plus-in-line.png') });
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
 });
 
 // ---- J7 ----------------------------------------------------------------------------------------

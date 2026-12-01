@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <!-- E53: ?v= names this version of the page's CSS and JS, so a browser holding the old front page's
      style.css or app.js never runs them under this HTML. Bump both when a change must not meet an older one. -->
-<link rel="stylesheet" href="style.css?v=e53">
+<link rel="stylesheet" href="style.css?v=e55a">
 <!-- E50 (R-S7): the first load's files asked for while maplibre-gl.js downloads, not after it runs -->
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="preload" href="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" as="script">
@@ -32,7 +32,6 @@
     <div id="sheet-head">
       <button id="grip" type="button" aria-label="Pull the list up or down"></button>
       <h2 id="count" aria-live="polite"></h2>
-      <a id="checked" href="status.html" title="Every dataset's level and last check"></a>
       <button id="filters-btn-sheet" type="button" aria-controls="filters">Filters<span class="n" hidden></span></button>
     </div>
     <div id="area-chip" class="area-chip" hidden></div>
@@ -53,13 +52,14 @@
     </form>
     <div id="list"><ul></ul><p id="more" hidden></p><div id="noplace" hidden><h3>No place stated</h3><ul></ul></div></div>
     <article id="detail" hidden></article>
+    <nav id="pages" aria-label="Pages"><a href="how.html">How it works</a><a href="status.html">Status</a></nav>
   </section>
   <div id="map"></div>
   <aside id="selection" hidden aria-label="Your selection"></aside>
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="app.js?v=e53"></script>
+<script src="app.js?v=e55a"></script>
 <script>addEventListener('load', () => { let t = 0, n = 0, o = new PerformanceObserver(() => t = 0); o.observe({ type: 'resource' }); const i = setInterval(() => { if (++t > 3 || ++n > 30) { clearInterval(i); o.disconnect(); document.body.append(Object.assign(document.createElement('script'), { src: 'foot.js' })); } }, 500); }) /* E54: the foot line, once the page is quiet */</script>
 </body>
 </html>
