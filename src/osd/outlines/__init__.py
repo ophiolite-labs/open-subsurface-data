@@ -45,6 +45,9 @@ MAX_PAGES = 200
 __all__ = ["Refused", "check", "derive", "fetch_inputs", "load_rules", "stored_inputs", "write_outline"]
 
 
+DEPOSITED = "opendtect-archive"   # record/7: an input whose bytes are a maintainer's deposit (E42)
+
+
 def load_rules(path: Path = RULES_PATH) -> dict:
     return yaml.safe_load(path.read_text()) or {}
 
@@ -88,12 +91,23 @@ def read_parts(d: Path) -> list[tuple[str, bytes]]:
     return parts
 
 
-def stored_inputs(rid: str, inputs_dir: Path = INPUTS_DIR) -> dict[str, str]:
-    """{input url: input sha256} for every input stored for this record and still intact."""
+def stored_inputs(rid: str, inputs_dir: Path = INPUTS_DIR, rec: dict | None = None,
+                  deposited: list[dict] = ()) -> dict[str, str]:
+    """{input url: input sha256} for every input stored for this record and still intact, and
+    (record/7, E42) every `opendtect-archive` input of `rec` held as a maintainer's deposit:
+    `deposited` is the files of the record's latest deposit event as the verifier lists them
+    (verify.deposit_check, from the custody documents, never from the record); exactly one `.zip`
+    among them is the archive, digested as `input_sha256` digests that file fetched as one part."""
+    out = {}
+    archives = [f for f in deposited if f["path"].lower().endswith(".zip")]
+    if len(archives) == 1:
+        line = f"{archives[0]['sha256']}  {archives[0]['path']}\n".encode()
+        for i in (rec or {}).get("inputs") or []:
+            if i.get("format") == DEPOSITED:
+                out[i["url"]] = hashlib.sha256(line).hexdigest()
     index = _dir(inputs_dir, rid) / "inputs.json"
     if not index.exists():
-        return {}
-    out = {}
+        return out
     for i in json.loads(index.read_text()):
         try:
             out[i["url"]] = input_sha256(read_parts(_dir(inputs_dir, rid, i["name"])))

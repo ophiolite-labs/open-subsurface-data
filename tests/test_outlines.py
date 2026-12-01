@@ -515,7 +515,7 @@ def test_every_version_1_record_validates_under_record_2():
                               format_checker=FormatChecker())
     v2 = Draft202012Validator(json.loads((paths.SCHEMA_DIR / "record.schema.json").read_text()),
                               format_checker=FormatChecker())
-    assert v2.schema["$id"].endswith("/record/6") and v1.schema["$id"].endswith("/record/1")
+    assert v2.schema["$id"].endswith("/record/7") and v1.schema["$id"].endswith("/record/1")
     for p in record_files():
         rec = load_record(p)
         if (rec["origin"]["access"] == "purchase" or "terms" in rec["licence"] or {
@@ -545,8 +545,11 @@ def test_rules_name_records_with_inputs():
         if rid == "defaults":
             continue
         names = {i["name"] for i in RECS[rid].get("inputs", [])}
-        assert rule["inputs"] and set(rule["inputs"]) <= names, rid
         assert isinstance(rule["min_features"], int) and rule["min_features"] >= 1, rid
+        if "inputs" not in rule:   # record/7 (E42): only a record whose inputs are all deposited archives
+            assert {i["format"] for i in RECS[rid]["inputs"]} == {outlines.DEPOSITED}, rid
+            continue
+        assert rule["inputs"] and set(rule["inputs"]) <= names, rid
         for r in rule["inputs"].values():
             assert r["extractor"] in outlines.EXTRACTORS, rid
 
@@ -668,7 +671,7 @@ def test_wfs_requests_carry_the_period_fields():
 
     from osd.outlines import fetch_parts
     dated = {(rid, n) for rid, r in RULES.items() if rid != "defaults"
-             for n, i in r["inputs"].items() if i.get("period_fields") and i["extractor"] == "register-wfs"}
+             for n, i in r.get("inputs", {}).items() if i.get("period_fields") and i["extractor"] == "register-wfs"}
     assert dated == {("sodir/factpages", "wellbores"), ("sodir/factpages", "seismic-finished"),
                      ("sodir/factpages", "seismic-ongoing"), ("sodir/factpages", "seismic-paused"),
                      ("nlog/nlog", "boreholes")}

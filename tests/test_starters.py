@@ -877,3 +877,13 @@ def test_pack_manifest_licence_is_the_packs(tmp_path):
     (out / "starters.json").write_text(json.dumps(built))
     (entry,) = mf.from_starter(F3_ID, out)["entries"]
     assert entry["licence"]["statement"] == f3["licence"]["statement"] and "sources" not in entry["licence"]
+
+
+def test_a_deposit_does_not_satisfy_a_verified_input():
+    """E42 slice 0 (record/7): a held deposit counts as a file for L4 only (verify.conversion_files);
+    an input held `as: verified` is still checked against the verification's `files` alone."""
+    doc = pack(F3)
+    i = doc["inputs"][0]
+    i["held"] = {"as": "verified", "verifier_run": {"checked_at": "2026-10-29T10:05:00+00:00", "tool_version": "0.1.0"},
+                 "path": "F3_Demo_2023_seismic.zip"}
+    refused(doc, "input F3_Demo_2023_seismic.zip: path F3_Demo_2023_seismic.zip is not a file of the latest verification of terranubis/f3-demo-2020")

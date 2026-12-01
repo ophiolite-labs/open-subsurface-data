@@ -126,23 +126,93 @@ the four documents, the outline, the record's two fields, tests and evidence ent
 - **D9 The pack publishes at the level it earns** (R-44.7). It does not wait for C0; the record's
   L3/L4 arrive when C0 merges and `osd verify` runs.
 
-## Commits (this lane: C1–C4; C0 is a prerequisite outside the claim)
+## Commits (this lane: C1–C4; C0 is slice 0, its own pull request)
 
 Five commits including C0; the recipe runs between C1 and C3 produce no commits.
 
-### C0 (proposed, outside this claim) Deposit-derived outline and fidelity reach L3 and L4
+### C0 (slice 0, own pull request; claim extended 1 Dec) A held deposit counts as a stored input (L3) and a verification file (L4)
 
-`Kernel: a deposited archive is a record input, its outline gives L3 and its fidelity L4`
-- record/7: `inputs[].format` gains `opendtect-archive` (url = the publisher's page; the bytes are
-  the held deposit); old files validate (AGENTS.md schema rule).
-- `outlines.stored_inputs`: an input whose `sha256` equals a held `deposit` custody document of the
-  record counts as stored (the SHA256SUMS-line digest Ophiolite computes, `outline_sums`).
-- `verify._rejections`: held deposits count as the verification's files.
-- `rules.yaml`: `terranubis/f3-demo-2020` with `min_features` 5 (one survey, four wells).
-- Tests: each with a mutation (deposit tombstoned → not stored; sha256 one digit off → fail;
-  deposit absent → "is not a file of the latest verification").
-Owner: the supervisor decides (a hardening lane or a claim extension for this lane). Until merged,
-C2's outline gives `outline-derived: skip|fail` and the record stays L2.
+PR title (supervisor's answer 1): `record/7: an input may be a deposited archive (opendtect-archive);
+a held deposit counts as a stored input for L3 and L4`. Branch `e42-record-7-deposited-archive`.
+
+Why: F3's only bytes are a maintainer's deposit (E41). L3 needs the outline's input to be a stored
+input of the record; L4 needs every fidelity input to be a file of the latest verification. Today
+both look only at bytes the verifier fetched itself (`stored_inputs` reads `build/inputs/`;
+`_rejections` reads the top-level `files`). The deposit is already evidence: the verifier rebuilds
+the `deposit` check every run from the held custody/2 documents (`verify.deposit_check`, from
+`mirror.deposits_of`). C0 lets the two rules read that same evidence, and nothing else.
+
+```text
+custody/2 deposit (mirror index)  --deposits_of-->  verify_record
+        |                                              |-- deposit check (L2, as today)
+        |-- (sha256, path) --> stored_inputs[url] ---->|-- outline-derived (L3)   [new route]
+        `-- deposit check files ---------------------->`-- canonical-conversion (L4) [new route]
+```
+
+Rules, each the smallest that closes the route:
+
+1. **record/7** (`schema/record.schema.json`): `inputs[].format` gains `opendtect-archive`, "an
+   OpendTect survey archive the publisher serves as one download; url is the publisher's page
+   for it; the bytes reach the catalogue as a maintainer's deposit (E41)". `$id` → `/record/7`;
+   record/6 frozen as `tests/fixtures/schema/record-6.schema.json`. Nothing else changes.
+2. **Stored input** (`outlines.stored_inputs(rid, inputs_dir, rec=None, deposits=())`): for each
+   record input of format `opendtect-archive`, when the latest deposit event (the files the
+   `deposit` check lists, `verify.deposit_check`) holds exactly one `.zip` file, the input counts as
+   stored with digest `sha256("<that file's sha256>  <its path>\n")`
+   — the value `input_sha256` gives that file fetched as one part, which is what Ophiolite writes
+   (`starter_archive.outline_sums`). The sha256 and path come from the custody document the
+   verifier already holds, never from the record. No deposit, or none or several `.zip` files in
+   the latest event: not stored (the check then skips or fails as today). Fetched inputs unchanged.
+3. **No fetch for a deposit-only rule** (`verify.verify_all`): `--outlines`/`--outline-inputs`
+   derive only for records whose rule has `inputs`; F3's rule has only `min_features`, so the
+   workflow does not refuse it every run with "no rule for any input". The rules invariant
+   (`tests/test_outlines.py::test_rules_name_records_with_inputs`) admits a rule without `inputs`
+   only for a record whose inputs are all `opendtect-archive`.
+4. **Verification files** (`verify._rejections`, `apply_fidelity`, `carried_conversion`): the files
+   of the latest verification, for L4 only, are its `files` plus the `files` of its passing
+   `deposit` check (one helper, `verify.conversion_files`; nothing is written into `files`, so a
+   starter's `held.as: verified` input is still checked against `files` alone). The
+   L4 detail's "n of m" counts them; a network run keeps a passed conversion while the deposit's
+   sha256 set is unchanged, and skips it ("the record's hashed files changed") when it changes.
+5. **rules.yaml**: `terranubis/f3-demo-2020: {min_features: 5}` (one survey and four wells; the
+   first reviewed run sets the count, rules.yaml's own rule).
+6. **The record** (`records/terranubis/f3-demo-2020.yaml`, `inputs` only): one input
+   `survey-archive`, `https://terranubis.com/datainfo/F3-Demo-2023` (the page the deposit was taken
+   from, custody `publisher_page_url`), `opendtect-archive`. No level, checksum or verified word.
+
+Review round (Codex, 1 Dec, REWORK; dispositions win over the text above, which is already amended):
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | "Exactly one held deposit document" cannot work: custody is one document per file and a deposit event holds several (the fixture has three) | Accepted: the binding is the one `.zip` file of the latest deposit event; none or several → not stored; tested on the three-file fixture |
+| 2 | A `min_features`-only rule still derives, and the rules invariant demands `inputs` | Accepted: rule 3 and the invariant amended; a recording opener proves no fetch |
+| 3 | Deposit files must not become `verification.files` (a starter's `held.as: verified` reads them) | Accepted: one L4-only helper, used in `_rejections`, the coverage text and both sides of `carried_conversion`; a test that a deposit does not satisfy `as: verified` |
+
+Validation Record (C0, 1 Dec, this host): `make check` 97 s; 783 + 165 passed, one failure,
+`tests/test_build.py::test_crossing_strings_keep_their_own_features` (tippecanoe 2.49.0 here, CI
+pins 2.79.0; known, red on main on this host). Ten mutations, ten killed (enum value removed; `== 1`
+→ `>= 1`; format test removed; two spaces → one in the digest line; deposit files dropped from
+`conversion_files`; the deposit check's `pass` not required; derive predicate back to `rid in
+rules`; carry compared to `files` alone; `stored_inputs` without the deposit; `min_features` 4).
+`tests/test_stac.py` and `tests/test_outlines.py` change one `$id` assertion each (record/6 → 7).
+
+Not changed: what L2 means; `deposit_check`; `outlines.check` (it already compares the stored
+digest); the fetched-input path; any other format value.
+
+Tests (`tests/test_schema.py`, `tests/test_outlines.py`, `tests/test_verify.py`), each with the
+mutation it catches:
+- record/6 fixtures and every stored record without `opendtect-archive` validate under the frozen
+  record/6 and record/7; `opendtect-archive` is refused by record/6; `OpendTect-archive` by record/7.
+- stored: the three-file fixture deposit (zip, README, LAS) → `{url: sha256(line)}` (literal);
+  the outline's digest one hex digit off → `outline-derived` fail "differ"; no deposit → skip; a
+  second `.zip` in the event → not stored; an input of format `segy` with a deposit → not stored.
+- verify_all with a min_features-only rule calls no opener for that record (a recording opener).
+- L4: a fidelity naming the deposit's sha256 and a verification whose `deposit` check passes →
+  pass "1 of 1"; the same with the deposit check `fail` → "is not a file of the latest
+  verification"; carried conversion kept with the same deposit, skip with another sha256.
+- A deposit does not satisfy a starter input `held.as: verified` (`starters` check unchanged).
+- Live, offline: the F3 verification of 1 Dec (pinned, a test fixture copy) plus a fidelity
+  fixture → L4 accepted; plus an outline fixture with the right digest → L3 check passes.
 
 ### C1 Pack definition and the design-5 oracle
 

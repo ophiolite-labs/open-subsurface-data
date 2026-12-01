@@ -17,6 +17,12 @@ licence:
 kinds: [seismic-3d, wellbore-logs, wellbore-headers, horizons]
 region: {country: NL, basin: Dutch North Sea (F3 block), bbox: [4.6, 54.75, 5.05, 54.95], crs: "EPSG:23031"}
 size: {stated: "about 1.3 GB"}
+inputs:
+  - name: survey-archive
+    url: https://terranubis.com/datainfo/F3-Demo-2023
+    format: opendtect-archive
+    crs: "EPSG:23031"
+    stated: "The archive's own survey definition (F3 Demo 2023, OpendTect) names EPSG:23031."
 listed_by: [seg-wiki, publisher]
 known_issues:
   - "Publisher replaced F3-Demo-2020 with F3 Demo 2023 on 12 June 2023; /datainfo/F3-Demo-2020 now serves the 2023 page (7.6 GB, 4.5 GB download), whose licence label links the BY-SA 3.0 deed. Licence fields corrected from the earlier BY-SA 4.0 entry to what the page states."
