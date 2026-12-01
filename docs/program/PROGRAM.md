@@ -105,5 +105,5 @@ opened by an agent, not a person; Teapot Dome's NETL page redirects to a login.
 - R4 Every slice names what a user can do after it merges.
 - R5 Surface gets a screenshot, kernel gets tests and one mutation per guard, records get the
   verify comment and a licence read.
-- R6 No timers, no nightly, no self-set dates. Act when the precondition holds.
+- R6 No timers, no nightly, no self-set dates. Act when the precondition holds. Two exceptions by decision: the weekly licence read (OSD-D29) and the weekly verify (OSD-D45).
 - R7 Nothing a job can regenerate is committed (`build/`, `site/data/`).
