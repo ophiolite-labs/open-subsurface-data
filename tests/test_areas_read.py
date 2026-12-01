@@ -321,10 +321,35 @@ def test_workflow_never_pushes_main_and_states_its_permissions():
     assert "uv run osd areas read no us gb " in text
 
 
+def test_workflow_hands_the_branch_to_the_supervisor_and_never_creates_a_pull_request():
+    # 30 Nov (run 46468092365): GitHub Actions may not create pull requests here, and the setting stays (OSD-D45)
+    wf = yaml.safe_load((ROOT / ".github" / "workflows" / "areas.yml").read_text())
+    steps = wf["jobs"]["read"]["steps"]
+    text = "\n".join(s.get("run", "") for s in steps)
+    assert "gh pr create" not in text
+    hand = next(s for s in steps if "HEAD:refs/heads/areas-read" in s.get("run", ""))
+    assert hand["if"] == "env.DRY != 'true'"
+    lines = [ln.strip() for ln in hand["run"].splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    # a read that changed nothing (an edited or a new file) stays silent: it exits before any push or comment
+    assert lines[0] == '[ -z "$(git status --porcelain -- areas/licence)" ] && { echo "no licence file changed"; exit 0; }'
+    push = next(i for i, ln in enumerate(lines) if ln.startswith("git push"))
+    comment = next(i for i, ln in enumerate(lines) if ln.startswith("gh issue comment"))
+    assert push < comment and lines[-1] == 'gh issue comment "$n" --body-file /tmp/handover.md'
+    # one standing issue: found in any state (reopened), created only when absent
+    assert 'title="Licences read: open the pull request from branch areas-read"' in lines
+    assert any(ln.startswith('n=$(gh issue list --state all --search "in:title') for ln in lines)
+    create = next(i for i, ln in enumerate(lines) if ln.startswith("n=$(gh issue create"))
+    assert lines[create - 1] == 'if [ -z "$n" ]; then' and lines[create + 1] == "else"
+    assert 'gh issue reopen "$n" 2>/dev/null || true' in lines
+    assert any("Open the pull request from branch areas-read (base main)" in ln for ln in lines)
+    assert any(ln.endswith("cat build/areas-read/pr-body.md; } > /tmp/handover.md") for ln in lines)
+
+
 def test_pr_and_issue_texts(adir):
     s = read(adir)
     title, body = areas.pr_text([s], TODAY)
     assert title == "Licences read 2026-11-25" and body.startswith("What a user can do after this merges:")
+    assert "close and reopen" not in body and "the supervisor opens this pull request, so `check` runs on it" in body
     assert "| NO | written | 0 | 4 | +4 -0 | 2026-11-25 |" in body
     r = read(adir, fail="/615/")
     t, comment = areas.issue_text(r, TODAY)
