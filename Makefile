@@ -26,7 +26,7 @@ validate:                                ## every record and outline against its
 build:                                   ## build/catalog/*.json, outlines.pmtiles (tippecanoe) + site/data/
 	uv run osd build
 	mkdir -p site/data && rm -rf site/data/stac site/data/*.pmtiles && cp -R build/catalog/. site/data/   # stac/ is a tree; tiles only when tippecanoe ran (E15)
-	ls site/data | grep -vx files.txt > site/data/files.txt   # the map reads optional files from this list
+	uv run python -c "from pathlib import Path; from osd.build import write_files_list; write_files_list(Path('site/data'))"   # the map reads optional files from this list; the browser cache their fingerprints (E50)
 
 check-full: build                        ## the whole STAC tree, every Item (OSD-D18), the full tile comparison (E36); verify workflow on main, not the gate
 	uv run pytest -q -m full

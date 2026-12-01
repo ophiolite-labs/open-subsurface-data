@@ -22,7 +22,7 @@ const DESKTOP = { width: 1400, height: 900 }, PHONE = { width: 390, height: 844 
 const NORTH_SEA = 'map=5.00/57.0000/3.0000', WORLD = 'map=0.50/20.0000/0.0000';
 const committed = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8'));
 const committedAreas = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'areas.json'), 'utf8').catch(() => '{"kinds":{}}'));
-const files = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8').catch(() => '')).split('\n');
+const files = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8').catch(() => '')).split('\n').map(l => l.split('\t')[0]); // name, size, fingerprint (E50)
 const noTiles = !files.includes('outlines.pmtiles') && (process.env.CI ? false : 'no data/outlines.pmtiles (tippecanoe not installed)');
 
 async function open(hash = '', { viewport = DESKTOP, routes, page: path = '' } = {}) {

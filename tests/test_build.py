@@ -432,3 +432,20 @@ def test_one_real_build_per_session():
     # mutation: `full_build` scope "function" -> one real build per consumer, red
     from conftest import FULL_BUILD_USED, REAL_BUILDS
     assert len(REAL_BUILDS) == (1 if FULL_BUILD_USED else 0), REAL_BUILDS
+
+
+def test_files_list_names_each_file_with_its_size_and_fingerprint(tmp_path):
+    # E50 (ruling 17d): the browser cache tells an unchanged file by its fingerprint, not by the time
+    # Pages gives it, which every publish changes.
+    from osd.build import write_files_list
+    (tmp_path / "records.json").write_text('{"a": 1}')
+    (tmp_path / "b.pmtiles").write_bytes(b"\x00" * 10)
+    (tmp_path / "stac").mkdir()
+    (tmp_path / "files.txt").write_text("old\n")
+    lines = write_files_list(tmp_path).read_text().splitlines()
+    assert lines == ["b.pmtiles\t10\t01d448afd9280654", "records.json\t8\t" + __import__("hashlib").sha256(b'{"a": 1}').hexdigest()[:16], "stac"]
+    first = lines[:]
+    os.utime(tmp_path / "records.json", (1, 1))   # a new publish time, the same content
+    assert write_files_list(tmp_path).read_text().splitlines() == first
+    (tmp_path / "records.json").write_text('{"a": 2}')
+    assert write_files_list(tmp_path).read_text().splitlines()[1] != first[1]

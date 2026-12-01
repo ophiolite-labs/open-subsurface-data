@@ -3,9 +3,14 @@
 # Levels come from the `verification-results` branch the verify workflow writes (OSD-D5), and with
 # them, under custody/, the mirror's custody documents: mirror.json and the STAC alternates (E07).
 name: pages
+# E50 (ruling 17d): published only when what the site is built from changed. Every publish gives every
+# file a new time on Pages (the browser cache and the CDN then start cold), so a push of program notes
+# (docs/**) does not publish. New verification results arrive by `gh workflow run` (verify.yml).
 on:
   push:
     branches: [main]
+    paths: [site/**, src/**, records/**, outlines/**, areas/**, starters/**, changes/**, schema/**,
+            Makefile, pyproject.toml, uv.lock, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }

@@ -6,13 +6,17 @@
 
    What it touches: only the files directly under data/ that end in .json, .txt or .pmtiles. Never
    HTML, JS or CSS, never anything else: every other request goes to the network as if it were not here.
-   - A tile archive (.pmtiles), asked by byte range: from the cache when the file on the host is
-     the one the cache holds, else from the network, kept. Whether it is the same file is asked with
-     one HEAD per file (headers only, no body), once a visit (at most once a minute).
-   - A data file (.json, .txt): from the cache at once; the same HEAD in the background, and when the
-     file has changed it is fetched and kept for the next visit (stale-while-revalidate).
-   "The same file": the size and the modification time the host gives (in the ETag, W/"mtime-size",
-   or Content-Length and Last-Modified), the time within a minute (Pages' servers differ by seconds).
+   - "The same file" (E50, ruling 17d): its size and content fingerprint in data/files.txt (name,
+     size, first 16 hex of its sha256, tab-separated; written by the build), read from the network
+     once a visit, started as the page is asked for. Pages gives every file the publish's time, so
+     the time cannot tell: a publish that leaves a file unchanged leaves the cached copy valid.
+   - A tile archive (.pmtiles), asked by byte range: from the cache when the cache holds that
+     fingerprint, else from the network, kept.
+   - A data file (.json, .txt): the same; never a build behind.
+   - The page's own request for data/files.txt is answered from the worker's reading of it.
+   - A data/files.txt without fingerprints (an older build): as before, one HEAD per file a visit,
+     the size and modification time the host gives (in the ETag, W/"mtime-size", or Content-Length
+     and Last-Modified, the time within a minute), and data files stale-while-revalidate.
 
    Switching it off, for every visitor: publish site/sw-off.txt. Before it installs, and with each
    file check, the worker asks for it (HEAD); when it is there, the worker deletes its caches and
@@ -44,18 +48,36 @@ function versionOf(r) {
   const lm = Date.parse(r.headers.get('last-modified') || ''), size = Number(r.headers.get('content-length'));
   return Number.isFinite(lm) && size > 0 ? { size, time: Math.floor(lm / 1000) } : null;
 }
-const nameOf = (path, v) => `${PREFIX}${path}|${v.size}|${v.time}`;
+const nameOf = (path, v) => `${PREFIX}${path}|${v.size}|${v.sum ? '#' + v.sum : v.time}`;
 const sameAs = (name, path, v) => { const [, p, size, time] = name.split('|');
-  return p === path && Number(size) === v.size && Math.abs(Number(time) - v.time) <= SAME_S; };
+  if (p !== path || Number(size) !== v.size) return false;
+  return v.sum ? time === '#' + v.sum : !time.startsWith('#') && Math.abs(Number(time) - v.time) <= SAME_S; };
+
+// data/files.txt, read once a visit (at most once a minute): the response, and by file name its
+// { size, sum } where the line carries a fingerprint (null when none does).
+const LIST = new URL('data/files.txt', self.registration.scope).href;
+let listed = null;
+function list() {
+  if (!listed || Date.now() - listed.at > CHECK_MS) {
+    const p = fetch(LIST, { cache: 'no-store' }).then(r => r.ok ? r : null).catch(() => null);
+    listed = { at: Date.now(), p, sums: p.then(async r => {
+      if (!r) return null;
+      const m = new Map();
+      for (const l of (await r.clone().text()).split('\n')) { const [n, size, sum] = l.split('\t'); if (sum) m.set(n, { size: Number(size), sum }); }
+      return m.size ? m : null; }).catch(() => null) };
+  }
+  return listed;
+}
 
 // One check per file a minute, shared by the requests that come together; the switch asked beside it.
 const checks = new Map();
 function check(url) {
   const path = new URL(url).pathname, c = checks.get(path);
   if (c && Date.now() - c.at < CHECK_MS) return c.p;
-  const p = Promise.all([head(url), switchedOff()]).then(async ([r, isOff]) => {
+  const p = Promise.all([list().sums, switchedOff()]).then(async ([sums, isOff]) => {
     if (isOff) { await off(); return { path, off: true }; }
-    const v = versionOf(r);
+    const f = sums && sums.get(path.split('/').pop());
+    const v = f ? { size: f.size, sum: f.sum } : versionOf(await head(url));
     if (!v) return { path, v: null };
     const names = (await caches.keys()).filter(k => k.startsWith(PREFIX + path + '|'));
     const name = names.find(n => sameAs(n, path, v)) || nameOf(path, v);
@@ -96,6 +118,14 @@ async function archive(req, range) {
 }
 
 async function data(req, e) {
+  const c = await check(req.url);
+  if (c.v && c.v.sum) { // fingerprinted: the cached copy when it is that file, else the network, kept
+    const hit = await (await caches.open(c.name)).match(req.url);
+    if (hit) return hit;
+    const res = await fromNetwork(req);
+    if (res.ok) await keep(c.name, req.url, res.clone()).catch(() => {});
+    return res;
+  }
   const names = (await caches.keys()).filter(k => k.startsWith(PREFIX + new URL(req.url).pathname + '|'));
   const hit = names.length ? await (await caches.open(names[names.length - 1])).match(req.url) : null;
   const refresh = check(req.url).then(async c => {
@@ -111,8 +141,9 @@ async function data(req, e) {
 
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
-  if (req.mode === 'navigate') { offAsked = null; checks.clear(); } // a new visit: every file and the switch asked afresh
+  if (req.mode === 'navigate') { offAsked = null; listed = null; checks.clear(); list(); switchedOff(); } // a new visit: the list and the switch asked afresh, at once
   if (req.method !== 'GET' || url.origin !== self.location.origin || !OURS.test(url.pathname)) return; // not ours: the network
+  if (url.href.split('?')[0] === LIST) { e.respondWith(list().p.then(r => r ? r.clone() : fetch(req))); return; }
   const range = req.headers.get('range');
   if (url.pathname.endsWith('.pmtiles')) e.respondWith(archive(req, range).catch(() => fromNetwork(req, range)));
   else if (!range) e.respondWith(data(req, e).catch(() => fromNetwork(req)));

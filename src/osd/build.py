@@ -198,6 +198,29 @@ def write_starters(out_dir: Path, starters_dir: Path, packs: list[dict]) -> None
     (out_dir / "starters.json").write_text(json.dumps({"starters": packs}, indent=2, ensure_ascii=False) + "\n")
 
 
+def write_files_list(site_data: Path) -> Path:
+    """site/data/files.txt: one line per entry of site_data, sorted; for a file, its name, size and the
+    first 16 hex of its sha256, tab-separated (a directory: the name alone). The page reads the names
+    (the optional files it may ask for); the browser cache (site/sw.js) reads the fingerprint, so a
+    publish that leaves a file unchanged leaves the cached copy valid (E50, ruling 17d: Pages gives
+    every file the publish's time, which the cache can no longer go by)."""
+    lines = []
+    for p in sorted(site_data.iterdir(), key=lambda p: p.name):
+        if p.name == "files.txt":
+            continue
+        if p.is_file():
+            h = hashlib.sha256()
+            with p.open("rb") as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    h.update(block)
+            lines.append(f"{p.name}\t{p.stat().st_size}\t{h.hexdigest()[:16]}")
+        else:
+            lines.append(p.name)
+    target = site_data / "files.txt"
+    target.write_text("".join(line + "\n" for line in lines))
+    return target
+
+
 def print_sizes(out_dir: Path) -> None:
     """Items and bytes per Collection that has Items, then the totals (E32), on stderr."""
     import sys
