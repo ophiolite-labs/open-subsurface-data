@@ -527,9 +527,11 @@ test('J7 (kept from the old front page) a check older than 30 days shows "stale"
 });
 
 test('J2 (kept from the old front page, E15) a server without byte ranges: the map falls back to outlines.geojson and the list still follows it', { skip: noTiles }, async () => {
-  const { context, page, errors } = await open('map=5/59/5', { routes: c => c.route('**/data/outlines.pmtiles',
+  // E55 slice E: the same server answers the page and the retry past the worker (outlines.pmtile%73)
+  const { context, page, errors } = await open('map=5/59/5', { routes: c => c.route(u => /\/data\/outlines\.pmtile(s|%73)$/.test(u.pathname),
     route => route.fulfill({ status: 200, body: Buffer.alloc(20000) })) });
-  assert.equal(await page.evaluate(() => window.osdMap.getSource('outlines') ? window.osdMap.getSource('outlines').type : null), 'geojson');
+  await page.waitForFunction(() => window.osdMap.getSource('outlines'), null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.osdMap.getSource('outlines').type), 'geojson');
   assert.ok((await listed(page)).ids.length > 0);
   assert.deepEqual(errors, []);
   await context.close();
@@ -1007,6 +1009,94 @@ test('J15 (E55) on a phone the licences\' long credits stay folded under their (
   await context.close();
 });
 
+// ---- E55 slice E (design 10, acceptance 11): the map and the list wait on no tile archive -------
+// The owner's Chrome visit of 1 Dec: the cache worker gave the outlines' header at 10116 ms and the map
+// and the list stayed blank until then. Here a header is held back by the test, never by a worker.
+const LAPTOP_TARGET_MS = 2000;   // E50: the map usable within 2 seconds on a laptop
+// Held 4 s, not the 10 s of the owner's visit: longer than the 2 s retry and than target + 1 s slack, so
+// "usable before the header" and "the outlines come with it" are told apart as well, at 12 s less per run.
+const HELD_MS = 4000;
+const isHeader = (route, name) => { const u = new URL(route.request().url());
+  return new RegExp(`/data/${name}\\.pmtile(s|%73)$`).test(u.pathname) && /^bytes=0-/.test(route.request().headers().range || ''); };
+async function hold(context, name, { ms = null, network = 'same' } = {}) {
+  const asked = [];
+  await context.route(u => new RegExp(`/data/${name}\\.pmtile(s|%73)$`).test(u.pathname), async route => {
+    const pastWorker = /%73$/.test(new URL(route.request().url()).pathname);
+    if (isHeader(route, name)) asked.push({ at: Date.now(), pastWorker });
+    if (!isHeader(route, name) || (pastWorker && network === 'answers')) return route.fallback();
+    if (ms === null) return;   // never answers
+    await new Promise(ok => setTimeout(ok, ms));
+    return route.fallback().catch(() => {});
+  });
+  return asked;
+}
+const usableAt = page => page.evaluate(() => new Promise(ok => {
+  const done = () => ok({ usable: Math.round(performance.now()), list: document.getElementById('count').textContent });
+  window.osdMap.loaded() && window.osdMap.areTilesLoaded() ? done() : window.osdMap.once('idle', done); }));
+async function openHeld(name, opts) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await frontOffline(context, []);
+  const asked = await hold(context, name, opts);
+  const page = await context.newPage(), errors = errorsOf(page);
+  const t0 = Date.now();
+  await page.goto(server.url + '#' + NORTH_SEA);
+  await page.waitForFunction(() => window.osdMap && document.getElementById('count').textContent, null, { timeout: 10000 });
+  const listAt = Date.now() - t0;
+  const at = await usableAt(page);
+  return { context, page, errors, asked, t0, listAt, at };
+}
+
+test('E55 slice E: the outlines\' header held 4 s: the list and the map are usable within the target; the outlines come with the header', async () => {
+  const { context, page, errors, asked, t0, listAt, at } = await openHeld('outlines', { ms: HELD_MS });
+  assert.ok(listAt < LAPTOP_TARGET_MS + 1000, `the list drawn at ${listAt} ms, not after the header`);
+  assert.match(at.list, /^\d+ datasets?$/);
+  assert.ok(at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${at.usable} ms`);
+  assert.equal(await page.evaluate(() => !!window.osdMap.getLayer('fields-fill')), false, 'no outlines before their header');
+  assert.ok((await page.locator('#list > ul > li').count()) > 0, 'rows listed');
+  for (let i = 0; i < 50 && !asked.some(a => a.pastWorker); i++) await page.waitForTimeout(100);
+  assert.ok(asked.some(a => a.pastWorker && a.at - t0 >= 1900), 'asked again past the worker after 2 s');
+  await page.waitForFunction(() => !!window.osdMap.getLayer('fields-fill') && window.osdMap.querySourceFeatures('outlines', { sourceLayer: 'outlines' }).length > 0, null, { timeout: 20000 });
+  assert.ok(Date.now() - t0 >= HELD_MS - 300, 'the outlines came with the header');
+  const order = await page.evaluate(() => window.osdMap.getStyle().layers.map(l => l.id).filter(id => /^(areas-fill|fields-fill|surveys-fill|wells-cluster|boxes|outlines-name|wells-name|areas-name)$/.test(id)));
+  assert.deepEqual(order, ['areas-fill', 'fields-fill', 'surveys-fill', 'wells-cluster', 'boxes', 'outlines-name', 'wells-name', 'areas-name'], 'placed as they would have been');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E55 slice E: the areas\' header held 4 s: the list and the map are usable within the target; the licences come with the header', async () => {
+  const { context, page, errors, t0, listAt, at } = await openHeld('areas', { ms: HELD_MS });
+  assert.ok(listAt < LAPTOP_TARGET_MS + 1000 && at.usable < LAPTOP_TARGET_MS + 1000, `list ${listAt} ms, usable ${at.usable} ms`);
+  assert.equal(await page.evaluate(() => !!window.osdMap.getLayer('areas-fill')), false);
+  await page.waitForFunction(() => (window.osdMap.getLayer('areas-fill') || {}).source === 'areas-licence', null, { timeout: 20000 });
+  assert.ok(Date.now() - t0 >= HELD_MS - 300);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E55 slice E: a header that never answers: the network past the worker is asked after 2 s and its answer is used; with that one silent too, map and list work without outlines', async () => {
+  let o = await openHeld('outlines', { ms: null, network: 'answers' });
+  assert.ok(o.at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${o.at.usable} ms`);
+  await o.page.waitForFunction(() => !!window.osdMap.getLayer('fields-fill'), null, { timeout: 10000 });
+  const retry = o.asked.find(a => a.pastWorker);
+  assert.ok(retry && retry.at - o.t0 >= 1900 && retry.at - o.t0 < 6000, `the retry went out at ${retry && retry.at - o.t0} ms`);
+  assert.match(await o.page.evaluate(() => window.osdMap.getStyle().sources.outlines.url), /outlines\.pmtile%73$/, 'the first answer, the network\'s, is used');
+  assert.deepEqual(o.errors, []);
+  await o.context.close();
+
+  o = await openHeld('outlines', { ms: null });
+  assert.ok(o.at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${o.at.usable} ms`);
+  await o.page.waitForTimeout(3000);
+  assert.ok(o.asked.some(a => a.pastWorker), 'asked again');
+  assert.equal(await o.page.evaluate(() => !!window.osdMap.getSource('outlines')), false, 'no outlines');
+  await o.page.locator('#bar #kinds .chip').first().click();
+  assert.match(await o.page.locator('#count').innerText(), /^\d+ datasets?$/, 'the list still filters');
+  await o.page.locator('#list > ul > li .title').first().click();
+  await o.page.locator('#detail h2.title').waitFor();
+  await o.page.mouse.move(800, 400); await o.page.mouse.down(); await o.page.mouse.move(700, 350, { steps: 5 }); await o.page.mouse.up();
+  assert.deepEqual(o.errors, [], 'nothing thrown');
+  await o.context.close();
+});
+
 // ---- J14 ---------------------------------------------------------------------------------------
 test('J14 shares the address: a second browser shows the same window, filters, opened row and selection', async () => {
   const a = await open();
@@ -1098,7 +1188,7 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
 });
 
 // ---- Budget (E36's method) and the live page --------------------------------------------------
-test('budget: the first load of / on the real catalogue stays under 1 MB from the site; fonts and libraries reported apart', { skip: noTiles }, async () => {
+test('budget: the first load of / on the real catalogue stays under 1,010,000 bytes from the site (E55 E, ruled); fonts and libraries reported apart', { skip: noTiles }, async () => {
   for (const hash of ['', NORTH_SEA]) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const unexpected = [];
@@ -1127,7 +1217,7 @@ test('budget: the first load of / on the real catalogue stays under 1 MB from th
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
       console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
     }
-    assert.ok(sum(site) < 1e6, `site bytes ${sum(site)}`);
+    assert.ok(sum(site) < 1_010_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     await context.close();

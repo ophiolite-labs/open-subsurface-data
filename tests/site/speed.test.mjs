@@ -411,6 +411,8 @@ test('browser cache: a slow check is named in the timeline: files.txt late on a 
   await v.page.evaluate(async () => { for (const k of await caches.keys()) if (k.includes('/data/outlines.pmtiles|')) await caches.delete(k); });
   await ctx.route(u => u.pathname.endsWith('/data/files.txt'), async r => { await new Promise(ok => setTimeout(ok, 2500)); await r.continue().catch(() => {}); });
   await v.page.goto('about:blank'); await v.page.goto(v.url); await frontReady(v.page);
+  // E55 slice E: the map is usable before the outlines' header has come; wait for its answer here.
+  await v.page.waitForFunction(() => performance.getEntriesByType('resource').some(x => x.name.includes('/data/outlines.pmtiles')), null, { timeout: 15000 });
   const t = await v.page.evaluate(() => { const e = performance.getEntriesByType('resource').filter(x => x.name.includes('/data/outlines.pmtiles')).sort((a, b) => a.startTime - b.startTime)[0];
     return { ...Object.fromEntries(e.serverTiming.map(t => [t.name, Math.round(t.duration)])), transferSize: e.transferSize, decodedBodySize: e.decodedBodySize }; });
   console.log('outlines header, nothing kept, files.txt 2.5 s late:', JSON.stringify(t));
