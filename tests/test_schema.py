@@ -33,7 +33,8 @@ def _v(schema: dict) -> Draft202012Validator:
     return Draft202012Validator(schema, format_checker=FormatChecker())
 
 
-RECORD = _v(json.loads((paths.SCHEMA_DIR / "record.schema.json").read_text()))   # the live schema, record/6 (E46)
+RECORD = _v(json.loads((paths.SCHEMA_DIR / "record.schema.json").read_text()))   # the live schema, record/7 (E42)
+RECORD_6 = _v(json.loads((FROZEN / "record-6.schema.json").read_text()))
 RECORD_5 = _v(json.loads((FROZEN / "record-5.schema.json").read_text()))
 RECORD_4 = _v(json.loads((FROZEN / "record-4.schema.json").read_text()))
 RECORD_3 = _v(json.loads((FROZEN / "record-3.schema.json").read_text()))
@@ -63,7 +64,8 @@ def _errors(rec: dict) -> list:
 # --- record/3 --------------------------------------------------------------------------------------
 
 def test_record_ids_are_versioned():
-    assert RECORD.schema["$id"].endswith("/record/6") and RECORD_5.schema["$id"].endswith("/record/5")
+    assert RECORD.schema["$id"].endswith("/record/7") and RECORD_6.schema["$id"].endswith("/record/6")
+    assert RECORD_5.schema["$id"].endswith("/record/5")
     assert RECORD_4.schema["$id"].endswith("/record/4")
     assert RECORD_3.schema["$id"].endswith("/record/3")
     assert RECORD_2.schema["$id"].endswith("/record/2")
@@ -112,7 +114,7 @@ def test_record_2_files_validate_under_record_2():
         (rec.get("region") or {}).pop("national", None)  # record/6 (E46, E52)
         if (rec["origin"]["access"] == "purchase" or "potential-fields" in rec["kinds"]
                 or set(NEW_KINDS) & set(rec["kinds"]) or "terms" in rec["licence"]
-                or any(i["format"] == "arcgis" for i in rec.get("inputs") or [])):   # record/5 (E29)
+                or any(i["format"] in ("arcgis", "opendtect-archive") for i in rec.get("inputs") or [])):   # record/5 (E29), record/7 (E42)
             continue
         assert not list(RECORD_2.iter_errors(rec)), p
         old += 1
@@ -208,7 +210,7 @@ def test_record_5_fixtures_validate_under_record_5_and_record_6():
     for p in record_files():
         rec = load_record(p)
         assert not _errors(rec), p
-        if "national" not in rec.get("region", {}):
+        if "national" not in rec.get("region", {}) and not _deposited(rec):
             assert not list(RECORD_5.iter_errors(rec)), p
 
 
@@ -217,6 +219,43 @@ def test_record_6_national_is_a_boolean_and_needs_a_country():
     assert list(RECORD_5.iter_errors(_base(region={"country": "NL", "national": True})))
     assert _errors(_base(region={"country": "NL", "national": "yes"}))
     assert _errors(_base(region={"national": True}))
+
+
+# --- record/7 (E42): an input may be a deposited OpendTect archive ------------------------------------
+
+def _deposited(rec: dict) -> bool:
+    return any(i["format"] == "opendtect-archive" for i in rec.get("inputs") or [])
+
+
+def test_record_6_files_validate_under_record_6_and_record_7():
+    """Every record/6 file (the record/5 fixtures, national, every stored record without the new
+    format) is valid under the frozen record/6 and under record/7."""
+    fixtures = [_with_input(f) for f in [*RECORD_4_FORMATS, "arcgis"]] + [_base(kinds=[k]) for k in RECORD_3_KINDS + NEW_KINDS]
+    fixtures.append(_base(region={"country": "NL", "national": True}))
+    for rec in fixtures:
+        assert not list(RECORD_6.iter_errors(rec)) and not _errors(rec), rec
+    n = 0
+    for p in record_files():
+        rec = load_record(p)
+        assert not _errors(rec), p
+        if not _deposited(rec):
+            assert not list(RECORD_6.iter_errors(rec)), p
+            n += 1
+    assert n >= 200
+
+
+def test_record_7_opendtect_archive_is_the_one_new_format():
+    assert _errors(_with_input("opendtect-archive")) == []
+    assert list(RECORD_6.iter_errors(_with_input("opendtect-archive")))      # the frozen copy is the old contract
+    assert _errors(_with_input("OpendTect-archive")) and _errors(_with_input("opendtect"))
+    new = RECORD.schema["properties"]["inputs"]["items"]["properties"]["format"]["enum"]
+    old = RECORD_6.schema["properties"]["inputs"]["items"]["properties"]["format"]["enum"]
+    assert [f for f in new if f not in old] == ["opendtect-archive"] and set(old) <= set(new)
+    strip = lambda s: {k: v for k, v in s.items() if k not in ("$id", "title", "description", "properties")}
+    assert strip(RECORD.schema) == strip(RECORD_6.schema)
+    for k in RECORD.schema["properties"]:
+        if k != "inputs":
+            assert RECORD.schema["properties"][k] == RECORD_6.schema["properties"][k], k
 
 
 # --- osd new: the scaffold's comment lists come from the schema -----------------------------------

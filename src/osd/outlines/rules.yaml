@@ -97,6 +97,10 @@ nopims/poseidon:
       y_field: cdp-y
       scalar_field: scalar_apply_coords
 
+terranubis/f3-demo-2020:
+  min_features: 5   # record/7 (E42): the deposited archive's outline, one survey and four wells; no inputs
+                    # here, the outline is the starter recipe's (Ophiolite) and the bytes the held deposit
+
 nzpam/parihaka:
   min_features: 1
   inputs:

@@ -763,7 +763,7 @@ def verify_record(rec: dict, fetch: Fetcher, outline: dict | None, now: datetime
                        "detail": f"{len(outline.get('features', []))} features"})
         o, d = outlines.check(rec, outline, outline_rule, stored or {}, refused)
         checks.append({"name": "outline-derived", "level": "L3", "outcome": o, "detail": d[:500]})
-    checks.append(carried_conversion(previous, extra.get("files", [])))
+    checks.append(carried_conversion(previous, conversion_files({"files": extra.get("files", []), "checks": checks})))
 
     return {
         "record_id": rec["id"],
@@ -794,6 +794,16 @@ def fidelity_problems(doc: dict) -> list[str]:
             for e in sorted(_fidelity_validator().iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))]
 
 
+def conversion_files(v: dict | None) -> list[dict]:
+    """The files of a verification a fidelity record answers for (L4 only): its hashed `files` and
+    the files of its passing `deposit` check (record/7, E42: a held deposit is a file the verifier
+    holds). Nothing is added to `files`: a starter's `held.as: verified` still reads `files` alone."""
+    v = v or {}
+    held = [f for c in v.get("checks", []) if c.get("name") == "deposit" and c.get("outcome") == "pass"
+            for f in c.get("files", [])]
+    return list(v.get("files", [])) + held
+
+
 def _rejections(rid: str, doc: dict, v: dict) -> list[str]:
     """Why this fidelity record is no evidence for `rid` today, named one by one; schema problems
     only when nothing named applies (a named guard is never hidden behind the schema)."""
@@ -804,7 +814,7 @@ def _rejections(rid: str, doc: dict, v: dict) -> list[str]:
     out = []
     if doc.get("record") != rid:
         out.append(f"the fidelity record names record {doc.get('record')}, not {rid}")
-    files = {f["sha256"]: f["path"] for f in v.get("files", [])}
+    files = {f["sha256"]: f["path"] for f in conversion_files(v)}
     for i in inputs:
         if i.get("sha256") not in files:
             out.append(f"input {i.get('name')} ({str(i.get('sha256'))[:12]}…) is not a file of the latest verification")
@@ -836,7 +846,7 @@ def apply_fidelity(rid: str, doc: dict, verification: dict | None) -> tuple[dict
         done = [i for i in doc["inputs"] if i["result"] == "converted"]
         kinds = sorted({i["output"]["kind"] for i in done})
         check = {"name": "canonical-conversion", "level": "L4", "outcome": "pass",
-                 "detail": (f"{len(done)} of {len(verification.get('files', []))} inputs converted to kinds "
+                 "detail": (f"{len(done)} of {len(conversion_files(verification))} inputs converted to kinds "
                             f"{', '.join(kinds)}; fidelity/1 for snapshot {doc['catalog']['records_digest'][:12]}… "
                             f"built {doc['catalog']['built_at']}")[:500]}
     checks = [check if c["name"] == "canonical-conversion" else c for c in verification["checks"]]
@@ -852,7 +862,7 @@ def carried_conversion(previous: dict | None, files: list[dict]) -> dict:
     """The canonical-conversion check of a network run: the previous run's passed check while this
     run hashed the same files (same sha256 set, so the fidelity still names exactly them), else skip."""
     before = next((c for c in (previous or {}).get("checks", []) if c["name"] == "canonical-conversion"), None)
-    same = files and {f["sha256"] for f in files} == {f["sha256"] for f in (previous or {}).get("files", [])}
+    same = files and {f["sha256"] for f in files} == {f["sha256"] for f in conversion_files(previous)}
     if before and before["outcome"] == "pass":
         if same:
             return before
@@ -914,16 +924,18 @@ def verify_all(ids: list[str] | None = None, fetch: Fetcher | None = None, opene
             continue
         op = outlines_dir / (rid.replace("/", "__") + ".geojson")
         refused = None
-        if (derive or fetch_inputs) and opener is not None and rid in rules:
+        if (derive or fetch_inputs) and opener is not None and (rules.get(rid) or {}).get("inputs"):
             refused = derive_outline(rec, rules, opener, inputs_dir, op, rewrite=derive)
         outline = load_outline(op) if op.exists() else None
         out = out_dir / (rid.replace("/", "__") + ".json")
         previous = json.loads(out.read_text()) if out.exists() else None
+        deposits = deposits_of(held, rid)
+        deposited = deposit_check(deposits, None)["files"] if deposits else []
         v = verify_record(rec, fetch, outline, opener=opener, previous=previous, budget=budget,
                           sample=samples.get(rid), outline_rule=rules.get(rid),
-                          stored=outlines.stored_inputs(rid, inputs_dir), refused=refused,
+                          stored=outlines.stored_inputs(rid, inputs_dir, rec, deposited), refused=refused,
                           mirror_rule=mirror_rules.get(rid), browser_probe=browser_probe,
-                          deposits=deposits_of(held, rid))
+                          deposits=deposits)
         _validator().validate(v)  # never write a record the schema refuses
         out.write_text(json.dumps(v, indent=2) + "\n")
         results.append(v)

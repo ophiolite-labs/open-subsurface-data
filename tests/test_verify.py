@@ -1247,3 +1247,131 @@ def test_verifier_ignores_derived_custody(tmp_path):
     v, why = verified_deposit(tmp_path / "c", held=mirror.deposits_of(both, REC["id"]))
     assert len(outcome(v, "deposit")["files"]) == 3 and v["level"] == "L2"
     assert why == "deposited by a maintainer from the publisher's download, 2026-10-29"
+
+
+# --- E42 slice 0 (record/7): a held deposit counts as a stored input (L3) and a file (L4) ----------
+
+F3_ZIP = "0debce3849227a20dfc7f457af6a2949d32ee705810c69fae8c48af8f531c91d"      # the fixture zip
+F3_ZIP_INPUT = "86a7f4917b15b2d35c5b5770786a7cfd8c4ca3ed0ff89543c145edd14f4c3362"   # sha256 of "<F3_ZIP>  F3_Demo_2023.zip\n"
+F3_PAGE = "https://terranubis.com/datainfo/F3-Demo-2023"
+
+
+def deposited_files(tmp_path) -> list[dict]:
+    from osd.verify import deposit_check
+    return deposit_check(deposits(tmp_path), None)["files"]
+
+
+def deposit_outline(digest: str, n: int = 5) -> dict:
+    """An outline as Ophiolite's starter recipe writes it (starter_archive.outline): one input, named
+    by the record's input name, with its digest; n derived features."""
+    rid = REC["id"]
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [4.8 + i / 100, 54.8]},
+              "properties": {"record_id": rid, "kind": "wellbore", "name": f"W{i}", "approximate": False,
+                             "source": "test", "feature_id": f"{rid}#wellbore/W{i}", "input": "survey-archive"}}
+             for i in range(n)]
+    return {"type": "FeatureCollection", "licence": "CC-BY-SA-3.0",
+            "inputs": {"survey-archive": {"url": F3_PAGE, "sha256": digest}}, "features": feats}
+
+
+def test_the_record_names_the_deposited_archive_as_its_input():
+    assert REC["inputs"] == [{"name": "survey-archive", "url": F3_PAGE, "format": "opendtect-archive", "crs": "EPSG:23031",
+                              "stated": REC["inputs"][0]["stated"]}]
+
+
+def test_a_deposited_zip_is_a_stored_input(tmp_path):
+    from osd import outlines
+    files = deposited_files(tmp_path)
+    assert [f["path"] for f in files] == ["F3_Demo_2023.zip", "docs/README.txt", "wells/F02-1.las"]
+    assert files[0]["sha256"] == F3_ZIP
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", REC, files) == {F3_PAGE: F3_ZIP_INPUT}
+    # the real deposit (custody ba6301cf…, 1 Dec 2026) gives the digest Ophiolite's outline_sums gives
+    real = [{"path": "F3_Demo_2023.zip", "sha256": "ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a"}]
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", REC, real) == {
+        F3_PAGE: "23dea8d5bb3652838662246e84d7c1121ccbc1931ea6e8edd857e225c36cfdb3"}
+
+
+def test_a_deposit_is_stored_only_for_one_zip_and_the_archive_format(tmp_path):
+    from osd import outlines
+    files = deposited_files(tmp_path)
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", REC, []) == {}                       # no deposit
+    two = files + [{**files[0], "path": "F3_Demo_2023b.zip"}]
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", REC, two) == {}                      # two archives
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", REC, files[1:]) == {}                # no archive
+    segy = {**REC, "inputs": [{**REC["inputs"][0], "format": "segy"}]}
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", segy, files) == {}                    # not the format
+    assert outlines.stored_inputs(REC["id"], tmp_path / "none", None, files) == {}                    # no record
+
+
+def test_the_deposit_gives_outline_derived(tmp_path):
+    from osd import outlines
+    rule = outlines.load_rules()[REC["id"]]
+    assert rule == {"min_features": 5}
+    stored = outlines.stored_inputs(REC["id"], tmp_path / "none", REC, deposited_files(tmp_path))
+    assert outlines.check(REC, deposit_outline(F3_ZIP_INPUT), rule, stored) == (
+        "pass", "5 features derived from 1 inputs, every input sha256 equal to the stored bytes (min_features 5)")
+    off = F3_ZIP_INPUT[:-1] + ("0" if F3_ZIP_INPUT[-1] != "0" else "1")
+    o, d = outlines.check(REC, deposit_outline(off), rule, stored)
+    assert o == "fail" and d.startswith("derived from bytes that differ from the stored input " + F3_PAGE)
+    assert outlines.check(REC, deposit_outline(F3_ZIP_INPUT), rule, {})[0] == "skip"
+    assert outlines.check(REC, deposit_outline(F3_ZIP_INPUT, 4), rule, stored) == ("fail", "4 features, fewer than the 5 the rules record")
+
+
+def test_verify_all_reaches_L3_from_the_deposit_and_fetches_no_input(tmp_path, monkeypatch):
+    out, od = tmp_path / "verification", tmp_path / "outlines"
+    out.mkdir(), od.mkdir()
+    deposited_custody(tmp_path).rename(out / "custody")
+    (od / "terranubis__f3-demo-2020.geojson").write_text(json.dumps(deposit_outline(F3_ZIP_INPUT)))
+    monkeypatch.setattr("osd.verify.load_samples", dict)
+    asked = []
+    lic = licence_opener(True)
+    def opener(url):
+        asked.append(url)
+        return lic(url)
+    for flags in ({}, {"fetch_inputs": True}, {"derive": True}):
+        [v] = verify_all([REC["id"]], fetch=fetch_ok, opener=opener, out_dir=out, outlines_dir=od,
+                         inputs_dir=tmp_path / "inputs", **flags)
+        assert outcome(v, "outline-derived")["outcome"] == "pass", outcome(v, "outline-derived")
+        assert v["level"] == "L3"
+    assert set(asked) == {REC["licence"]["url"]}          # the licence page only: no input was fetched
+    assert not (tmp_path / "inputs").exists()
+
+
+def deposit_fidelity(files: list[dict]) -> dict:
+    doc = json.loads((paths.ROOT / "tests" / "fixtures" / "fidelity" / "fidelity.json").read_text())
+    conv = doc["inputs"][0]
+    doc["record"] = REC["id"]
+    doc["inputs"] = [{**conv, "sha256": f["sha256"], "name": f["path"]} if f["path"].endswith(".zip")
+                     else {"sha256": f["sha256"], "name": f["path"], "result": "failed", "reason": "not translated"}
+                     for f in files]
+    return doc
+
+
+def test_a_deposit_is_a_file_the_fidelity_answers_for(tmp_path):
+    from osd.verify import apply_fidelity, conversion_files
+    v, _ = verified_deposit(tmp_path)
+    files = deposited_files(tmp_path)
+    assert "files" not in v and conversion_files(v) == files              # nothing is written into files
+    out, why = apply_fidelity(REC["id"], deposit_fidelity(files), v)
+    c = outcome(out, "canonical-conversion")
+    assert c["outcome"] == "pass" and c["detail"].startswith("1 of 3 inputs converted to kinds well-log;")
+    assert why == ["L4 needs the catalogue's own L1-L3: its own checks reach L2"]
+    failed = dict(v, checks=[dict(c, outcome="fail") if c["name"] == "deposit" else c for c in v["checks"]])
+    out, why = apply_fidelity(REC["id"], deposit_fidelity(files), failed)
+    assert outcome(out, "canonical-conversion")["outcome"] == "fail"
+    assert f"input F3_Demo_2023.zip ({F3_ZIP[:12]}…) is not a file of the latest verification" in outcome(out, "canonical-conversion")["detail"]
+
+
+def test_a_passed_conversion_is_carried_while_the_deposit_is_the_same(tmp_path):
+    from osd.verify import carried_conversion
+    v, _ = verified_deposit(tmp_path)
+    passed = {"name": "canonical-conversion", "level": "L4", "outcome": "pass", "detail": "1 of 3 inputs converted"}
+    previous = dict(v, checks=v["checks"][:-1] + [passed])
+    files = deposited_files(tmp_path)
+    assert carried_conversion(previous, files) == passed
+    changed = [dict(files[0], sha256="f" * 64)] + files[1:]
+    assert carried_conversion(previous, changed)["detail"] == "the record's hashed files changed since the fidelity record; export it again"
+    again = verify_record(copy.deepcopy(REC), fetch_ok, None, now=NOW, opener=licence_opener(True),
+                          previous=previous, deposits=deposits(tmp_path / "again"))
+    assert outcome(again, "canonical-conversion") == passed
+
+
