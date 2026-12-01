@@ -95,7 +95,7 @@ try {
   // map and the list as they stand 2.5 s after opening, before the outlines come.
   for (const [name, opts] of [['e-laptop', { viewport: LAPTOP }], ['e-phone', PHONE]]) {
     const context = await browser.newContext(opts); await frontOffline(context, []);
-    await context.route(u => /\/data\/outlines\.pmtile(s|%73)$/.test(u.pathname), async route => {
+    await context.route(u => /\/data\/outlines\.pmtiles$/.test(u.pathname), async route => {
       if (!/^bytes=0-/.test(route.request().headers().range || '')) return route.fallback();
       await new Promise(ok => setTimeout(ok, 10000)); return route.fallback().catch(() => {}); });
     const page = await context.newPage();
