@@ -34,6 +34,7 @@ async function open(data) {
   return { context, page, errors, unexpected };
 }
 
+const WORDS = ['Listed', 'Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools'];
 const rowsOf = page => page.$$eval('#status tbody tr', trs => trs.map(tr => ({
   id: tr.dataset.id, level: tr.querySelector('.lvl').textContent, date: tr.querySelector('td.checked time').textContent,
   badges: [...tr.querySelectorAll('td.checked span')].map(s => s.textContent) })));
@@ -45,7 +46,7 @@ test('status.html lists every record with its level and the date it was checked'
   assert.deepEqual(rows.map(r => r.id).sort(), data.records.map(r => r.id).sort());
   for (const r of data.records) {
     const row = rows.find(x => x.id === r.id);
-    assert.equal(row.level, r.level, r.id);
+    assert.equal(row.level, WORDS[Number(r.level.slice(1))], r.id);   // E55: in words, never the code
     assert.equal(row.date, r.checked_at.slice(0, 10), r.id);
   }
   assert.deepEqual(rows.find(r => r.id === data.records[2].id).badges.filter(b => b.startsWith('blocked')), ['blocked since 2026-10-20']);
@@ -61,7 +62,7 @@ test('the built catalogue renders: a record never checked says so', async () => 
   assert.equal(rows.length, catalogue.count);
   for (const r of catalogue.records) {
     const row = rows.find(x => x.id === r.id);
-    assert.equal(row.level, r.level);
+    assert.equal(row.level, WORDS[Number(r.level.slice(1))]);
     assert.equal(row.date, r.checked_at ? r.checked_at.slice(0, 10) : 'never');
   }
   assert.deepEqual(errors, []);
