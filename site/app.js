@@ -548,7 +548,7 @@
   // E55 slice E: the tiles' outlines, and the area tiles, join the map when their headers have come.
   // An archive that refuses byte ranges, past the worker too, gives way to the GeoJSON as before (E15).
   if (pmtilesMode) Promise.all([tilesP, styleP]).then(async ([t]) => {
-    if (t) { drawn = new Set(await drawnOf(t)); boxesOf(); map.getSource('boxes').setData(boxes); addOutlines(t); return; }
+    if (t) { addOutlines(t); drawn = new Set(await drawnOf(t)); boxesOf(); map.getSource('boxes').setData(boxes); applyFilters(); if (lit.id) highlight(lit.id); return; }
     if (!has('outlines.geojson')) return;
     outlines = await fetch('data/outlines.geojson').then(r => r.json()).catch(() => null);
     if (!outlines) return;
