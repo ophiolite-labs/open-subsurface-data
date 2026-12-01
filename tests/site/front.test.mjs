@@ -257,7 +257,7 @@ test('J4 (E55, points 1 to 3) clicks "Page checked" and a kind in the bar at the
   const all = (await listed(page)).ids.length + (await listed(page)).noplace.length;
   assert.equal(await page.locator('#filters').isHidden(), true, 'Filters are closed on arrival');
   const kind = 'wellbore-headers';
-  await page.locator('#bar #kinds .chip', { hasText: new RegExp(`^${kind}$`) }).click();
+  await page.locator('#bar #kinds .chip', { hasText: /^Well headers$/ }).click();   // E55 (D): readable names, the slug in the address
   await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
   assert.equal(await page.locator('#filters').isHidden(), true, 'no panel opened');
   const want = body.records.filter(r => r.kinds.includes(kind) && Number(r.level.slice(1)) >= 1).map(r => r.id).sort();
@@ -270,7 +270,7 @@ test('J4 (E55, points 1 to 3) clicks "Page checked" and a kind in the bar at the
   assert.match(hash, /k=wellbore-headers/); assert.match(hash, /l=1/);
   assert.equal(await page.locator('#filters-btn .n').isHidden(), true, 'the bar\'s chips are not counted on the Filters button');
   await page.reload(); await frontReady(page);
-  assert.deepEqual(await page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Page checked', kind], 'a reload restores them');
+  assert.deepEqual(await page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Page checked', 'Well headers'], 'a reload restores them');
   const again = await listed(page);
   assert.deepEqual([...again.ids, ...again.noplace].sort(), want);
   await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
@@ -426,7 +426,7 @@ test('J5 (E55, point 13) the plus of a row that is blocked has the same place as
 });
 
 // ---- J7 ----------------------------------------------------------------------------------------
-test('J7 opens a row and reads when, why at this level, and the starter project', async () => {
+test('J7 (E55, point 12) opens a row and reads the summary, then a short table: When, Get it (one link), Licence, Holds by name; no why or known issues; the snippets folded; the starter project', async () => {
   const reason = 'origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent)';
   const edit = (r, body) => { body.reasons = { ...(body.reasons || {}), [r.id]: reason };
     return { ...r, period: { start: '1987', end: '1990', stated: 'Acquired 1987, interpreted to 1990.' },
@@ -436,15 +436,24 @@ test('J7 opens a row and reads when, why at this level, and the starter project'
   const d = page.locator('#detail');
   await d.locator('section.starter .app').first().waitFor();
   assert.equal(await page.locator('#list').isHidden(), true, 'the detail takes the list\'s place');
-  assert.equal(await d.locator('section.when p').first().innerText(), '1987 to 1990');
-  assert.equal(await d.locator('section.when .stated').innerText(), 'Acquired 1987, interpreted to 1990.');
-  assert.equal(await d.locator('section.why .reason').innerText(), reason);
-  assert.equal(await d.locator('section.why .checked').innerText(), 'checked 23 Oct 2026');
+  assert.deepEqual(await d.locator('table.facts th').allInnerTexts(), ['WHEN', 'GET IT', 'LICENCE', 'HOLDS'].map(t => t), 'the four rows, in that order');
+  assert.match(await d.locator('tr.when td').innerText(), /^1987 to 1990\s+Acquired 1987, interpreted to 1990\.$/);
+  assert.equal(await d.locator('tr.get a').count(), 1, 'one link to get it');
+  assert.equal(await d.locator('tr.get a').getAttribute('href'), (await whyBuilt).records.find(r => r.id === F3).origin.url);
+  const kinds = (await whyBuilt).records.find(r => r.id === F3).kinds;
+  assert.deepEqual(await d.locator('tr.holds li').evaluateAll(ls => ls.map(l => l.dataset.kind)), kinds, 'every kind it holds');
+  assert.ok((await d.locator('tr.holds li').allInnerTexts()).includes('3D seismic'), 'by its readable name');
+  for (const gone of ['Why this level', 'Known issues', 'How to get it']) assert.equal(await d.locator('h3, th', { hasText: new RegExp(gone, 'i') }).count(), 0, `no "${gone}" section`);
+  assert.equal(await d.locator('section.why, section.issues').count(), 0);
+  assert.equal(await d.locator('.reason').count(), 0, 'the reason is on Status, not in the row');
+  assert.equal(await d.locator('details.use').evaluate(el => el.open), false, 'the snippets are folded');
+  assert.equal(await d.locator('details.use code').first().isVisible(), false);
   assert.deepEqual(await d.locator('.pub .blocked, .pub .lvl').allInnerTexts(), ['blocked since 2026-10-21']);
   assert.deepEqual(await d.locator('section.starter .app').allInnerTexts(), ['OpendTect 7.0.10', 'ResInsight 2025.04', 'Python 3.12']);
   assert.match(await d.locator('section.starter .steps').innerText(), /osd get terranubis__f3-demo-2020__starter\.manifest\.json/);
-  for (const h of ['Licence', 'How to get it', 'Open in QGIS', 'Read in Python']) assert.equal(await d.locator('h3', { hasText: new RegExp(`^${h}$`, 'i') }).count(), 1, h);
-  assert.equal(await d.locator('a[href*="http"]', { hasText: 'The origin page' }).count(), 1, 'the origin link');
+  await d.locator('details.use > summary').click();
+  for (const h of ['Open in QGIS', 'Read in Python']) assert.equal(await d.locator('h3', { hasText: new RegExp(`^${h}$`, 'i') }).count(), 1, h);
+  assert.equal(await d.locator('details.use code').first().isVisible(), true, 'one click unfolds them');
   assert.equal(await page.locator('.card, .cards').count(), 0, 'plain sections, no cards');
   assert.match(await page.evaluate(() => location.hash), /sel=terranubis\/f3-demo-2020/);
   await page.screenshot({ path: join(OUT, 'j7-row-opened.png') });
@@ -987,7 +996,7 @@ test('J15 (E55) on a phone the licences\' long credits stay folded under their (
 // ---- J14 ---------------------------------------------------------------------------------------
 test('J14 shares the address: a second browser shows the same window, filters, opened row and selection', async () => {
   const a = await open();
-  await a.page.locator('#bar #kinds .chip', { hasText: /^seismic-3d$/ }).click();   // E55: in the bar at the top
+  await a.page.locator('#bar #kinds .chip', { hasText: /^3D seismic$/ }).click();   // E55: in the bar at the top
   await a.page.locator('#filters-btn').click();
   await a.page.locator('#access .chip', { hasText: /^Download$/ }).click();
   await a.page.locator('#filters-btn').click();

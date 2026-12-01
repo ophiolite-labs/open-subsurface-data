@@ -1,4 +1,4 @@
-// E55 evidence (slices A, B, C; `--only c` for one slice): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
+// E55 evidence (slices A to D; `--only d` for one slice): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
 // Offline over site/data; one row of the view is shown blocked (no record in the build is) to show the plus in line.
 // Run by hand: node docs/program/evidence/e55/shots.mjs
 import { readFile } from 'node:fs/promises';
@@ -75,6 +75,19 @@ try {
       await page.screenshot({ path: join(OUT, `${name}-${tag}.png`) });
       await context.close();
     }
+  }
+  }
+  if (!ONLY || ONLY === 'd') {
+  // Slice D: the opened row as a summary and a short table (Volve: kinds, a stated period, a licence).
+  for (const [name, opts] of [['d-laptop', { viewport: LAPTOP }], ['d-phone', PHONE]]) {
+    const context = await browser.newContext(opts); await frontOffline(context, []);
+    const page = await context.newPage();
+    await page.goto(server.url + '#' + VIEW + '&sel=equinor%2Fvolve'); await frontReady(page);
+    await page.locator('#detail table.facts').waitFor();
+    if (name === 'd-phone') await page.locator('#detail').evaluate(d => { const s = d.closest('#side') || d; s.scrollTop = 0; });
+    await page.screenshot({ path: join(OUT, `${name}-opened-row.png`) });
+    if (name === 'd-phone') { await page.locator('#detail table.facts').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, 'd-phone-opened-row-table.png') }); }
+    await context.close();
   }
   }
 } finally { await browser.close(); server.close(); }

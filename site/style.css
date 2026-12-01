@@ -146,6 +146,16 @@ main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: gri
 #detail section { padding: 12px 0; border-top: 1px solid var(--line); }
 #detail h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 #detail section p { margin: 0 0 4px; }
+/* E55 (point 12): the opened row's short table */
+#detail table.facts { width: 100%; border-collapse: collapse; margin: 12px 0 4px; }
+#detail .facts th, #detail .facts td { text-align: left; vertical-align: top; padding: 8px 0; border-top: 1px solid var(--line); }
+#detail .facts th { width: 6.5em; padding-right: 12px; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; line-height: 1.9; }
+#detail .facts .stated, #detail .facts .terms, #detail .facts .where { display: block; color: var(--muted); font-size: .92em; }
+#detail .facts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+#detail .facts li { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: .92em; }
+#detail details.use { border-top: 1px solid var(--line); padding: 10px 0; }
+#detail details.use > summary { cursor: pointer; color: var(--muted); }
+#detail details.use section { border-top: 0; padding: 8px 0 0; }
 #detail .checked, #detail .stated { color: var(--muted); }
 #detail pre { margin: 6px 0 0; padding: 8px 10px; background: var(--soft); border-radius: 4px; white-space: pre-wrap; word-break: break-all; }
 #detail .issues ul { margin: 0; padding-left: 18px; }

@@ -62,7 +62,7 @@ test('an old link with #o=country draws no outline and keeps its other meaning',
   await a.page.locator('#detail h2.title').waitFor();
   assert.equal(await a.page.evaluate(() => window.osdMap.getStyle().layers.some(l => /^areas-(fill|line)$/.test(l.id))), false, 'no outline drawn');
   assert.deepEqual(await a.page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button[aria-pressed="true"]').count(), 0);
-  assert.deepEqual(await a.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['seismic-3d'], 'the filter it names');
+  assert.deepEqual(await a.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['3D seismic'], 'the filter it names');
   assert.equal(await a.page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get('sel')), id, 'the row it opens');
   assert.equal(await a.page.evaluate(() => window.osdMap.getZoom().toFixed(2)), '5.00', 'the view it names');
   await a.page.getByRole('button', { name: 'Licences', exact: true }).click();
