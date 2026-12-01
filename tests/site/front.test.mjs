@@ -464,6 +464,20 @@ test('J7 (E55, point 12) opens a row and reads the summary, then a short table: 
   await context.close();
 });
 
+test('J7 (E55) a row opened from an address and placed by a box across the date line is shown there, not the whole globe', async () => {
+  const body = await whyBuilt;
+  const rec = body.records.find(r => r.id === F3);
+  const edited = { ...body, records: body.records.map(r => r === rec ? { ...r, region: { ...r.region, bbox: [172.4, 51, -130, 71] } } : r) };
+  const { context, page, errors } = await open(`sel=${encodeURIComponent(F3)}`, { routes: c => c.route('**/data/records.json', route => route.fulfill({ json: edited })) });
+  await page.locator('#detail h2.title').waitFor();
+  const { lng, lat, zoom } = await page.evaluate(() => ({ ...window.osdMap.getCenter().wrap(), zoom: window.osdMap.getZoom() }));
+  assert.ok(Math.abs(lng) > 150, `centred across the date line (${lng})`);
+  assert.ok(lat > 51 && lat < 71, `between its latitudes (${lat})`);
+  assert.ok(zoom > 1.5, `zoomed to the box, not the globe (${zoom})`);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 test('J7 (E53) from an opened row\'s level badge, what the levels mean is one click away', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
   await page.locator('#list > ul > li .title').first().click();

@@ -580,7 +580,8 @@
 
   function fitTo(id) {
     const b = placeOf(byId[id]);
-    if (b && b[0] <= b[2]) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
+    // a box across the date line (west > east, E55) is fitted the short way, its east end carried past 180
+    if (b) map.fitBounds([[b[0], b[1]], [b[2] + (b[0] > b[2] ? 360 : 0), b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
   }
 
   // A row hovered or opened lights its features by feature state; the style itself never changes.
