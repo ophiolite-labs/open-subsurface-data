@@ -123,7 +123,8 @@ test('starter: starters.html at 360 px and on desktop: no horizontal scroll', as
     await page.locator(`section#${F3_ANCHOR}`).waitFor();
     assert.equal(await page.locator('section.pack').count(), 2);
     const sec = page.locator(`section#${F3_ANCHOR}`);
-    assert.match(await sec.locator('h2.ds').innerText(), /^F3 Demo 2020 \(Dutch North Sea\) L2$/);
+    assert.match(await sec.locator('h2.ds').innerText(), /^F3 Demo 2020 \(Dutch North Sea\) Files checked$/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /\bL[0-4]\b/, 'E55: no level code a visitor reads');
     assert.match(await sec.locator('dd.where').innerText(), /Dutch North Sea \(F3 block\), NL/);
     assert.match(await sec.locator('dd.inside').innerText(), /seismic-3d 1 \(F3\)/);
     assert.match(await sec.locator('dd.lic').innerText(), /^CC-BY-SA-3\.0 · attribution required · share-alike/);

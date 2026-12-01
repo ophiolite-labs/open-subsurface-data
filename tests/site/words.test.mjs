@@ -76,3 +76,40 @@ test('every page as served, the golden Python file and its maker say no bag, bas
   }
   assert.deepEqual(found, []);
 });
+
+// E55 (points 1 to 3, acceptance 1): no level code L0..L4 in any text or attribute a visitor reads, on the
+// front page (rows of every level, a row opened, Filters and the selection open) and the side pages; the
+// record's field `level` keeps its values, only what is shown is words.
+const CODE = /\bL[0-4]\b/;
+const codes = (where, pairs) => pairs.filter(([, v]) => CODE.test(v)).map(([k, v]) => `${where} ${k}: …${v.match(new RegExp(`.{0,30}${CODE.source}.{0,30}`))[0]}…`);
+
+test('no page shows a level code (L0 to L4) where a visitor reads', async () => {
+  const records = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8'));
+  const body = { ...records, records: records.records.map((r, i) => ({ ...r, level: `L${i % 5}` })) };
+  const found = [];
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  await frontOffline(context);
+  await context.route('**/data/records.json', r => r.fulfill({ json: body }));
+  const page = await context.newPage(), errors = errorsOf(page);
+  await page.goto(server.url + '#' + NORTH_SEA);
+  await frontReady(page);
+  assert.ok(new Set(await page.locator('#list .lvl').allInnerTexts()).size >= 3, 'rows at several levels are drawn');
+  found.push(...codes('front', await read(page)));
+  const row = page.locator('#list > ul > li').first();
+  await row.locator('.plus').click();
+  await row.locator('.title').click();
+  await page.locator('#detail h2.title').waitFor();
+  await page.locator('#sel-btn').click();
+  found.push(...codes('row opened, selection open', await read(page)));
+  await page.locator('#detail .back').click();
+  await page.locator('#filters-btn').click();
+  found.push(...codes('filters open', await read(page)));
+  for (const p of ['status.html', 'how.html', 'starters.html']) {
+    await page.goto(server.url + p);
+    await page.waitForLoadState('networkidle');
+    found.push(...codes(p, await read(page)));
+  }
+  assert.deepEqual(found, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});

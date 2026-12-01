@@ -63,6 +63,8 @@ The next datasets are chosen from these requests.</p>
 // decision log #<that>-decisions (the map's fourth card links there).
 (async () => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const WORDS = ['Listed', 'Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools'];   // E55: the level in words, as on the map
+  const words = l => WORDS[Number(String(l || 'L0').slice(1))] || WORDS[0];
   const APPS = { opendtect: 'OpendTect', resinsight: 'ResInsight', python: 'Python' };
   const SOURCE = { publisher: 'the publisher', data: 'the data', chosen: 'chosen by us' };
   const size = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : n >= 1e3 ? `${(n / 1e3).toFixed(1)} kB` : `${n} B`;
@@ -86,7 +88,7 @@ The next datasets are chosen from these requests.</p>
     const sources = (l.sources || []).map(s => `<div><code>${esc(s.input)}</code>: ${esc(s.licence.name)}${s.licence.statement ? ' — ' + esc(s.licence.statement) : ''}</div>`).join('');
     const manifest = `${a}.manifest.json`;
     return `<section class="pack" id="${esc(a)}">
-      <h2 class="ds">${esc(p.record.title)} <span class="lvl ${esc(p.record.level)}">${esc(p.record.level)}</span></h2>
+      <h2 class="ds">${esc(p.record.title)} <span class="lvl ${esc(p.record.level)}">${esc(words(p.record.level))}</span></h2>
       <p><b>${esc(p.title)}</b>. ${esc(p.summary || '')}</p>
       <dl>
         <dt>Where</dt><dd class="where">${esc([reg.basin, reg.country].filter(Boolean).join(', ') || '—')}${reg.crs ? ` · ${esc(reg.crs)}` : ''}</dd>

@@ -56,6 +56,10 @@
   const records = built.records.map(r => ({ ...r, reason: (built.reasons || {})[r.id] || '' }));
   const byId = Object.fromEntries(records.map(r => [r.id, r]));
   const LEVEL = s => Number((s || 'L0').slice(1));
+  // E55 (points 1 to 3): a visitor reads what was checked in words, never the code; the record's field
+  // `level` and its values L0..L4 are unchanged, and so is the address (#l=2, or #l=L2 as old links have it).
+  const LEVEL_WORDS = ['Listed', 'Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools'];
+  const levelWords = s => LEVEL_WORDS[LEVEL(s)] || LEVEL_WORDS[0];
   const hasStarter = r => !!(r.starters && r.starters.length);
   const anyStarter = records.some(hasStarter);
   const isStale = r => !!r.checked_at && Date.now() - Date.parse(r.checked_at) > STALE_DAYS * 864e5;
@@ -173,7 +177,7 @@
     const h = new URLSearchParams(location.hash.slice(1));
     state.q = (h.get('q') || '').trim().toLowerCase();
     state.kinds = new Set((h.get('k') || '').split(',').filter(Boolean));
-    state.minLevel = Math.max(0, Math.min(4, Number(h.get('l')) || 0));
+    state.minLevel = Math.max(0, Math.min(4, Number((h.get('l') || '').replace(/^L/i, '')) || 0));
     const t = /^(\d{4})?-(\d{4})?$/.exec(h.get('t') || '') || [];
     state.from = t[1] ? Number(t[1]) : null;
     state.to = t[2] ? Number(t[2]) : null;
@@ -233,7 +237,8 @@
   }
   // The area clicked (E48): its datasets are the build's ids for it, met with the filters, not the window.
   const inArea = r => !state.area || areaById[state.kind][state.area].ids.includes(r.id);
-  const filterCount = () => [state.kinds.size, state.minLevel, state.from !== null || state.to !== null, state.dated,
+  // The Filters panel's count: what is set inside it; the bar's chips show their own state.
+  const filterCount = () => [state.from !== null || state.to !== null, state.dated,
     state.access.size, state.starter].filter(Boolean).length;
 
   // ---- The map ----------------------------------------------------------------------------------
@@ -544,7 +549,7 @@
 
   // ---- The list ---------------------------------------------------------------------------------
   const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>`
-    : `<span class="lvl ${esc(r.level)}">${esc(r.level)}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
+    : `<span class="lvl ${esc(r.level)}">${esc(levelWords(r.level))}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
   const isSelected = id => state.pick.includes(id);
   const plusButton = r => `<button type="button" class="plus" aria-pressed="${isSelected(r.id)}" aria-label="${isSelected(r.id) ? `Remove ${esc(r.title)} from the selection` : `Select ${esc(r.title)}`}"></button>`;
   // J13: while Licences are drawn the row names the blocks of the licences the dataset sits in
@@ -625,7 +630,9 @@
   }
 
   // ---- Filters panel ----------------------------------------------------------------------------
-  const allKinds = [...new Set(records.flatMap(r => r.kinds))].sort();
+  // E55: the kinds in the bar at the top, those most datasets hold first.
+  const kindTally = records.flatMap(r => r.kinds).reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map());
+  const allKinds = [...kindTally.keys()].sort((a, b) => kindTally.get(b) - kindTally.get(a) || (a < b ? -1 : 1));
   const chip = (el, value, label, set) => {
     const c = document.createElement('button'); c.type = 'button'; c.className = 'chip'; c.textContent = label; c.dataset.value = value;
     c.onclick = () => { set().has(value) ? set().delete(value) : set().add(value); syncControls(); applyFilters(); };
@@ -635,7 +642,12 @@
   const accessValues = Object.keys(ACCESS).filter(a => records.some(r => r.origin.access === a));
   const accessChips = accessValues.map(a => chip($('access'), a, ACCESS[a].label, () => state.access));
   const yearOf = v => /^\d{4}$/.test(v.trim()) ? Number(v) : null;
-  $('minlevel').onchange = e => { state.minLevel = Number(e.target.value); applyFilters(); };
+  // A level chip keeps the datasets checked at least that far; one is pressed at a time, a second click lets go.
+  const levelChips = LEVEL_WORDS.slice(1).map((w, i) => { const c = document.createElement('button');
+    c.type = 'button'; c.className = 'chip'; c.textContent = w; c.dataset.value = String(i + 1);
+    c.title = i === 3 ? w : `${w} or further`;
+    c.onclick = () => { state.minLevel = state.minLevel === i + 1 ? 0 : i + 1; syncControls(); applyFilters(); };
+    $('checks').appendChild(c); return c; });
   $('from').oninput = e => { state.from = yearOf(e.target.value); applyFilters(); };
   $('to').oninput = e => { state.to = yearOf(e.target.value); applyFilters(); };
   $('dated').onchange = e => { state.dated = e.target.checked; applyFilters(); };
@@ -655,7 +667,7 @@
   function syncControls() {
     kindChips.forEach(c => c.setAttribute('aria-pressed', String(state.kinds.has(c.dataset.value))));
     accessChips.forEach(c => c.setAttribute('aria-pressed', String(state.access.has(c.dataset.value))));
-    $('minlevel').value = String(state.minLevel);
+    levelChips.forEach(c => c.setAttribute('aria-pressed', String(state.minLevel === Number(c.dataset.value))));
     if ($('q').value.trim().toLowerCase() !== state.q) $('q').value = state.q;
     for (const k of ['from', 'to']) if (yearOf($(k).value) !== state[k]) $(k).value = state[k] ?? '';
     $('dated').checked = state.dated;
@@ -688,7 +700,7 @@
     d.innerHTML = `
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
-      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What the levels mean">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
+      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What was checked, and how">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
       <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${isSelected(r.id)}"><span>${isSelected(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
       <section class="when"><h3>When</h3><p>${r.period ? esc(`${r.period.start || 'start of record'} to ${r.period.end || 'today'}`) + (r.period.stated ? `</p><p class="stated">${esc(r.period.stated)}` : '') : 'Not stated by the publisher.'}</p></section>

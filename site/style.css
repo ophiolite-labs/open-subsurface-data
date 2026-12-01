@@ -6,7 +6,7 @@
   --fg: #1b2330; --muted: #5d6877; --line: #e3e6ea; --bg: #ffffff; --soft: #f4f6f8;
   --title: Merriweather, Georgia, "Times New Roman", serif;
   --text: Roboto, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --top: 60px; --row: 98px;
+  --top: 60px; --bar: 48px; --row: 98px;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.4 var(--text); overflow: hidden; }
@@ -27,8 +27,18 @@ code, pre { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: #fff; color: var(--night); font-size: 12px; line-height: 20px; text-align: center; }
 #sel-btn .n { background: var(--green); color: #fff; }
 
+/* E55: the bar of filter chips under the top bar, one line that scrolls sideways */
+#bar { position: fixed; top: var(--top); left: 0; right: 0; height: var(--bar); z-index: 5; display: flex; align-items: center; gap: 10px;
+  padding: 0 16px 0 24px; background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin; overscroll-behavior-x: contain; }
+#bar .chips { flex-wrap: nowrap; flex: none; }
+#bar .chip { white-space: nowrap; height: 32px; padding: 0 12px; }
+#bar .chip:hover { border-color: #8090a6; }
+#bar .sep { flex: none; width: 1px; height: 24px; background: var(--line); }
+#checks .chip[aria-pressed="true"] { background: #1f6d43; border-color: #1f6d43; }
+
 /* Body: the list on the left, the map */
-main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-columns: 400px 1fr; }
+main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: grid; grid-template-columns: 400px 1fr; }
 #map { position: relative; min-width: 0; }
 #side { position: relative; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--bg); z-index: 2; }
 #sheet-head { display: flex; align-items: baseline; gap: 10px; padding: 22px 24px 14px; border-bottom: 1px solid var(--line); }
@@ -137,7 +147,7 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 #detail .how { margin-top: 12px; font-size: 13px; }
 
 /* Your selection: a panel on the right */
-#selection { position: fixed; top: var(--top); right: 0; bottom: 0; width: 420px; max-width: 100vw; z-index: 4; background: var(--bg);
+#selection { position: fixed; top: calc(var(--top) + var(--bar)); right: 0; bottom: 0; width: 420px; max-width: 100vw; z-index: 4; background: var(--bg);
   border-left: 1px solid var(--line); box-shadow: -8px 0 30px rgba(16,24,36,.15); overflow: auto; padding: 0 24px 32px; }
 #selection header { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 12px; }
 #selection h2 { margin: 0; font: 400 22px/1.2 var(--title); }
@@ -168,7 +178,9 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 
 /* Phone: the map on top, the list a sheet below it that is pulled up; Filters in the sheet's head */
 @media (max-width: 720px) {
-  :root { --top: 56px; --row: 104px; }
+  :root { --top: 56px; --bar: 56px; --row: 104px; }
+  #bar { padding: 0 12px; }
+  #bar .chip { height: 40px; }
   #top { gap: 8px; padding: 0 10px; }
   #top h1 { font-size: 15px; white-space: normal; line-height: 1.1; width: 6.5em; flex: none; }
   #q { height: 40px; font-size: 16px; padding: 0 10px; }

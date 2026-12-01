@@ -251,29 +251,69 @@ test('J3 types in the search bar and the list and the map narrow', async () => {
 });
 
 // ---- J4 ----------------------------------------------------------------------------------------
-test('J4 opens Filters (one button), sets kind and level, closes it; the button shows how many are set', async () => {
+test('J4 (E55, points 1 to 3) clicks "Page checked" and a kind in the bar at the top: list and map narrow at once, the address carries both, a reload restores them; Filters keeps the rest', async () => {
   const body = await whyBuilt;
   const { context, page, errors } = await open(WORLD, { routes: withWhy });
   const all = (await listed(page)).ids.length + (await listed(page)).noplace.length;
   assert.equal(await page.locator('#filters').isHidden(), true, 'Filters are closed on arrival');
-  await page.locator('#filters-btn').click();
-  assert.equal(await page.locator('#filters').isVisible(), true);
   const kind = 'wellbore-headers';
-  await page.locator('#kinds .chip', { hasText: new RegExp(`^${kind}$`) }).click();
-  await page.selectOption('#minlevel', '1');
-  await page.screenshot({ path: join(OUT, 'j4-filters-open.png') });
-  await page.locator('#filters-btn').click();
-  assert.equal(await page.locator('#filters').isHidden(), true, 'the same button closes them');
-  assert.equal(await page.locator('#filters-btn .n').innerText(), '2');
-  const got = await listed(page);
+  await page.locator('#bar #kinds .chip', { hasText: new RegExp(`^${kind}$`) }).click();
+  await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
+  assert.equal(await page.locator('#filters').isHidden(), true, 'no panel opened');
   const want = body.records.filter(r => r.kinds.includes(kind) && Number(r.level.slice(1)) >= 1).map(r => r.id).sort();
   assert.ok(want.length > 0 && want.length < all, 'the fixture has some, not all');
-  assert.deepEqual([...got.ids, ...got.noplace].sort(), want, 'the list narrows');
+  const got = await listed(page);
+  assert.deepEqual([...got.ids, ...got.noplace].sort(), want, 'the list narrows: that kind, checked at least that far');
+  const filter = await page.evaluate(() => JSON.stringify(window.osdMap.getFilter('fields-fill')));
+  for (const id of want) assert.ok(filter.includes(JSON.stringify(id)), `the map keeps ${id}`);
   const hash = await page.evaluate(() => location.hash);
   assert.match(hash, /k=wellbore-headers/); assert.match(hash, /l=1/);
+  assert.equal(await page.locator('#filters-btn .n').isHidden(), true, 'the bar\'s chips are not counted on the Filters button');
+  await page.reload(); await frontReady(page);
+  assert.deepEqual(await page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Page checked', kind], 'a reload restores them');
+  const again = await listed(page);
+  assert.deepEqual([...again.ids, ...again.noplace].sort(), want);
+  await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /l=/, 'a second click lets go');
+  await page.locator('#filters-btn').click();
+  assert.equal(await page.locator('#filters').isVisible(), true);
+  assert.equal(await page.locator('#filters #kinds, #filters select, #minlevel').count(), 0, 'kind and level left the panel');
   for (const k of ['years', 'access', 'dated', 'starter']) assert.equal(await page.locator('#filters').getByText(new RegExp(k === 'years' ? 'Years' : k === 'access' ? 'How it is obtained' : k === 'dated' ? 'dated only' : 'with a starter project')).count(), 1, k);
+  await page.locator('#access .chip', { hasText: /^Download$/ }).click();
+  await page.locator('#filters-btn').click();
+  assert.equal(await page.locator('#filters').isHidden(), true, 'the same button closes them');
+  assert.equal(await page.locator('#filters-btn .n').innerText(), '1');
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+test('J4 (E55, acceptance 2) the bar\'s chips are in the first viewport at 1280 × 800 and 393 × 690 with no panel opened; "Files checked" keeps only rows checked at least that far; #l=L2 from an old link filters the same', async () => {
+  const set = committed.records.slice(0, 12).map((r, i) => ({ ...r, level: `L${i % 5}`, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }));
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 690 }]) {
+    const { context, page, errors } = await open(NORTH_SEA, { viewport, routes: withRecords(set) });
+    const chips = await page.locator('#bar #checks .chip').allInnerTexts();
+    assert.deepEqual(chips, ['Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools']);
+    const first = await page.locator('#bar #checks .chip').first().boundingBox(), bar = await page.locator('#bar').boundingBox();
+    assert.ok(first.y >= 0 && first.y + first.height <= viewport.height && first.x >= 0 && first.x + first.width <= viewport.width, 'the first chip is in the first viewport');
+    assert.ok(bar.height <= 60, `one line (${bar.height} px)`);
+    const map = await page.locator('#map').boundingBox();
+    assert.ok(map.y >= bar.y + bar.height - 1, 'the bar never covers the map or its controls');
+    const files = page.locator('#bar #checks .chip', { hasText: /^Files checked$/ });
+    await files.scrollIntoViewIfNeeded();
+    assert.ok(await files.isVisible());
+    await files.click();
+    const got = await listed(page), want = set.filter(r => Number(r.level.slice(1)) >= 2).map(r => r.id).sort();
+    assert.deepEqual([...got.ids, ...got.noplace].sort(), want);
+    assert.match(await page.evaluate(() => location.hash), /l=2/);
+    if (viewport.width === 393) assert.ok(await noHorizontalScroll(page), 'the page does not scroll sideways; only the bar does');
+    await context.close();
+    const old = await open(`l=L2&${NORTH_SEA}`, { viewport, routes: withRecords(set) });
+    const o = await listed(old.page);
+    assert.deepEqual([...o.ids, ...o.noplace].sort(), want, '#l=L2 still filters');
+    assert.deepEqual(await old.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Files checked']);
+    assert.deepEqual([...errors, ...old.errors], []);
+    await old.context.close();
+  }
 });
 
 
@@ -422,7 +462,7 @@ test('J7 (E53) from an opened row\'s level badge, what the levels mean is one cl
   assert.equal(await badge.getAttribute('href'), 'how.html#levels');
   await badge.click();
   await page.waitForURL(/how\.html#levels$/);
-  assert.equal(await page.locator('#levels').innerText(), 'The levels');
+  assert.equal(await page.locator('#levels').innerText(), 'What was checked');
   await page.waitForFunction(() => { const r = document.getElementById('levels').getBoundingClientRect(); return r.top >= 60 && r.top < innerHeight; }, null, { timeout: 5000 });   // in view, below the bar
   assert.deepEqual(errors, []);
   await context.close();
@@ -908,8 +948,8 @@ test('J13 switches to Licences: P1 drawn, a click on it lists its datasets, the 
 // ---- J14 ---------------------------------------------------------------------------------------
 test('J14 shares the address: a second browser shows the same window, filters, opened row and selection', async () => {
   const a = await open();
+  await a.page.locator('#bar #kinds .chip', { hasText: /^seismic-3d$/ }).click();   // E55: in the bar at the top
   await a.page.locator('#filters-btn').click();
-  await a.page.locator('#kinds .chip', { hasText: /^seismic-3d$/ }).click();
   await a.page.locator('#access .chip', { hasText: /^Download$/ }).click();
   await a.page.locator('#filters-btn').click();
   await moveTo(a.page, [3, 59], 5.5);
@@ -941,7 +981,6 @@ test('J14 (E48 half) shares the address: a second browser shows the same kind of
   await a.page.getByRole('button', { name: 'Names', exact: true }).click();
   await a.page.getByRole('button', { name: 'Globe', exact: true }).click();
   await a.page.locator('#filters-btn').click();
-  await a.page.locator('#minlevel').selectOption('0');
   await a.page.locator('#access .chip', { hasText: /^Download$/ }).click();
   await a.page.locator('#filters-btn').click();
   await a.page.locator('#list > ul > li .plus').first().click();
