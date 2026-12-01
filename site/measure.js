@@ -16,7 +16,7 @@
    browser's cache, from the worker's cache: site/sw.js says so in Server-Timing), and under each
    answer the worker gave, how long it held it and where (ruling 18: its check, with files.txt,
    sw-off.txt, a HEAD and the cache names apart, the cache lookup, the network); app.js's marks
-   (running, records parsed, map made, base style read, list drawn), the map's load, usable; and the
+   (running, records parsed, map made, list drawn, base style read: in the order they came), the map's load, usable; and the
    longest main-thread gaps before usable (long tasks where the browser reports them, else the gaps
    between frames from this script's start).
    Bytes are the Performance API's transferSize (headers and body over the wire; 0 when served from
@@ -207,8 +207,10 @@
     const first = re => res.filter(e => re.test(e.name)).sort((a, b) => a.startTime - b.startTime)[0];
     const rows = [row('page', nav), row('app.js', first(/\/app\.js(\?|$)/)), row('style.css', first(/\/style\.css(\?|$)/)),
       row('maplibre', first(/maplibre-gl[^/]*\.js(\?|$)/)), row('records', first(/\/data\/records\.json/)),
-      row('countries', first(/\/data\/areas-country\.json/)), row('outlines', first(/\/data\/outlines\.pmtiles/)),
-      row('areas', first(/\/data\/areas\.pmtiles/)), row('base style', first(/\/styles\//))].filter(Boolean);
+      row('countries', first(/\/data\/areas-country\.json/)), row('outlines', first(/\/data\/outlines\.pmtiles(?!\?net=1)/)),
+      row('areas', first(/\/data\/areas\.pmtiles(?!\?net=1)/)),
+      // A header asked again past the worker (app.js after 2 s; ?net=1, ruling 19; %73 before it): only when it was.
+      row('outl. net', first(/\/data\/outlines\.pmtile(s\?net=1|%73)/)), row('areas net', first(/\/data\/areas\.pmtile(s\?net=1|%73)/)), row('base style', first(/\/styles\//))].filter(Boolean);
     const marks = {};
     for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('osd:')) marks[m.name.slice(4)] = Math.round(m.startTime);
     if (R.marks.load) marks.load = R.marks.load;

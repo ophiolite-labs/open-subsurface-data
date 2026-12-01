@@ -26,6 +26,9 @@
    - Each answer says how long the worker held it and where, in Server-Timing (osd-hold, osd-check,
      osd-list, osd-off, osd-head, osd-keys, osd-match, osd-net): the measuring mode's timeline reads it.
 
+   - A request whose address carries the query net=1 (data/outlines.pmtiles?net=1) is not answered
+     by the worker at all: the page's way to ask the host itself when the worker is slow (ruling 19).
+
    Switching it off, for every visitor: publish site/sw-off.txt. Before it installs, and with each
    file check, the worker asks for it (HEAD); when it is there, the worker deletes its caches and
    unregisters itself, and a new one does not install. */
@@ -223,6 +226,7 @@ async function data(req, e, k) {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.mode === 'navigate') { offAsked = null; listed = null; checks.clear(); list(); switchedOff(); } // a new visit: the list and the switch asked afresh, at once
+  if (url.searchParams.get('net') === '1') return; // asked past the worker (ruling 19): the network, untouched, nothing kept
   if (req.method !== 'GET' || url.origin !== self.location.origin || !OURS.test(url.pathname)) return; // not ours: the network
   const range = req.headers.get('range'), k = clock();
   if (url.href.split('?')[0] === LIST) { e.respondWith(listAnswer(req, k).catch(() => fetch(req))); return; }

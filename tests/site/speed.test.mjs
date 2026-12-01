@@ -91,6 +91,8 @@ test('measuring mode: More shows the first load\'s timeline, with app.js\'s mark
   for (const x of T.rows) assert.ok(x.end >= x.start && x.start >= 0, x.label);
   for (const k of ['app', 'records', 'map', 'style', 'list', 'usable']) assert.ok(Number.isFinite(T.marks[k]), `mark ${k}`);
   assert.ok(T.marks.app <= T.marks.map && T.marks.map <= T.marks.list && T.marks.list <= T.marks.usable, 'the marks in their order');
+  const shown = Object.values(T.marks); // the line in More reads in the order they came (since E55 E: list before style)
+  assert.deepEqual(shown, [...shown].sort((a, b) => a - b), 'the marks line in time order');
   assert.ok(T.marks.records >= T.rows.find(x => x.label === 'records').end, 'records parsed after records.json came');
   assert.equal(T.gapsBy, 'long tasks'); // Chromium; Safari samples frames
   const text = await page.locator('#osd-measure').innerText();
@@ -421,6 +423,24 @@ test('browser cache: a slow check is named in the timeline: files.txt late on a 
   // Chromium reports a worker's network answer with transferSize 0: only Server-Timing tells it from a cache hit.
   assert.equal(await v.page.evaluate(() => { const e = performance.getEntriesByType('resource').find(x => x.name.includes('/data/outlines.pmtiles'));
     return e.serverTiming.some(t => t.name === 'osd-hold') && !e.serverTiming.some(t => t.name === 'osd-cache'); }), true, 'told apart as "worker net"');
+  assert.deepEqual(v.errors, []);
+  await v.close();
+});
+
+test('browser cache: a request with ?net=1 passes the worker: the host answers it, nothing is kept (ruling 19)', async () => {
+  // app.js (E55 slice E) asks an archive header again past the worker when the worker is slow.
+  const v = await twoVisits();
+  v.log.splice(0);
+  const got = await v.page.evaluate(async () => { const ask = async u => { const r = await fetch(u, { headers: { range: 'bytes=0-16383' } });
+    return { status: r.status, bytes: (await r.arrayBuffer()).byteLength, timing: r.headers.get('server-timing') }; };
+    return { kept: await ask('data/outlines.pmtiles'), net: await ask('data/outlines.pmtiles?net=1'),
+      keys: (await Promise.all((await caches.keys()).map(async k => (await (await caches.open(k)).keys()).map(r => r.url)))).flat().filter(u => u.includes('net=1')) }; });
+  const hits = v.log.filter(x => x.path === '/data/outlines.pmtiles');
+  console.log('the same header through the worker and with ?net=1:', JSON.stringify({ kept: got.kept, net: got.net }), '| host saw', JSON.stringify(hits));
+  assert.match(got.kept.timing || '', /osd-cache/, 'without it: from the worker\'s cache');
+  assert.deepEqual([got.net.status, got.net.bytes, got.net.timing], [206, 16384, null], 'with it: the host\'s answer, untouched by the worker');
+  assert.deepEqual(hits.map(x => `${x.method} ${x.range} ${x.status}`), ['GET bytes=0-16383 206'], 'the host asked once, for the ?net=1 request');
+  assert.deepEqual(got.keys, [], 'nothing kept under ?net=1');
   assert.deepEqual(v.errors, []);
   await v.close();
 });
