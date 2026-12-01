@@ -63,6 +63,14 @@ fidelity record; F3 reaches L3 from its data and L4 from the fidelity record. Th
    picksets, random lines, well ties, wavelets, models, attribute sets, neural nets, shapefiles, …);
    the eight horizons (619,101 nodes against the 100,000-point intake limit) are `failed` rows with
    that reason until Ophiolite raises the limit; the F3 pack publishes at L3 and does not wait for L4.
+   *Amendment 1 Dec (lane open, freshness finding F-3):* Ophiolite E139 raised the horizon limit to
+   1,000,000 nodes by default, so the eight horizons are converted rows, not `failed`; the archive
+   row stays `partial` for the untranslated classes. *Slice 0, 1 Dec (lane notes 1 and 2):* the
+   verifier had no route to L3 or L4 for a deposited archive (no record `inputs` value for an
+   OpendTect archive; stored inputs and verification files did not count a held deposit). Slice 0,
+   its own pull request, adds record/7 (`inputs[].format: opendtect-archive`) and the rule that a
+   held deposit of the record counts as a stored input and as a verification file; the outline's
+   provenance is the record's input, not an outline `derivation` member (design 2 assumed one).
 2. *L3 before L4.* The recipe writes the survey outline (the cube's inline and crossline corners,
    through odbind, transformed from EPSG:23031 to WGS84) and the four well positions as
    `outlines/terranubis__f3-demo-2020.geojson` with `derivation` naming the deposit (the outline is
