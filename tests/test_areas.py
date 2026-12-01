@@ -457,3 +457,32 @@ def test_area_tiles_hold_one_layer_per_kind(built, tmp_path):
     raw = p.read_bytes()[meta_off:meta_off + meta_len]
     meta = json.loads(gzip.decompress(raw) if head[97] == 2 else raw)
     assert sorted(layer["id"] for layer in meta["vector_layers"]) == ["areas_basin", "areas_country", "areas_province"]
+
+
+def test_country_box_across_the_date_line_is_the_short_way():
+    """E55: an area cut at +-180 (Alaska's Aleutians beside the mainland) gets west > east, not a box round
+    the globe; a North Sea point (1.9 E) is outside it. The old min/max box held it (the mutation)."""
+    us = {"type": "MultiPolygon", "coordinates": [
+        [[[-125, 25], [-67, 25], [-67, 49], [-125, 49], [-125, 25]]],      # the lower 48
+        [[[-180, 51], [-130, 51], [-130, 71], [-180, 71], [-180, 51]]],    # Alaska, west part cut at -180
+        [[[172.4, 52], [180, 52], [180, 53], [172.4, 53], [172.4, 52]]]]}  # the Aleutians east of 180
+    w, s, e, n = areas.area_bbox(us)
+    assert (w, s, e, n) == (172.4, 25, -67, 71)
+    inside = lambda x: x >= w or x <= e
+    assert not inside(1.9) and inside(-100) and inside(175) and inside(-179)
+    assert [min(c[0] for p in us["coordinates"] for c in p[0]), max(c[0] for p in us["coordinates"] for c in p[0])] == [-180, 180]
+    plain = {"type": "Polygon", "coordinates": [[[2, 50], [8, 50], [8, 56], [2, 56], [2, 50]]]}
+    assert areas.area_bbox(plain) == [2, 50, 8, 56], "an area away from the date line keeps its plain box"
+    two = {"type": "MultiPolygon", "coordinates": [[[[-10, 0], [-5, 0], [-5, 1], [-10, 0]]], [[[100, 0], [110, 0], [110, 1], [100, 0]]]]}
+    assert areas.area_bbox(two) == [-10, 0, 110, 1], "the gap over the date line is the widest: a plain box"
+
+
+def test_real_country_boxes_cross_the_date_line_only_where_the_country_does():
+    doc = json.loads((REAL / "country.geojson").read_text())
+    boxes = {f["properties"]["area_id"]: areas.area_bbox(f["geometry"]) for f in doc["features"]}
+    crossing = sorted(k for k, b in boxes.items() if b[0] > b[2])
+    assert {"US", "RU", "NZ"} <= set(crossing), crossing
+    assert all(b[2] - b[0] < 300 for k, b in boxes.items() if b[0] <= b[2] and k != "AQ"), "no box round the globe but Antarctica's"
+    for k in ("US", "RU", "NZ"):
+        w, _, e, _ = boxes[k]
+        assert not (1.9 >= w or 1.9 <= e), f"{k}'s box leaves out the North Sea"

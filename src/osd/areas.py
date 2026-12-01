@@ -272,9 +272,23 @@ def label_point(g: dict) -> list[float]:
 
 
 def area_bbox(g: dict) -> list[float]:
-    xs = [p[0] for poly in polygons(g) for p in poly[0]]
+    """[west, south, east, north] over the shortest span of longitude: an area split at the antimeridian
+    (the United States, Russia, New Zealand) gets west > east, a box across the date line, not the globe."""
+    # Each polygon spans one interval of longitude (no edge steps over 180 degrees); merged, the widest
+    # stretch none covers, the wrap from the last east to the first west included, is left out of the box.
+    spans = sorted((min(p[0] for p in poly[0]), max(p[0] for p in poly[0])) for poly in polygons(g))
+    merged = [list(spans[0])]
+    for w, e in spans[1:]:
+        if w <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([w, e])
+    gap, west, east = merged[0][0] + 360 - merged[-1][1], merged[0][0], merged[-1][1]
+    for (_, e), (w, _) in itertools.pairwise(merged):
+        if w - e > gap:
+            gap, west, east = w - e, w, e
     ys = [p[1] for poly in polygons(g) for p in poly[0]]
-    return [min(xs), min(ys), max(xs), max(ys)]
+    return [west, min(ys), east, max(ys)]
 
 
 @dataclass
