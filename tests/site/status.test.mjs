@@ -85,7 +85,9 @@ test('a column header sorts, a second click reverses', async () => {
 test('status.html says the known miss: the laptop 2 s line, the latest readings and their dates', async () => {
   const { context, page, errors, unexpected } = await open();
   const text = await page.locator('#known-miss').innerText();
-  for (const s of ['2000 ms', '3487 ms in Safari', '1 Dec 2026', 'median 1465 ms', 'Being worked on'])
+  for (const s of ['2000 ms', '3487 ms in Safari', '1 Dec 2026', 'median 1465 ms', 'Being worked on',
+    // E55 slice E: the owner's Chrome reading of 1 Dec, a return visit
+    'Chrome on the same MacBook (1 Dec 2026, a return visit) it took 10792 ms', '60 of 60 frames a second', 'not yet verified'])
     assert.ok(text.replace(/\s+/g, ' ').includes(s.replace(/\s+/g, ' ')), `${s} in "${text}"`);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);

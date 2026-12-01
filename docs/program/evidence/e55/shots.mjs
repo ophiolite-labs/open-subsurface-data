@@ -1,4 +1,4 @@
-// E55 evidence (slices A to D; `--only d` for one slice): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
+// E55 evidence (slices A to E; `--only e` for one slice): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
 // Offline over site/data; one row of the view is shown blocked (no record in the build is) to show the plus in line.
 // Run by hand: node docs/program/evidence/e55/shots.mjs
 import { readFile } from 'node:fs/promises';
@@ -87,6 +87,21 @@ try {
     if (name === 'd-phone') await page.locator('#detail').evaluate(d => { const s = d.closest('#side') || d; s.scrollTop = 0; });
     await page.screenshot({ path: join(OUT, `${name}-opened-row.png`) });
     if (name === 'd-phone') { await page.locator('#detail table.facts').scrollIntoViewIfNeeded(); await page.screenshot({ path: join(OUT, 'd-phone-opened-row-table.png') }); }
+    await context.close();
+  }
+  }
+  if (!ONLY || ONLY === 'e') {
+  // Slice E: the outlines' header held back 10 s (as the owner's cache worker held it on 1 Dec): the
+  // map and the list as they stand 2.5 s after opening, before the outlines come.
+  for (const [name, opts] of [['e-laptop', { viewport: LAPTOP }], ['e-phone', PHONE]]) {
+    const context = await browser.newContext(opts); await frontOffline(context, []);
+    await context.route(u => /\/data\/outlines\.pmtile(s|%73)$/.test(u.pathname), async route => {
+      if (!/^bytes=0-/.test(route.request().headers().range || '')) return route.fallback();
+      await new Promise(ok => setTimeout(ok, 10000)); return route.fallback().catch(() => {}); });
+    const page = await context.newPage();
+    await page.goto(server.url + '#' + VIEW);
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: join(OUT, `${name}-header-held-2500ms.png`) });
     await context.close();
   }
   }

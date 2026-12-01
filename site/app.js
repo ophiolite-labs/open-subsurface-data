@@ -42,7 +42,7 @@
   // E50 (OSD-D40): the byte ranges the first load reads, read again through the browser cache once
   // it is in place, so a return visit finds them there (see warmCache below).
   const ranges = new Set(), cached = 'serviceWorker' in navigator && !!navigator.serviceWorker.controller;
-  const archive = (f, fresh) => { const src = new pmtiles.FetchSource(base + 'data/' + f); src.mustReload = fresh;
+  const archive = (url, fresh) => { const src = new pmtiles.FetchSource(url); src.mustReload = fresh;
     const get = src.getBytes.bind(src);
     src.getBytes = (offset, length, ...rest) => { if (!cached) ranges.add(`${src.url} ${offset}-${offset + length - 1}`); return get(offset, length, ...rest); };
     return new pmtiles.PMTiles(src); };
@@ -50,11 +50,30 @@
     const s = document.createElement('script'); s.src = PMTILES_JS;
     s.onload = () => ok(true); s.onerror = () => ok(false); document.head.appendChild(s);
   });
-  const tilesOf = async f => { if (!pmtilesJs || !has(f)) return null;
-    for (const fresh of [false, true]) { const t = archive(f, fresh); if (await t.getHeader().then(() => true, () => false)) return t; }
+  // E55 slice E (design 10): the map and the list wait on no tile archive. Each archive's header is
+  // asked for here and its source added when it comes; one not there within HEADER_MS is asked again
+  // past the cache worker, from the network (the last letter of the name percent-encoded: the worker
+  // takes only names that end in ".pmtiles", the host decodes it to the same file), and the first answer
+  // is used. An archive that never answers leaves the map and the list working, without it.
+  const HEADER_MS = 2000;
+  const pastWorker = f => base + 'data/' + f.slice(0, -1) + '%' + f.charCodeAt(f.length - 1).toString(16);
+  const tryHeader = async url => {
+    for (const fresh of [false, true]) { const t = archive(url, fresh); if (await t.getHeader().then(() => true, () => false)) return t; }
     return null; };
-  const [tiles, areaTiles] = await Promise.all([tilesOf('outlines.pmtiles'), tilesOf('areas.pmtiles')]);
-  const pmtilesMode = !!tiles;
+  const headerOf = f => !pmtilesJs || !has(f) ? Promise.resolve(null) : new Promise(done => {
+    let over = false, pending = 1, retried = false;
+    const take = t => { pending--; if (over) return;
+      if (t) { over = true; clearTimeout(timer); done(t); } else if (!retried) retry(); else if (!pending) { over = true; done(null); } };
+    const retry = () => { if (retried) return; retried = true; clearTimeout(timer); pending++; tryHeader(pastWorker(f)).then(take); };
+    const timer = setTimeout(retry, HEADER_MS);
+    tryHeader(base + 'data/' + f).then(take);
+  });
+  let pmtilesMode = !!pmtilesJs && has('outlines.pmtiles');   // false again if the archive refuses (E15: the GeoJSON then)
+  const tilesP = pmtilesMode ? headerOf('outlines.pmtiles') : Promise.resolve(null);
+  const areaTilesP = headerOf('areas.pmtiles');
+  let areaTiles = null, areasCame = !pmtilesJs || !has('areas.pmtiles');
+  const protocol = pmtilesJs ? new pmtiles.Protocol() : null;
+  if (protocol) maplibregl.addProtocol('pmtiles', protocol.tile);
 
   const built = await builtP;
   const records = built.records.map(r => ({ ...r, reason: (built.reasons || {})[r.id] || '' }));
@@ -72,14 +91,14 @@
 
   // Which records the outlines draw: the tile set's own statistics (tippecanoe tilestats), or the
   // GeoJSON when that is the path. A record with a box and nothing drawn becomes one dot (design 6).
-  const outlines = pmtilesMode ? null : has('outlines.geojson') ? await (await fetch('data/outlines.geojson')).json()
+  let outlines = pmtilesMode ? null : has('outlines.geojson') ? await (await fetch('data/outlines.geojson')).json()
     : { type: 'FeatureCollection', features: [] };
-  const drawn = new Set(pmtilesMode
-    ? await tiles.getMetadata().then(m => {
-      const a = ((m.tilestats || {}).layers || []).flatMap(l => l.attributes || []).find(a => a.attribute === 'record_id');
-      return a && a.values.length === a.count ? a.values : [];
-    }, () => [])
-    : outlines.features.map(f => f.properties.record_id));
+  // E55 slice E: with tiles, read when their header has come (until then every boxed record is a dot).
+  const drawnOf = t => t.getMetadata().then(m => {
+    const a = ((m.tilestats || {}).layers || []).flatMap(l => l.attributes || []).find(a => a.attribute === 'record_id');
+    return a && a.values.length === a.count ? a.values : [];
+  }, () => []);
+  let drawn = new Set(pmtilesMode ? [] : outlines.features.map(f => f.properties.record_id));
 
   // ---- Areas (E46, E48, E51 J13): the build's index of the areas that hold a dataset, per kind -------
   // The authority for which areas exist (R-S3); the page computes no containment. One file a kind,
@@ -268,9 +287,7 @@
 
   // ---- The map ----------------------------------------------------------------------------------
   const view = readHash();
-  let map = null, mapReady = false;
-  if (tiles || areaTiles) { const protocol = new pmtiles.Protocol(); for (const t of [tiles, areaTiles]) if (t) protocol.add(t);
-    maplibregl.addProtocol('pmtiles', protocol.tile); }
+  let map = null, mapReady = false, listOn = false;   // E55 slice E: the list is drawn before the map's style is read
   map = new maplibregl.Map({ container: 'map', style: BASEMAP, center: view ? view.center : [6, 56], zoom: view ? view.zoom : 3.3,
     attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0,
     // E50 (R-S7): five zoom levels of tiles kept for zooming back; no refetch of tiles the host's
@@ -279,6 +296,7 @@
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   window.osdMap = map; // for the site test and the console; not an API
+  map.on('moveend', () => { renderList(); writeHash(); });
   mark('map');
   // E50 (OSD-D40): the browser cache for data/ (site/sw.js), registered after the first idle so it never
   // competes with the first load. site/sw-off.txt, once published, switches it off for every visitor.
@@ -330,12 +348,16 @@
   syncMapControls();
 
   // Box-only records: one dot at the middle of the box, its name beside it (not a rectangle).
-  const boxIds = records.filter(r => r.region && r.region.bbox && !drawn.has(r.id)).map(r => r.id);
-  const boxes = { type: 'FeatureCollection', features: boxIds.map((id, i) => {
-    const [w, s, e, n] = byId[id].region.bbox;
-    return { type: 'Feature', id: i, properties: { record_id: id, name: byId[id].title },
-      geometry: { type: 'Point', coordinates: [w <= e ? (w + e) / 2 : ((w + e + 360) / 2 + 180) % 360 - 180, (s + n) / 2] } };
-  }) };
+  let boxIds, boxes;
+  const boxesOf = () => {
+    boxIds = records.filter(r => r.region && r.region.bbox && !drawn.has(r.id)).map(r => r.id);
+    boxes = { type: 'FeatureCollection', features: boxIds.map((id, i) => {
+      const [w, s, e, n] = byId[id].region.bbox;
+      return { type: 'Feature', id: i, properties: { record_id: id, name: byId[id].title },
+        geometry: { type: 'Point', coordinates: [w <= e ? (w + e) / 2 : ((w + e + 360) / 2 + 180) % 360 - 180, (s + n) / 2] } };
+    }) };
+  };
+  boxesOf();
 
   // Wells below CLUSTER_BELOW_ZOOM: the build's grids (E36; rows [cx, cy, record index, exact, approx,
   // lon, lat]); on the GeoJSON path without them, the page counts its own points the same way.
@@ -345,7 +367,7 @@
     const cl = v => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
     return [cl((lon + 180) / 360), cl((1 - Math.log(Math.tan(y) + 1 / Math.cos(y)) / Math.PI) / 2)];
   }
-  const wellPoints = outlines ? outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point') : [];
+  let wellPoints = outlines ? outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point') : [];
   function countWells(z) {
     const n = gridCells(z), ri = new Map(), cells = new Map();
     for (const f of wellPoints) {
@@ -411,14 +433,15 @@
 
   // E50: our sources and layers go in as soon as the base map's style is read ('style.load'), not
   // at 'load', which waits for every base map tile, sprite and font: our tiles load beside them.
-  map.once('style.load', () => {
-    mark('style');
+  // The outlines' source and layers: at once from the GeoJSON; with tiles when their header has come,
+  // placed under the wells and the dots as they would have been (E55 slice E).
+  function addOutlines(t, late) {
+    if (t) protocol.add(t);
     const src = pmtilesMode ? { source: 'outlines', 'source-layer': 'outlines' } : { source: 'outlines' };
+    const first = (...ids) => ids.find(id => map.getLayer(id));
     map.addSource('outlines', pmtilesMode
-      ? { type: 'vector', url: 'pmtiles://' + base + 'data/outlines.pmtiles', promoteId: { outlines: 'feature_id' } }
+      ? { type: 'vector', url: 'pmtiles://' + t.source.getKey(), promoteId: { outlines: 'feature_id' } }
       : { type: 'geojson', data: outlines, promoteId: 'feature_id' });
-    map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addSource('boxes', { type: 'geojson', data: boxes });
     const line = (color, dash) => ({ 'line-color': ['case', HL, NIGHT, color], 'line-width': ['case', HL, 3.5, 2], ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
     // Survey outlines step back below zoom 7 (a neutral ink, faint; dense grids would hide the areas)
     // and take their orange where one survey can be read; a lit one is night blue at every zoom.
@@ -426,12 +449,37 @@
     const surveyLine = dash => ({ 'line-color': ['step', ['zoom'], ['case', HL, NIGHT, SURVEY_INK], 7, ['case', HL, NIGHT, SURVEY_ORANGE]],
       'line-width': ['case', HL, 3.5, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 1, 0.3], 7, ['case', HL, 1, 0.75]],
       ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
-    map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': ['case', HL, 0.4, 0.18] } });
-    map.addLayer({ id: 'fields-line', type: 'line', ...src, filter: LAYER_BASE['fields-line'], paint: line('#e5484d') });
-    map.addLayer({ id: 'fields-dash', type: 'line', ...src, filter: LAYER_BASE['fields-dash'], paint: line('#e5484d', true) });
-    map.addLayer({ id: 'surveys-fill', type: 'fill', ...src, filter: LAYER_BASE['surveys-fill'], paint: { 'fill-color': '#f2a93b', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 0.45, 0], 7, ['case', HL, 0.45, 0.06]] } });
-    map.addLayer({ id: 'surveys-line', type: 'line', ...src, filter: LAYER_BASE['surveys-line'], paint: surveyLine(false) });
-    map.addLayer({ id: 'surveys-dash', type: 'line', ...src, filter: LAYER_BASE['surveys-dash'], paint: surveyLine(true) });
+    const under = first('wells-cluster');
+    map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': ['case', HL, 0.4, 0.18] } }, under);
+    map.addLayer({ id: 'fields-line', type: 'line', ...src, filter: LAYER_BASE['fields-line'], paint: line('#e5484d') }, under);
+    map.addLayer({ id: 'fields-dash', type: 'line', ...src, filter: LAYER_BASE['fields-dash'], paint: line('#e5484d', true) }, under);
+    map.addLayer({ id: 'surveys-fill', type: 'fill', ...src, filter: LAYER_BASE['surveys-fill'], paint: { 'fill-color': '#f2a93b', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 0.45, 0], 7, ['case', HL, 0.45, 0.06]] } }, under);
+    map.addLayer({ id: 'surveys-line', type: 'line', ...src, filter: LAYER_BASE['surveys-line'], paint: surveyLine(false) }, under);
+    map.addLayer({ id: 'surveys-dash', type: 'line', ...src, filter: LAYER_BASE['surveys-dash'], paint: surveyLine(true) }, under);
+    if (!t && !late) return;   // the GeoJSON path at the start: the rest is added in order below
+    if (t) map.addLayer({ id: 'wells-tiles', type: 'circle', ...src, filter: WELL, minzoom: CLUSTER_BELOW_ZOOM, paint: WELL_PAINT }, first('boxes'));
+    if (map.getStyle().glyphs) {
+      map.addLayer({ id: 'outlines-name', type: 'symbol', ...src, minzoom: 8, filter: LABEL_BASE['outlines-name'], layout: OUTLINE_NAME(), paint: OUTLINE_TEXT }, first('wells-name', 'areas-name'));
+      if (t) map.addLayer({ id: 'wells-tiles-name', type: 'symbol', ...src, minzoom: 10, filter: LABEL_BASE['wells-tiles-name'], layout: WELL_NAME(), paint: WELL_TEXT }, first('areas-name'));
+    }
+    applyFilters();
+    if (lit.id) highlight(lit.id);
+  }
+  const WELL_PAINT = { 'circle-color': '#2f9e63', 'circle-radius': ['case', HL, 6, 4], 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 2, 1] };
+  const OUTLINE_NAME = () => ({ 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-max-width': 10, 'text-padding': 4,
+    visibility: state.dnames ? 'visible' : 'none' });
+  const OUTLINE_TEXT = { 'text-color': '#7a4a0c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 };
+  const WELL_NAME = () => ({ 'text-field': ['get', 'name'], 'text-size': 10, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.7, 0],
+    'text-optional': true, 'text-padding': 3, visibility: state.wnames ? 'visible' : 'none' });
+  const WELL_TEXT = { 'text-color': '#1f6d43', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 };
+
+  let styled;
+  const styleP = new Promise(ok => { styled = ok; });
+  map.once('style.load', () => {
+    mark('style');
+    if (!pmtilesMode) addOutlines(null);
+    map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addSource('boxes', { type: 'geojson', data: boxes });
     const glyphs = !!map.getStyle().glyphs;
     map.addLayer({ id: 'wells-cluster', type: 'circle', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
       paint: { 'circle-color': '#2f9e63', 'circle-opacity': 0.85, 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 3, 1],
@@ -439,10 +487,8 @@
     if (glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
       layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': '#ffffff' } });
-    const WELL_PAINT = { 'circle-color': '#2f9e63', 'circle-radius': ['case', HL, 6, 4], 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 2, 1] };
     map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['!', ['has', 'point_count']], paint: WELL_PAINT,
       ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) }); // from it the tiles draw the wells
-    if (pmtilesMode) map.addLayer({ id: 'wells-tiles', type: 'circle', ...src, filter: WELL, minzoom: CLUSTER_BELOW_ZOOM, paint: WELL_PAINT });
     map.addLayer({ id: 'boxes', type: 'circle', source: 'boxes',
       paint: { 'circle-color': NIGHT, 'circle-radius': ['case', HL, 7, 4.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', HL, 2.5, 1.5] } });
     if (glyphs) map.addLayer({ id: 'boxes-name', type: 'symbol', source: 'boxes',
@@ -451,15 +497,10 @@
       paint: { 'text-color': '#3d4756', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
     // E55 (point 8): an outlined dataset's parts by their names (a survey, a field) where one can be read;
     // wells by their names where single wells are drawn.
-    if (glyphs) map.addLayer({ id: 'outlines-name', type: 'symbol', ...src, minzoom: 8, filter: LABEL_BASE['outlines-name'],
-      layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-max-width': 10, 'text-padding': 4,
-        visibility: state.dnames ? 'visible' : 'none' },
-      paint: { 'text-color': '#7a4a0c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
-    const WELL_NAME = { 'text-field': ['get', 'name'], 'text-size': 10, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.7, 0],
-      'text-optional': true, 'text-padding': 3, visibility: state.wnames ? 'visible' : 'none' };
-    const WELL_TEXT = { 'text-color': '#1f6d43', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 };
-    if (glyphs) map.addLayer({ id: 'wells-name', type: 'symbol', source: 'wells', minzoom: 10, filter: ['!', ['has', 'point_count']], layout: WELL_NAME, paint: WELL_TEXT });
-    if (glyphs && pmtilesMode) map.addLayer({ id: 'wells-tiles-name', type: 'symbol', ...src, minzoom: 10, filter: LABEL_BASE['wells-tiles-name'], layout: WELL_NAME, paint: WELL_TEXT });
+    // (with tiles, the outlines' names and the tiles' wells come with their header: addOutlines)
+    if (glyphs && !pmtilesMode) map.addLayer({ id: 'outlines-name', type: 'symbol', source: 'outlines', minzoom: 8, filter: LABEL_BASE['outlines-name'],
+      layout: OUTLINE_NAME(), paint: OUTLINE_TEXT });
+    if (glyphs) map.addLayer({ id: 'wells-name', type: 'symbol', source: 'wells', minzoom: 10, filter: ['!', ['has', 'point_count']], layout: WELL_NAME(), paint: WELL_TEXT });
 
     if (KINDS.length) {
       map.addSource('area-labels', { type: 'geojson', data: labelsOf(state.kind) });
@@ -484,7 +525,6 @@
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
     }
     map.on('zoom', () => drawWells());
-    map.on('moveend', () => { renderList(); writeHash(); });
     // Tiles that arrive after the highlight get it too (debounced: sourcedata fires per tile).
     let again = 0;
     map.on('sourcedata', e => { if (e.sourceId === 'outlines' && e.tile && lit.id) { clearTimeout(again); again = setTimeout(() => highlight(lit.id), 120); } });
@@ -500,11 +540,26 @@
     }
     mapReady = true;
     applyFilters();
-    mark('list');
     if (state.area) { selectArea(); if (!view) fitArea(); }
     if (state.sel) highlight(state.sel);
     if (state.sel && !view) fitTo(state.sel);
+    styled();
   });
+  // E55 slice E: the tiles' outlines, and the area tiles, join the map when their headers have come.
+  // An archive that refuses byte ranges, past the worker too, gives way to the GeoJSON as before (E15).
+  if (pmtilesMode) Promise.all([tilesP, styleP]).then(async ([t]) => {
+    if (t) { drawn = new Set(await drawnOf(t)); boxesOf(); map.getSource('boxes').setData(boxes); addOutlines(t); return; }
+    if (!has('outlines.geojson')) return;
+    outlines = await fetch('data/outlines.geojson').then(r => r.json()).catch(() => null);
+    if (!outlines) return;
+    pmtilesMode = false;
+    wellPoints = outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point');
+    drawn = new Set(outlines.features.map(f => f.properties.record_id)); boxesOf(); map.getSource('boxes').setData(boxes);
+    map.setLayerZoomRange('wells', 0, 24);
+    addOutlines(null, true);
+  });
+  if (!areasCame) areaTilesP.then(t => { areaTiles = t; if (t) protocol.add(t); return styleP; })
+    .then(() => { areasCame = true; if (state.kind) { drawKind(state.kind); selectArea(); } });
 
   // ---- Areas on the map (E48): one kind at a time; its source added the first time it is chosen and
   // kept, its two layers the only area layers in the style; the same lilac for every area (R-S2).
@@ -517,11 +572,13 @@
   function drawKind(k) {
     for (const l of ['areas-fill', 'areas-line']) if (map.getLayer(l)) map.removeLayer(l);
     if (!k) { map.getSource('area-labels').setData({ type: 'FeatureCollection', features: [] }); baseNames(); return; }
+    map.getSource('area-labels').setData(labelsOf(k));
+    if (!areasCame) { baseNames(); return; }   // E55 slice E: the area tiles' header has not come; drawn when it does
     if (!map.getSource(areaSource(k))) map.addSource(areaSource(k), areaTiles
-      ? { type: 'vector', url: 'pmtiles://' + base + 'data/areas.pmtiles', promoteId: { [`areas_${k}`]: 'area_id' }, attribution: creditOf(k) }
+      ? { type: 'vector', url: 'pmtiles://' + areaTiles.source.getKey(), promoteId: { [`areas_${k}`]: 'area_id' }, attribution: creditOf(k) }
       : { type: 'geojson', data: base + `data/areas-${k}.geojson`, promoteId: 'area_id', attribution: creditOf(k) });
     const src = { source: areaSource(k), ...(areaTiles ? { 'source-layer': `areas_${k}` } : {}) };
-    const below = map.getLayer('fields-fill') ? 'fields-fill' : undefined;
+    const below = ['fields-fill', 'wells-cluster'].find(l => map.getLayer(l));
     map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
     map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 3, 1.4] } }, below);
     map.getSource('area-labels').setData(labelsOf(k));
@@ -530,7 +587,7 @@
   }
   function selectArea() {
     for (const k of KINDS) if (map.getSource(areaSource(k))) map.removeFeatureState({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}) });
-    if (state.area && state.kind) map.setFeatureState(areaTarget(state.kind, state.area), { sel: true });
+    if (state.area && state.kind && map.getSource(areaSource(state.kind))) map.setFeatureState(areaTarget(state.kind, state.area), { sel: true });
   }
   function fitArea() {
     const b = areaById[state.kind][state.area].bbox;
@@ -592,7 +649,7 @@
     if (!id || !mapReady) return;
     const add = t => { map.setFeatureState(t, { hl: true }); lit.targets.push(t); };
     const o = pmtilesMode ? { source: 'outlines', sourceLayer: 'outlines' } : { source: 'outlines' };
-    if (drawn.has(id)) for (const f of map.querySourceFeatures('outlines', { ...(pmtilesMode ? { sourceLayer: 'outlines' } : {}),
+    if (drawn.has(id) && map.getSource('outlines')) for (const f of map.querySourceFeatures('outlines', { ...(pmtilesMode ? { sourceLayer: 'outlines' } : {}),
       filter: ['==', ['get', 'record_id'], id] })) if (f.id !== undefined) add({ ...o, id: f.id });
     const b = boxIds.indexOf(id);
     if (b >= 0) add({ source: 'boxes', id: b });
@@ -606,7 +663,7 @@
     if (!mapReady) return;
     const ids = records.filter(inArea).filter(matches).map(r => r.id);
     const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
-    for (const [l, f] of Object.entries(LAYER_BASE)) map.setFilter(l, ['all', f, idFilter]);
+    for (const [l, f] of Object.entries(LAYER_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
     for (const [l, f] of Object.entries(LABEL_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
     map.setFilter('boxes', idFilter);
     if (map.getLayer('boxes-name')) map.setFilter('boxes-name', idFilter);
@@ -641,7 +698,7 @@
   }
   let shown = { ids: [], noplace: [] };
   function renderList() {
-    if (!mapReady) { $('count').textContent = ''; return; }
+    if (!listOn) { $('count').textContent = ''; return; }
     renderChip();
     if (state.area) {
       const a = areaById[state.kind][state.area], inIt = records.filter(r => a.ids.includes(r.id) && matches(r)).sort(byTitle);
@@ -1030,7 +1087,9 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM };
 
   syncControls();
+  listOn = true;
   applyFilters();
+  mark('list');
   renderSelection();
   if (state.sel) { renderDetail(byId[state.sel]); }
 })();
