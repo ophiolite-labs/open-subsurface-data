@@ -552,13 +552,13 @@ const withAreas = c => c.route('**/data/**', async route => {
   return route.fulfill({ path: join(E48, f) }).catch(() => route.fulfill({ status: 404, body: '' }));
 });
 const FX_VIEW = 'map=4.50/5.0000/10.0000';
-const KINDS = { country: 'Countries', province: 'Provinces', basin: 'Basins' };
+const KINDS = { province: 'Provinces', basin: 'Basins' };   // E55: Countries is no choice; the fixture has no licences, so Basins is its default
 const idle = page => page.evaluate(() => new Promise(ok => window.osdMap.areTilesLoaded() && !window.osdMap.isMoving()
   ? requestAnimationFrame(() => window.osdMap.loaded() ? ok() : window.osdMap.once('idle', ok)) : window.osdMap.once('idle', ok)));
 const rendered = (page, layer) => page.evaluate(l => window.osdMap.getLayer(l)
   ? window.osdMap.queryRenderedFeatures({ layers: [l] }).map(f => f.properties.area_id ?? f.properties.record_id) : [], layer);
 const areaLayers = page => page.evaluate(() => window.osdMap.getStyle().layers.filter(l => /^areas-(fill|line)$/.test(l.id)).map(l => [l.id, l.source, l['source-layer'] || null]));
-const pressed = page => page.locator('.osd-ctrl button[aria-pressed="true"]').allInnerTexts();
+const pressed = page => page.locator('.osd-ctrl .seg:not(.names) button[aria-pressed="true"]').allInnerTexts();
 // A kind's index is read when it is first chosen (E51 J13): wait until its areas are the ones drawn.
 const KIND_OF = { Countries: 'country', Provinces: 'province', Basins: 'basin', Licences: 'licence' };
 const choose = async (page, name) => {
@@ -595,7 +595,7 @@ test('J8 the files: every area in areas.json holds a dataset, the drawn files ho
   assert.ok(!index.kinds.basin.areas.some(a => a.area_id === 'usgs-1003'), 'the empty basin is not in the index');
 });
 
-test('J8 switches Countries / Provinces / Basins: one on, only its areas drawn, only its file requested, its credit shown', async () => {
+test('J8 (E55) switches Basins / Provinces: one on, only its areas drawn, only its file requested, its credit shown; no Countries', async () => {
   const { index } = await areasBuilt;
   for (const k of Object.keys(KINDS)) {
     const { context, page, errors, requested } = await openFx(`${FX_VIEW}&o=${k}`);
@@ -611,15 +611,20 @@ test('J8 switches Countries / Provinces / Basins: one on, only its areas drawn, 
   }
   // switching fetches the other kind on demand and keeps what was fetched
   const { context, page, errors, requested } = await openFx();
-  assert.equal(await page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button').count(), 3, 'no Licences part without that kind in areas.json');
-  await choose(page, 'Basins');
-  assert.deepEqual(await pressed(page), ['Basins', 'Flat']);
+  assert.deepEqual(await page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button').allInnerTexts(), ['Basins', 'Provinces'], 'no Licences part without that kind in areas.json; no Countries');
+  assert.deepEqual(await pressed(page), ['Basins', 'Flat'], 'without licences, the first choice is drawn');
   assert.deepEqual(await areaLayers(page), [['areas-fill', 'areas-basin', null], ['areas-line', 'areas-basin', null]]);
-  assert.match(await page.evaluate(() => location.hash), /o=basin/);
-  await choose(page, 'Countries');
-  assert.deepEqual([...new Set(await rendered(page, 'areas-fill'))].sort(), index.kinds.country.areas.map(a => a.area_id).sort());
-  assert.deepEqual(requested.filter(p => /areas/.test(p)), ['/data/areas-country.json', '/data/areas-country.geojson', '/data/areas-basin.json', '/data/areas-basin.geojson'],
-    'Basins fetched once on demand; Countries not again');
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /o=/, 'the default is not written');
+  await choose(page, 'Provinces');
+  assert.match(await page.evaluate(() => location.hash), /o=province/);
+  await choose(page, 'Basins');
+  assert.deepEqual([...new Set(await rendered(page, 'areas-fill'))].sort(), index.kinds.basin.areas.map(a => a.area_id).sort());
+  assert.deepEqual(requested.filter(p => /areas/.test(p)).sort(), ['/data/areas-basin.geojson', '/data/areas-basin.json', '/data/areas-country.json', '/data/areas-province.geojson', '/data/areas-province.json'],
+    'Provinces fetched once on demand; Basins not again; countries\' index only (it places the records), never their outlines');
+  await page.getByRole('button', { name: 'Basins', exact: true }).click();
+  await page.waitForFunction(() => !window.osdMap.getLayer('areas-fill'));
+  assert.deepEqual(await pressed(page), ['Flat'], 'a second click on the one drawn draws none');
+  assert.match(await page.evaluate(() => location.hash), /o=none/);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -683,25 +688,34 @@ test('J8 a second click on the area clears it; a click on a dataset inside an ar
   await context.close();
 });
 
-test('J9 turns Names on and off: one name per drawn area at its label point, and the dataset dots\' names with them', async () => {
+test('J9 (E55, point 8) names are on at the start and each kind has its switch: the drawn areas\' names, the datasets\' names; off and on again, and a reload keeps them', async () => {
   const { index } = await areasBuilt;
   for (const k of Object.keys(KINDS)) {
     const { context, page, errors } = await openFx(`${FX_VIEW}&o=${k}`);
     const ids = index.kinds[k].areas.map(a => a.area_id).sort();
-    assert.deepEqual(await rendered(page, 'areas-name'), [], `${k}: names off by default`);
-    assert.deepEqual(await rendered(page, 'boxes-name'), [], 'no dataset names either');
-    await page.getByRole('button', { name: 'Names', exact: true }).click(); await idle(page);
     const names = await rendered(page, 'areas-name');
-    assert.deepEqual(names.sort(), ids, `${k}: one name per drawn area (${names.length} for ${ids.length})`);
-    assert.ok((await rendered(page, 'boxes-name')).length > 0, 'the dataset dots show their names');
+    assert.deepEqual(names.sort(), ids, `${k}: one name per drawn area at the start (${names.length} for ${ids.length})`);
+    assert.ok((await rendered(page, 'boxes-name')).length > 0, 'the dataset dots show their names at the start');
     const symbols = await page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l.type === 'symbol' && l.source !== 'openmaptiles').map(l => l.id));
     assert.equal(symbols.at(-1), 'areas-name', 'area names are the top symbol layer: placed first, they win collisions over dataset names');
-    assert.match(await page.evaluate(() => location.hash), /n=1/);
     assert.equal(await page.evaluate(() => window.osdMap._fadeDuration), 0, 'fadeDuration 0');
-    await page.getByRole('button', { name: 'Names', exact: true }).click(); await idle(page);
-    assert.deepEqual(await rendered(page, 'areas-name'), [], 'off shows none');
-    assert.deepEqual(await rendered(page, 'boxes-name'), []);
-    assert.doesNotMatch(await page.evaluate(() => location.hash), /n=1/);
+    const areaBtn = page.locator('.osd-ctrl .names button[data-n="names"]');
+    assert.equal(await areaBtn.innerText(), KINDS[k], 'the area names\' switch is named after what is drawn');
+    await areaBtn.click(); await idle(page);
+    assert.deepEqual(await rendered(page, 'areas-name'), [], 'area names off');
+    assert.ok((await rendered(page, 'boxes-name')).length > 0, 'dataset names stay: one switch per kind');
+    await page.getByRole('button', { name: 'Show dataset names' }).click(); await idle(page);
+    assert.deepEqual(await rendered(page, 'boxes-name'), [], 'dataset names off');
+    await page.getByRole('button', { name: 'Show well names' }).click();
+    const hash = await page.evaluate(() => location.hash);
+    for (const re of [/n=0/, /nd=0/, /nw=1/]) assert.match(hash, re);
+    await page.reload(); await frontReady(page); await idle(page);
+    assert.deepEqual(await rendered(page, 'areas-name'), [], 'a reload keeps area names off');
+    assert.deepEqual(await rendered(page, 'boxes-name'), [], 'and dataset names off');
+    assert.deepEqual(await page.locator('.osd-ctrl .names button[aria-pressed="true"]').allInnerTexts(), ['Wells'], 'and well names on');
+    assert.equal(await page.evaluate(() => window.osdMap.getLayer('wells-name') ? window.osdMap.getLayoutProperty('wells-name', 'visibility') : 'visible'), 'visible');
+    await page.locator('.osd-ctrl .names button[data-n="names"]').click(); await idle(page);
+    assert.deepEqual((await rendered(page, 'areas-name')).sort(), ids, 'on again');
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -718,30 +732,24 @@ const BASE_LABELS = { version: 8, glyphs: 'https://tiles.openfreemap.org/fonts/{
     placeLayer('label_state', ['==', ['get', 'class'], 'state']), placeLayer('label_city', ['==', ['get', 'class'], 'city']),
     placeLayer('label_country_1', ['all', ['==', ['get', 'class'], 'country'], ['==', ['get', 'rank'], 1]]),
     placeLayer('label_country_3', ['all', ['==', ['get', 'class'], 'country'], ['>=', ['get', 'rank'], 3]])] };
-test('J9 with Names on, a country or a province is named once: the base map\'s names of that kind give way to ours', async () => {
-  const { context, page, errors } = await open(`${FX_VIEW}&o=country`, { routes: async c => { await withAreas(c);
+test('J9 with names on, a province is named once: the base map\'s names of that kind give way to ours', async () => {
+  const { context, page, errors } = await open(`${FX_VIEW}&o=province`, { routes: async c => { await withAreas(c);
     await c.route(u => u.host === 'tiles.openfreemap.org' && u.pathname.startsWith('/styles/'), r => r.fulfill({ json: BASE_LABELS })); } });
   const hidden = () => page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l['source-layer'] === 'place' && (l.layout || {}).visibility === 'none').map(l => l.id).sort());
-  assert.deepEqual(await hidden(), [], 'Names off: the base map names everything');
-  await page.getByRole('button', { name: 'Names', exact: true }).click();
-  assert.deepEqual(await hidden(), ['label_country_1', 'label_country_3'], 'countries: ours only');
-  await page.getByRole('button', { name: KINDS.province, exact: true }).click();
-  await page.waitForFunction(() => window.osdMap.getLayer('areas-fill') && /o=province/.test(location.hash));
-  assert.deepEqual(await hidden(), ['label_state'], 'provinces: ours instead of the base map\'s states; its countries back');
+  assert.deepEqual(await hidden(), ['label_state'], 'provinces: ours instead of the base map\'s states; countries are the base map\'s (E55: never drawn by us)');
   await page.getByRole('button', { name: KINDS.basin, exact: true }).click();
-  await page.waitForFunction(() => /o=basin/.test(location.hash));
+  await page.waitForFunction(() => /o=basin/.test(location.hash) || !/o=/.test(location.hash));
   await page.waitForFunction(() => window.osdMap.getStyle().layers.every(l => l['source-layer'] !== 'place' || (l.layout || {}).visibility !== 'none'));
-  await page.getByRole('button', { name: KINDS.country, exact: true }).click();
-  await page.waitForFunction(() => /o=country/.test(location.hash) || !/o=/.test(location.hash));
-  await page.waitForFunction(() => window.osdMap.getStyle().layers.some(l => l.id === 'label_country_1' && (l.layout || {}).visibility === 'none'));
-  await page.getByRole('button', { name: 'Names', exact: true }).click();
-  assert.deepEqual(await hidden(), [], 'Names off: the base map\'s names back');
+  await page.getByRole('button', { name: KINDS.province, exact: true }).click();
+  await page.waitForFunction(() => window.osdMap.getStyle().layers.some(l => l.id === 'label_state' && (l.layout || {}).visibility === 'none'));
+  await page.locator('.osd-ctrl .names button[data-n="names"]').click();
+  assert.deepEqual(await hidden(), [], 'area names off: the base map\'s names back');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
 test('J8 (E53) on a laptop the opened credits, licence credits and foot line included, never cover the switch of the kind of area', async () => {
-  for (const [viewport, kind] of [[{ width: 1280, height: 800 }, 'licence'], [{ width: 1024, height: 700 }, 'country'], [DESKTOP, 'licence']]) {
+  for (const [viewport, kind] of [[{ width: 1280, height: 800 }, 'licence'], [{ width: 1024, height: 700 }, 'basin'], [DESKTOP, 'licence']]) {
     const { context, page, errors } = await open(`o=${kind}&${NORTH_SEA}`, { viewport });
     await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});   // the foot line, when the build has build.json
     await page.evaluate(() => document.querySelector('.maplibregl-ctrl-attrib').classList.add('maplibregl-compact-show'));
@@ -761,7 +769,7 @@ test('J10 switches Flat / Globe: the projection is globe, the hash says so, and 
   await page.getByRole('button', { name: 'Globe', exact: true }).click();
   await page.waitForFunction(() => /p=globe/.test(location.hash));
   assert.equal(await page.evaluate(() => window.osdMap.getProjection().type), 'globe');
-  assert.deepEqual(await pressed(page), ['Countries', 'Globe']);
+  assert.deepEqual(await pressed(page), ['Licences', 'Globe']);
   await assertListFollows(page, committed.records, 'North Sea on the globe');
   await page.getByRole('button', { name: 'Flat', exact: true }).click();
   assert.equal(await page.evaluate(() => window.osdMap.getProjection().type), 'mercator');
@@ -911,19 +919,15 @@ const withLicences = c => c.route('**/data/**', async route => {
   return route.fulfill({ path: join(E51, f) }).catch(() => route.fulfill({ status: 404, body: '' }));
 });
 
-test('J13 switches to Licences: P1 drawn, a click on it lists its datasets, the row names its blocks, the attribution the regulator and the date "as of"', async () => {
+test('J13 (E55: Licences first and drawn at the start) P1 drawn, a click on it lists its datasets, the row names its blocks, the attribution the regulator and the date "as of"', async () => {
   const { records, licence } = await licencesBuilt;
   assert.deepEqual(licence.areas.map(a => a.area_id), ['XA:P1'], 'P2 holds nothing: not in the index');
   const requested = [];
   const { context, page, errors } = await open('map=7.00/7.0000/5.0000', { routes: c => { c.on('request', r => requested.push(new URL(r.url()).pathname)); return withLicences(c); } });   // over P1 (1° a side)
   await idle(page);
-  assert.deepEqual(await page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button').allInnerTexts(), ['Countries', 'Provinces', 'Basins', 'Licences']);
-  assert.deepEqual(requested.filter(p => /areas/.test(p)), ['/data/areas-country.json', '/data/areas-country.geojson'], 'no licence file at the first load');
-  assert.equal(await page.locator('#list li[data-id="fixture/register"] .blk:not([hidden])').count(), 0, 'no blocks named while Countries are drawn');
-
-  await choose(page, 'Licences');
-  assert.deepEqual(await pressed(page), ['Licences', 'Flat']);
-  assert.deepEqual(requested.filter(p => /areas-licence/.test(p)), ['/data/areas-licence.json', '/data/areas-licence.geojson'], 'fetched when chosen');
+  assert.deepEqual(await page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button').allInnerTexts(), ['Licences', 'Basins', 'Provinces']);
+  assert.deepEqual(await pressed(page), ['Licences', 'Flat'], 'licences drawn with no o= in the address');
+  assert.deepEqual(requested.filter(p => /areas/.test(p)).sort(), ['/data/areas-country.json', '/data/areas-licence.geojson', '/data/areas-licence.json'], 'the licences\' files at the first load; no country outlines');
   assert.deepEqual([...new Set(await rendered(page, 'areas-fill'))], ['XA:P1']);
   const credit = await page.locator('.maplibregl-ctrl-attrib-inner').innerText();
   assert.match(credit, /Licences: FXR, as of 2026-11-25\. Fixture regulator/, 'the regulator, the date as of, the credit');
@@ -936,11 +940,46 @@ test('J13 switches to Licences: P1 drawn, a click on it lists its datasets, the 
   const p1 = licence.areas[0];
   assert.deepEqual((await listed(page)).ids, byTitleIds(records, p1.ids), 'the list is exactly P1\'s datasets');
   assert.equal(await page.locator('#area-chip span').innerText(), 'P1');
-  assert.match(await page.evaluate(() => location.hash), /o=licence&area=XA%3AP1|o=licence.*area=XA(%3A|:)P1/);
+  assert.match(await page.evaluate(() => location.hash), /area=XA(%3A|:)P1/);
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /o=/, 'licences are the default: not written');
   assert.equal(await page.locator('#list li[data-id="fixture/register"] .blk:not([hidden])').innerText(), ' · blocks 7/9, 7/12', 'the row names its blocks');
 
-  await choose(page, 'Countries');
+  await choose(page, 'Basins');
   assert.equal(await page.locator('#list li[data-id="fixture/register"] .blk:not([hidden])').count(), 0, 'blocks named only while Licences are drawn');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('J8 (E55, points 6, 7, 9) a fresh address draws licences; the switch lists Licences, Basins, Provinces, each with its picture; the pictures cost no request', async () => {
+  const requested = [];
+  const { context, page, errors } = await open(NORTH_SEA, { routes: c => c.on('request', r => requested.push(new URL(r.url()).pathname)) });
+  await idle(page);
+  const opts = page.locator('.osd-ctrl .seg[aria-label="Areas drawn"] button');
+  assert.deepEqual(await opts.allInnerTexts(), ['Licences', 'Basins', 'Provinces'], 'in that order; no Countries');
+  assert.deepEqual(await pressed(page), ['Licences', 'Flat']);
+  assert.deepEqual((await areaLayers(page)).map(l => l.slice(0, 2)), [['areas-fill', 'areas-licence'], ['areas-line', 'areas-licence']]);
+  assert.ok((await rendered(page, 'areas-fill')).length > 0, 'licences drawn in the North Sea');
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /o=/, 'the default is not written');
+  const thumbs = await opts.evaluateAll(bs => bs.map(b => { const s = b.querySelector('svg.thumb'); return s && s.getBoundingClientRect().width > 20 ? s.innerHTML.length : 0; }));
+  assert.ok(thumbs.every(n => n > 0 && n < 600), `each option has its picture, a few hundred bytes (${thumbs})`);
+  assert.equal(new Set(thumbs).size, 3, 'three different pictures');
+  assert.deepEqual(requested.filter(p => /thumb|\.svg$|\.png$|\.jpe?g$|\.webp$/.test(p)), [], 'no request for a picture');
+  await page.locator('.maplibregl-ctrl-bottom-left').screenshot({ path: join(OUT, 'e55-outline-switch.png') });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('J15 (E55) on a phone the licences\' long credits stay folded under their (i) and never cover the outline switch; the (i) opens them', async () => {
+  const { context, page, errors } = await open(NORTH_SEA, { viewport: { width: 393, height: 690 } });
+  await idle(page); await page.waitForTimeout(500);
+  const at = page.locator('.maplibregl-ctrl-attrib');
+  assert.equal(await at.evaluate(el => el.classList.contains('maplibregl-compact-show')), false, 'folded');
+  for (const name of ['Licences', 'Basins', 'Provinces']) {
+    const b = page.getByRole('button', { name, exact: true });
+    assert.equal(await b.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true, `${name} not covered`);
+  }
+  await page.locator('.maplibregl-ctrl-attrib-button').click();
+  assert.equal(await at.evaluate(el => el.classList.contains('maplibregl-compact-show')), true, 'the (i) opens them');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -978,8 +1017,7 @@ test('J14 (E48 half) shares the address: a second browser shows the same kind of
   const at = await pointIn(a.page, 'XB-W');
   await a.page.mouse.click(at.x, at.y);
   await a.page.locator('#area-chip:not([hidden])').waitFor();
-  await a.page.getByRole('button', { name: 'Names', exact: true }).click();
-  await a.page.getByRole('button', { name: 'Globe', exact: true }).click();
+  await a.page.getByRole('button', { name: 'Globe', exact: true }).click();   // E55: names are on from the start
   await a.page.locator('#filters-btn').click();
   await a.page.locator('#access .chip', { hasText: /^Download$/ }).click();
   await a.page.locator('#filters-btn').click();
@@ -993,7 +1031,7 @@ test('J14 (E48 half) shares the address: a second browser shows the same kind of
     sel: await p.evaluate(() => window.osdMap.getFeatureState({ source: 'areas-province', id: 'XB-W' }).sel),
     view: await p.evaluate(() => [window.osdMap.getZoom().toFixed(2), window.osdMap.getCenter().lat.toFixed(3), window.osdMap.getCenter().lng.toFixed(3)]) });
   const want = await seen(a.page), hash = await a.page.evaluate(() => location.hash);
-  for (const k of [/o=province/, /area=XB-W/, /n=1/, /p=globe/, /a=anonymous/, /pick=/, /map=/]) assert.match(hash, k);
+  for (const k of [/o=province/, /area=XB-W/, /p=globe/, /a=anonymous/, /pick=/, /map=/]) assert.match(hash, k);
   assert.equal(want.chip, 'Borduria West');
   assert.equal(want.projection, 'globe');
   assert.ok(want.names.length > 0 && want.sel === true);
@@ -1023,13 +1061,14 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
   await context.close();
   // E48: the switches are on the map, inside the screen and not covered, and a tap works
   const fx = await openFx('', PHONE);
-  for (const name of ['Countries', 'Provinces', 'Basins', 'Names', 'Flat', 'Globe']) {
+  for (const name of ['Basins', 'Provinces', 'Show dataset names', 'Show well names', 'Show basin names', 'Flat', 'Globe']) {
     const b = fx.page.getByRole('button', { name, exact: true }), box = await b.boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= PHONE.width && box.height >= 30, `${name} on screen`);
-    assert.equal(await b.evaluate(el => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el; }), true, `${name} not covered`);
+    assert.equal(await b.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true, `${name} not covered`);
   }
-  await fx.page.getByRole('button', { name: 'Basins', exact: true }).click();
-  assert.deepEqual(await pressed(fx.page), ['Basins', 'Flat']);
+  await fx.page.getByRole('button', { name: 'Provinces', exact: true }).click();
+  await fx.page.waitForFunction(() => /o=province/.test(location.hash));
+  assert.deepEqual(await pressed(fx.page), ['Provinces', 'Flat']);
   assert.ok(await noHorizontalScroll(fx.page));
   assert.deepEqual(fx.errors, []);
   await fx.context.close();
@@ -1054,8 +1093,9 @@ test('budget: the first load of / on the real catalogue stays under 1 MB from th
     console.log(`# front page first load #${hash}: site ${sum(site)} bytes in ${site.length} requests; libraries ${sum(libs)} bytes (unpkg, uncompressed here);`,
       `fonts ${sum(fonts)} bytes (answered empty offline; Google Fonts online)`);
     assert.deepEqual(site.filter(r => /outlines\.geojson|collections\.json|mirror\.json/.test(r.url)), [], 'nothing the first view does not need');
-    assert.ok(site.some(r => /areas-country\.json/.test(r.url)) && site.some(r => /areas\.pmtiles/.test(r.url)), 'with Countries on');
-    assert.deepEqual(site.filter(r => /areas(-licence)?\.json/.test(r.url)), [], 'no licence index at the first load (J13)');
+    assert.ok(site.some(r => /areas-country\.json/.test(r.url)) && site.some(r => /areas\.pmtiles/.test(r.url)), 'the countries\' index (it places records) and the area tiles');
+    assert.ok(site.some(r => /areas-licence\.json/.test(r.url)), 'E55: licences drawn at the start, their index read');
+    assert.deepEqual(site.filter(r => /areas\.json/.test(r.url)), [], 'never the whole index');
     // E48 acceptance 8: what switching to Provinces and then to Basins requests, stated in the PR
     for (const kind of ['Provinces', 'Basins']) {
       const from = log.length;

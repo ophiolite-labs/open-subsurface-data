@@ -30,6 +30,10 @@
   builtP.catch(() => {}); // awaited below, where a failure still stops the page
   const files = (await fetch('data/files.txt').then(r => r.ok ? r.text() : '').catch(() => '')).split('\n').map(l => l.split('\t')[0]); // name, size, fingerprint (E50)
   const has = f => files.includes(f);
+  // E55 (points 6, 7): licences are drawn when the address names no outline, so their index is asked for
+  // as soon as files.txt says the build has it (countries' index is read to place the datasets that
+  // state only a country; countries are never drawn).
+  if (!new URLSearchParams(location.hash.slice(1)).get('o') && has('areas-licence.json')) indexP.licence = indexOf('licence');
   const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
   // E50: a return visit can hold a stale byte range whose ETag the host no longer gives (GitHub
   // Pages' ETag for one file differs between its servers); the range then comes back as the whole
@@ -88,7 +92,12 @@
     index.kinds[k] = d && Array.isArray(d.areas) ? d : { sources: [], areas: [] };
     areaById[k] = Object.fromEntries(index.kinds[k].areas.map(a => [a.area_id, a]));
   });
-  const hashKind = () => { const o = new URLSearchParams(location.hash.slice(1)).get('o'); return KINDS.includes(o) ? o : KINDS[0]; };
+  // E55 (points 6, 7, 9): the outlines a visitor can draw, Licences first and the default; Countries is
+  // no choice (the base map shows them). #o=country from an old link, or #o=none, draws none.
+  const OUTLINES = ['licence', 'basin', 'province'].filter(k => KINDS.includes(k));
+  const DEFAULT_KIND = OUTLINES[0] || null;
+  const kindOf = o => OUTLINES.includes(o) ? o : o === 'country' || o === 'none' ? null : DEFAULT_KIND;
+  const hashKind = () => kindOf(new URLSearchParams(location.hash.slice(1)).get('o'));
   await Promise.all([...new Set(['country', hashKind()])].filter(k => KINDS.includes(k)).map(loadKind));
   const areasOf = k => (index.kinds[k] || { areas: [] }).areas;
   // The credits of the sources whose areas are drawn; licences also name the regulator and the date of the
@@ -172,7 +181,7 @@
   document.addEventListener('scroll', () => hideTip(), true);
 
   const state = { q: '', kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
-    kind: KINDS[0] || null, area: null, names: false, globe: false };
+    kind: DEFAULT_KIND, area: null, names: true, dnames: true, wnames: false, globe: false };
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     state.q = (h.get('q') || '').trim().toLowerCase();
@@ -186,9 +195,13 @@
     state.starter = anyStarter && h.get('starter') === '1';
     state.sel = byId[h.get('sel')] ? h.get('sel') : null;
     state.pick = [...new Set((h.get('pick') || '').split(',').filter(id => byId[id]))];
-    state.kind = KINDS.includes(h.get('o')) ? h.get('o') : KINDS[0] || null;
+    state.kind = kindOf(h.get('o'));
     state.area = state.kind && (areaById[state.kind] || {})[h.get('area')] ? h.get('area') : null;
-    state.names = h.get('n') === '1';
+    // E55 (point 8): names of the areas drawn (n), of datasets (nd) and of wells (nw); the first two on
+    // unless the address says 0, wells' off unless it says 1. An old n=1 keeps its meaning.
+    state.names = h.get('n') !== '0';
+    state.dnames = h.get('nd') !== '0';
+    state.wnames = h.get('nw') === '1';
     state.globe = h.get('p') === 'globe';
     const m = (h.get('map') || '').split('/').map(Number);
     return m.length === 3 && m.every(Number.isFinite) ? { zoom: m[0], center: [m[2], m[1]] } : null;
@@ -204,9 +217,11 @@
     if (state.starter) h.set('starter', '1');
     if (state.sel) h.set('sel', state.sel);
     if (state.pick.length) h.set('pick', state.pick.join(','));
-    if (state.kind && state.kind !== KINDS[0]) h.set('o', state.kind);
+    if (state.kind !== DEFAULT_KIND) h.set('o', state.kind || 'none');
     if (state.area) h.set('area', state.area);
-    if (state.names) h.set('n', '1');
+    if (!state.names) h.set('n', '0');
+    if (!state.dnames) h.set('nd', '0');
+    if (state.wnames) h.set('nw', '1');
     if (state.globe) h.set('p', 'globe');
     if (map && mapReady) {
       const c = map.getCenter();
@@ -274,21 +289,31 @@
     map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, at); return el; };
   const seg = (label, items) => `<div class="seg" role="group" aria-label="${label}">${items.map(([v, t]) =>
     `<button type="button" data-v="${v}" aria-pressed="false">${t}</button>`).join('')}</div>`;
-  const kindCtl = KINDS.length ? control(seg('Areas drawn', KINDS.map(k => [k, KIND_LABEL[k]])) +
-    '<button type="button" class="names" aria-pressed="false">Names</button>', 'bottom-left') : null;
+  // E55 (point 9): each outline choice with a small picture of what it draws, as a map's layer chooser
+  // shows (inline, no request); a second click on the one drawn draws none.
+  const THUMB = {
+    licence: '<path d="M2 3h12v8H2zM14 3h12v8H14zM26 3h10v8H26zM2 11h12v8H2zM14 11h12v8H14zM26 11h10v8H26zM2 19h12v6H2zM14 19h12v6H14zM26 19h10v6H26z" class="ln"/><path d="M14 11h12v8H14zM26 19h10v6H26z" class="fl"/>',
+    basin: '<path d="M5 15c0-7 7-11 15-11s14 3 14 9-5 10-13 10S5 21 5 15z" class="fl"/><path d="M5 15c0-7 7-11 15-11s14 3 14 9-5 10-13 10S5 21 5 15z" class="ln"/><path d="M11 15c2-3 6-5 10-4s7 2 8 4" class="ln th"/>',
+    province: '<path d="M2 4l11-1 2 9-13 3zM13 3l12 2-3 8-7-1zM25 5l11 1-1 10-13-3zM2 15l13-3 7 1-2 12H3zM22 13l13 3-1 9H20z" class="ln"/><path d="M13 3l12 2-3 8-7-1z" class="fl"/>' };
+  const thumb = k => `<svg class="thumb" viewBox="0 0 38 28" aria-hidden="true">${THUMB[k] || ''}</svg>`;
+  // E55 (point 8): one switch per kind of name, beside the outline choice, in the same control.
+  const namesCtl = control((OUTLINES.length ? seg('Areas drawn', OUTLINES.map(k => [k, `${thumb(k)}<span>${KIND_LABEL[k]}</span>`])) : '') +
+    `<div class="seg names" role="group" aria-label="Names"><span class="lab" aria-hidden="true">Names</span>${
+    [['dnames', 'Datasets', 'dataset names'], ['wnames', 'Wells', 'well names'], ['names', '', 'area names']].map(([k, t, a]) =>
+      `<button type="button" data-n="${k}" aria-pressed="false" aria-label="Show ${a}">${t}</button>`).join('')}</div>`, 'bottom-left');
+  const kindCtl = OUTLINES.length ? namesCtl : null;
   const projCtl = control(seg('Projection', [['flat', 'Flat'], ['globe', 'Globe']]), 'bottom-right');
-  if (kindCtl) {
-    kindCtl.querySelectorAll('.seg button').forEach(b => b.onclick = () => setKind(b.dataset.v));
-    kindCtl.querySelector('.names').onclick = () => setNames(!state.names);
-  }
+  if (kindCtl) kindCtl.querySelectorAll('.seg[aria-label="Areas drawn"] button').forEach(b => b.onclick = () => setKind(b.dataset.v === state.kind ? null : b.dataset.v));
+  namesCtl.querySelectorAll('.names button').forEach(b => b.onclick = () => setNames(b.dataset.n, !state[b.dataset.n]));
   projCtl.querySelectorAll('button').forEach(b => b.onclick = () => setGlobe(b.dataset.v === 'globe'));
   // E53: the opened credits (bottom right) wrap before they reach the switch of the kind of area (bottom left).
-  if (kindCtl && 'ResizeObserver' in window) new ResizeObserver(() => map.getContainer().style.setProperty('--left-w', kindCtl.parentNode.offsetWidth + 'px')).observe(kindCtl.parentNode);
+  if ('ResizeObserver' in window) new ResizeObserver(() => map.getContainer().style.setProperty('--left-w', namesCtl.parentNode.offsetWidth + 'px')).observe(namesCtl.parentNode);
   function syncMapControls() {
-    if (kindCtl) {
-      kindCtl.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.kind)));
-      kindCtl.querySelector('.names').setAttribute('aria-pressed', String(state.names));
-    }
+    if (kindCtl) kindCtl.querySelectorAll('.seg[aria-label="Areas drawn"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.kind)));
+    namesCtl.querySelectorAll('.names button').forEach(b => b.setAttribute('aria-pressed', String(state[b.dataset.n])));
+    const an = namesCtl.querySelector('[data-n="names"]');
+    an.hidden = !state.kind; an.textContent = state.kind ? KIND_LABEL[state.kind] : '';
+    if (state.kind) an.setAttribute('aria-label', `Show ${KIND_LABEL[state.kind].toLowerCase().replace(/s$/, '')} names`);
     projCtl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'globe') === state.globe)));
     for (const b of document.querySelectorAll('#list .blk')) b.hidden = state.kind !== 'licence';
   }
@@ -369,6 +394,9 @@
     'surveys-fill': SURVEY, 'surveys-line': ['all', SURVEY, DERIVED], 'surveys-dash': ['all', SURVEY, PLACEHOLDER],
     ...(pmtilesMode ? { 'wells-tiles': WELL } : {}),
   };
+  // Label layers (E55) take the same filters where the base map has glyphs to draw them.
+  const LABEL_BASE = { 'outlines-name': ['all', ['in', ['get', 'kind'], ['literal', ['survey-3d', 'survey-2d', 'field', 'block']]], ['==', ['geometry-type'], 'Polygon']],
+    ...(pmtilesMode ? { 'wells-tiles-name': WELL } : {}) };
   const CLICKABLE = ['surveys-fill', 'fields-fill', 'wells', 'boxes', ...(pmtilesMode ? ['wells-tiles'] : [])];
 
   // E50: our sources and layers go in as soon as the base map's style is read ('style.load'), not
@@ -409,14 +437,25 @@
       paint: { 'circle-color': NIGHT, 'circle-radius': ['case', HL, 7, 4.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', HL, 2.5, 1.5] } });
     if (glyphs) map.addLayer({ id: 'boxes-name', type: 'symbol', source: 'boxes',
       layout: { 'text-field': ['get', 'name'], 'text-size': 10.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.8, 0],
-        'text-optional': true, 'text-max-width': 12, 'text-padding': 6, visibility: state.names ? 'visible' : 'none' },
+        'text-optional': true, 'text-max-width': 12, 'text-padding': 6, visibility: state.dnames ? 'visible' : 'none' },
       paint: { 'text-color': '#3d4756', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
+    // E55 (point 8): an outlined dataset's parts by their names (a survey, a field) where one can be read;
+    // wells by their names where single wells are drawn.
+    if (glyphs) map.addLayer({ id: 'outlines-name', type: 'symbol', ...src, minzoom: 8, filter: LABEL_BASE['outlines-name'],
+      layout: { 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-max-width': 10, 'text-padding': 4,
+        visibility: state.dnames ? 'visible' : 'none' },
+      paint: { 'text-color': '#7a4a0c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
+    const WELL_NAME = { 'text-field': ['get', 'name'], 'text-size': 10, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.7, 0],
+      'text-optional': true, 'text-padding': 3, visibility: state.wnames ? 'visible' : 'none' };
+    const WELL_TEXT = { 'text-color': '#1f6d43', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3 };
+    if (glyphs) map.addLayer({ id: 'wells-name', type: 'symbol', source: 'wells', minzoom: 10, filter: ['!', ['has', 'point_count']], layout: WELL_NAME, paint: WELL_TEXT });
+    if (glyphs && pmtilesMode) map.addLayer({ id: 'wells-tiles-name', type: 'symbol', ...src, minzoom: 10, filter: LABEL_BASE['wells-tiles-name'], layout: WELL_NAME, paint: WELL_TEXT });
 
     if (KINDS.length) {
       map.addSource('area-labels', { type: 'geojson', data: labelsOf(state.kind) });
       if (glyphs) map.addLayer({ id: 'areas-name', type: 'symbol', source: 'area-labels',
         layout: { 'text-field': ['get', 'name'], 'text-size': 13, 'text-font': ['Noto Sans Bold'], 'text-max-width': 9,
-          'text-padding': 1, visibility: state.names ? 'visible' : 'none' },
+          'text-padding': 1, visibility: state.names && state.kind ? 'visible' : 'none' },
         paint: { 'text-color': AREA_TEXT, 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 } });
       drawKind(state.kind);
       // A dataset feature under the pointer wins; otherwise the area is the filter (a second click clears it).
@@ -441,7 +480,14 @@
     map.on('sourcedata', e => { if (e.sourceId === 'outlines' && e.tile && lit.id) { clearTimeout(again); again = setTimeout(() => highlight(lit.id), 120); } });
     if (state.globe) map.setProjection({ type: 'globe' });
     // On a phone the credits start folded under their (i), so the switches at the bottom stay reachable.
-    if (matchMedia('(max-width: 720px)').matches) for (const el of document.querySelectorAll('.maplibregl-compact-show')) el.classList.remove('maplibregl-compact-show');
+    // E55: and stay folded when a source's credits arrive later (the licences' are long and drawn at the
+    // start), until the visitor opens them with the (i).
+    if (matchMedia('(max-width: 720px)').matches) for (const at of document.querySelectorAll('.maplibregl-ctrl-attrib')) {
+      let asked = false;
+      const fold = () => { if (!asked && at.classList.contains('maplibregl-compact-show')) at.classList.remove('maplibregl-compact-show'); };
+      at.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) asked = true; }, true);
+      fold(); new MutationObserver(fold).observe(at, { attributes: true, attributeFilter: ['class'] });
+    }
     mapReady = true;
     applyFilters();
     mark('list');
@@ -460,6 +506,7 @@
   const areaTarget = (k, id) => ({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}), id });
   function drawKind(k) {
     for (const l of ['areas-fill', 'areas-line']) if (map.getLayer(l)) map.removeLayer(l);
+    if (!k) { map.getSource('area-labels').setData({ type: 'FeatureCollection', features: [] }); baseNames(); return; }
     if (!map.getSource(areaSource(k))) map.addSource(areaSource(k), areaTiles
       ? { type: 'vector', url: 'pmtiles://' + base + 'data/areas.pmtiles', promoteId: { [`areas_${k}`]: 'area_id' }, attribution: creditOf(k) }
       : { type: 'geojson', data: base + `data/areas-${k}.geojson`, promoteId: 'area_id', attribution: creditOf(k) });
@@ -468,11 +515,12 @@
     map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
     map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 3, 1.4] } }, below);
     map.getSource('area-labels').setData(labelsOf(k));
+    if (map.getLayer('areas-name')) map.setLayerZoomRange('areas-name', k === 'licence' ? 6 : 0, 24);   // licences' names where they fit
     baseNames();
   }
   function selectArea() {
     for (const k of KINDS) if (map.getSource(areaSource(k))) map.removeFeatureState({ source: areaSource(k), ...(areaTiles ? { sourceLayer: `areas_${k}` } : {}) });
-    if (state.area) map.setFeatureState(areaTarget(state.kind, state.area), { sel: true });
+    if (state.area && state.kind) map.setFeatureState(areaTarget(state.kind, state.area), { sel: true });
   }
   function fitArea() {
     const b = areaById[state.kind][state.area].bbox;
@@ -487,13 +535,19 @@
   async function setKind(k) {
     if (k === state.kind) return;
     state.kind = k; state.area = null; syncMapControls();
-    if (!index.kinds[k]) { await loadKind(k); if (k !== state.kind) return; }
+    if (k && !index.kinds[k]) { await loadKind(k); if (k !== state.kind) return; }
     if (mapReady) { drawKind(k); selectArea(); }
     syncMapControls(); applyFilters();
   }
-  function setNames(on) {
-    state.names = on;
-    if (mapReady) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none'); baseNames(); }
+  const NAME_LAYERS = { names: ['areas-name'], dnames: ['boxes-name', 'outlines-name'], wnames: ['wells-name', 'wells-tiles-name'] };
+  function showNames() {
+    for (const [k, ls] of Object.entries(NAME_LAYERS)) for (const l of ls)
+      if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state[k] && (k !== 'names' || state.kind) ? 'visible' : 'none');
+    baseNames();
+  }
+  function setNames(k, on) {
+    state[k] = on;
+    if (mapReady) showNames();
     syncMapControls(); writeHash();
   }
   // E53: with Names on, the base map's own names of the same kind of area give way to ours, so a
@@ -542,6 +596,7 @@
     const ids = records.filter(inArea).filter(matches).map(r => r.id);
     const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
     for (const [l, f] of Object.entries(LAYER_BASE)) map.setFilter(l, ['all', f, idFilter]);
+    for (const [l, f] of Object.entries(LABEL_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
     map.setFilter('boxes', idFilter);
     if (map.getLayer('boxes-name')) map.setFilter('boxes-name', idFilter);
     drawWells(true);
@@ -943,13 +998,13 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   // A pasted or edited hash in the same tab applies too.
   window.addEventListener('hashchange', async () => {
     await loadKind(hashKind());
-    const was = { kind: state.kind, globe: state.globe, names: state.names };
+    const was = { kind: state.kind, globe: state.globe };
     const v = readHash(); syncControls(); syncMapControls();
     if (mapReady) {
       if (state.kind !== was.kind) drawKind(state.kind);
       selectArea();
       if (state.globe !== was.globe) map.setProjection({ type: state.globe ? 'globe' : 'mercator' });
-      if (state.names !== was.names) { for (const l of ['areas-name', 'boxes-name']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state.names ? 'visible' : 'none'); baseNames(); }
+      showNames();
     }
     applyFilters(); renderSelection();
     if (state.sel) { renderDetail(byId[state.sel]); highlight(state.sel); } else closeDetail(true);

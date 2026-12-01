@@ -1,4 +1,4 @@
-// E55 evidence (slice A, then B): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
+// E55 evidence (slices A, B, C; `--only c` for one slice): laptop (1280x800) and phone (393x690) screenshots into docs/program/evidence/e55/.
 // Offline over site/data; one row of the view is shown blocked (no record in the build is) to show the plus in line.
 // Run by hand: node docs/program/evidence/e55/shots.mjs
 import { readFile } from 'node:fs/promises';
@@ -21,7 +21,9 @@ async function open(opts, hash, blocked) {
   await frontReady(page);
   return { context, page };
 }
+const ONLY = (i => i < 0 ? null : process.argv[i + 1])(process.argv.indexOf('--only'));
 try {
+  if (!ONLY || ONLY === 'a') {
   let v = await open({ viewport: LAPTOP }, VIEW);
   const second = await v.page.locator('#list > ul > li').nth(1).getAttribute('data-id');
   await v.context.close();
@@ -35,6 +37,8 @@ try {
   v = await open(PHONE, VIEW, second);
   await v.page.screenshot({ path: join(OUT, 'a-phone-front.png') });
   await v.context.close();
+  }
+  if (!ONLY || ONLY === 'b') {
   // Slice B: rows at every level (the build's records are all L0 until verify runs), the bar at the top, one chip pressed.
   const levelled = { ...committed, records: committed.records.map((x, i) => ({ ...x, level: `L${i % 5}` })) };
   for (const [name, opts] of [['b-laptop-bar', { viewport: LAPTOP }], ['b-phone-bar', PHONE]]) {
@@ -57,4 +61,20 @@ try {
     await page.goto(server.url + 'status.html'); await page.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0);
     await page.screenshot({ path: join(OUT, 'b-laptop-status.png') });
     await context.close(); }
+  }
+  if (!ONLY || ONLY === 'c') {
+  // Slice C: a fresh address (licences drawn, names on), then zoomed in where licences, surveys and wells are named.
+  // Over the published base map (names need its fonts; the offline blank style has none): the controller
+  // reaches the base map and the libraries' CDN as a visitor does; the site is this tree's.
+  for (const [name, opts] of [['c-laptop', { viewport: LAPTOP }], ['c-phone', PHONE]]) {
+    for (const [tag, hash] of [['fresh', VIEW], ['zoomed', 'map=10.50/58.4400/1.8800&nw=1']]) {
+      const context = await browser.newContext(opts);
+      const page = await context.newPage();
+      await page.goto(server.url + '#' + hash); await frontReady(page);
+      await page.evaluate(() => new Promise(ok => window.osdMap.areTilesLoaded() ? ok() : window.osdMap.once('idle', ok)));
+      await page.screenshot({ path: join(OUT, `${name}-${tag}.png`) });
+      await context.close();
+    }
+  }
+  }
 } finally { await browser.close(); server.close(); }
