@@ -34,8 +34,6 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 #sheet-head { display: flex; align-items: baseline; gap: 10px; padding: 22px 24px 14px; border-bottom: 1px solid var(--line); }
 #count { margin: 0; font: 400 22px/1.2 var(--title); }
 #sheet-head { flex-wrap: wrap; row-gap: 4px; }
-#checked { order: 3; flex-basis: 100%; font-size: 13px; color: var(--muted); }   /* E53: the count line to the status table */
-#checked:hover { color: #1d5fa8; }
 #grip, #filters-btn-sheet { display: none; }
 #list, #detail { flex: 1; overflow: auto; min-height: 0; }
 #list ul { list-style: none; margin: 0; padding: 0; }
@@ -47,10 +45,13 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 #list li .title { font-weight: 500; font-size: 15px; line-height: 20px; max-height: 40px; overflow: hidden;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 #list li .p, #list li .m { color: var(--muted); font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#list li .plus { grid-area: plus; }
+#list li .plus { grid-area: plus; justify-self: end; }   /* E55 (point 13): in the same place whatever the badges say */
 #list li .s { grid-area: s; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
 #noplace h3 { margin: 0; padding: 18px 24px 8px; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 #more { margin: 0; padding: 14px 24px; }
+#pages { display: flex; gap: 16px; padding: 8px 24px; border-top: 1px solid var(--line); font-size: 13px; }   /* E55: the status page one click away */
+#pages a { color: var(--muted); }
+#pages a:hover { color: #1d5fa8; }
 #more button { background: none; border: 0; padding: 0; color: #1d5fa8; text-decoration: underline; }
 
 /* The plus: green round, a tick when selected */
@@ -65,7 +66,19 @@ main { position: fixed; inset: var(--top) 0 0 0; display: grid; grid-template-co
 
 /* Access icon and level badges */
 .acc { display: inline-flex; width: 22px; height: 22px; color: var(--night); }
-.acc svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.acc svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* E55 (points 10, 11): the icon's words in a tooltip on hover and focus; on touch the word beside the icon */
+.acc { align-items: center; gap: 4px; border-radius: 3px; cursor: help; }
+.acc:focus-visible { outline: 2px solid #9cc3ef; outline-offset: 2px; }
+.acc .word { display: none; font-size: 12px; color: var(--muted); white-space: nowrap; }
+#acc-tip { position: fixed; z-index: 20; max-width: 260px; padding: 6px 9px; border-radius: 4px; background: var(--night); color: #fff;
+  font-size: 12px; line-height: 1.35; pointer-events: none; box-shadow: 0 2px 8px rgba(16,24,36,.25); }
+#acc-tip[hidden] { display: none; }
+@media (max-width: 720px), (hover: none) {
+  .acc { width: auto; }
+  .acc .word { display: inline; }
+  #selection .acc-line .acc .word { display: none; }
+}
 .lvl, .stale, .blocked { font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
 .lvl { background: #eceff2; color: var(--muted); }
 .lvl.L1 { background: #e4edf8; color: #2c5d94; }
