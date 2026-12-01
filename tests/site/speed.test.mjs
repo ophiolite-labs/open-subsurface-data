@@ -377,6 +377,52 @@ test('browser cache: a file whose fingerprint changed is fetched on the return v
   await v.close();
 });
 
+test('browser cache: with files.txt and sw-off.txt 10 s late, a kept archive header is given within 100 ms, and the timeline says how long the worker held it (ruling 18)', async () => {
+  // The owner's Chrome visit of 1 Dec: the outlines header, kept in the worker's cache, came at 10116 ms.
+  // Nothing the worker's check waits on (the host's files.txt, the switch) may hold a kept answer.
+  let ctx;
+  const v = await twoVisits({ routes: c => { ctx = c; } });
+  await ctx.route(u => /\/(data\/files\.txt|sw-off\.txt)$/.test(u.pathname), async r => {
+    await new Promise(ok => setTimeout(ok, 10000)); await r.continue().catch(() => {}); });
+  await v.page.goto('about:blank'); await v.page.goto(v.url.replace('#', '?measure=1#')); await frontReady(v.page);
+  const r = await v.page.evaluate(() => window.osdMeasure.done);
+  const firstOf = f => v.page.evaluate(f => { const e = performance.getEntriesByType('resource').filter(x => x.name.includes('/data/' + f)).sort((a, b) => a.startTime - b.startTime)[0];
+    return e && { start: Math.round(e.startTime), first: Math.round(e.responseStart), timing: Object.fromEntries(e.serverTiming.map(t => [t.name, Math.round(t.duration)])) }; }, f);
+  const got = Object.fromEntries(await Promise.all(['files.txt', 'records.json', 'outlines.pmtiles', 'areas.pmtiles'].map(async f => [f, await firstOf(f)])));
+  console.log('files.txt and sw-off.txt 10 s late:', JSON.stringify(got), `| usable ${r.idleMs} ms, list ${r.listMs} ms`);
+  for (const f of ['outlines.pmtiles', 'areas.pmtiles']) {
+    assert.ok('osd-cache' in got[f].timing, `${f}: the header from the worker's cache`);
+    assert.ok(got[f].timing['osd-hold'] < 100, `${f}: held ${got[f].timing['osd-hold']} ms by the worker`);
+  }
+  assert.ok(got['files.txt'].timing['osd-hold'] < 1000, 'the page\'s files.txt from the last one kept');
+  assert.ok(r.idleMs < 5000, `usable in ${r.idleMs} ms, not after the late files.txt`);
+  const row = r.timeline.rows.find(x => x.label === 'outlines');
+  assert.ok(row.held && row.held.hold < 100 && row.how === 'worker', 'the timeline reads the worker\'s hold');
+  assert.match(await v.page.locator('#osd-measure').innerText(), /worker held \d+/);
+  assert.deepEqual(v.errors, []);
+  await v.close();
+});
+
+test('browser cache: a slow check is named in the timeline: files.txt late on a first answer shows as check: list (ruling 18)', async () => {
+  // Nothing kept for outlines.pmtiles: the worker waits for its check, which waits for files.txt
+  // (at most 3 s), and says so (osd-check, osd-list) in the answer.
+  let ctx;
+  const v = await twoVisits({ routes: c => { ctx = c; } });
+  await v.page.evaluate(async () => { for (const k of await caches.keys()) if (k.includes('/data/outlines.pmtiles|')) await caches.delete(k); });
+  await ctx.route(u => u.pathname.endsWith('/data/files.txt'), async r => { await new Promise(ok => setTimeout(ok, 2500)); await r.continue().catch(() => {}); });
+  await v.page.goto('about:blank'); await v.page.goto(v.url); await frontReady(v.page);
+  const t = await v.page.evaluate(() => { const e = performance.getEntriesByType('resource').filter(x => x.name.includes('/data/outlines.pmtiles')).sort((a, b) => a.startTime - b.startTime)[0];
+    return { ...Object.fromEntries(e.serverTiming.map(t => [t.name, Math.round(t.duration)])), transferSize: e.transferSize, decodedBodySize: e.decodedBodySize }; });
+  console.log('outlines header, nothing kept, files.txt 2.5 s late:', JSON.stringify(t));
+  assert.ok(!('osd-cache' in t) && t['osd-check'] >= 500 && t['osd-list'] >= 500 && 'osd-net' in t, 'the wait named: check, list, then the network');
+  assert.ok(t['osd-hold'] >= t['osd-check'] + t['osd-net'] - 5, 'the hold is the sum of its parts');
+  // Chromium reports a worker's network answer with transferSize 0: only Server-Timing tells it from a cache hit.
+  assert.equal(await v.page.evaluate(() => { const e = performance.getEntriesByType('resource').find(x => x.name.includes('/data/outlines.pmtiles'));
+    return e.serverTiming.some(t => t.name === 'osd-hold') && !e.serverTiming.some(t => t.name === 'osd-cache'); }), true, 'told apart as "worker net"');
+  assert.deepEqual(v.errors, []);
+  await v.close();
+});
+
 test('browser cache: without fingerprints (an older files.txt), a file changed on the host is fetched again by the worker on the return visit', async () => {
   // records.json is another file on the second visit: the host gives it another ETag (time and size).
   let visit = 1;

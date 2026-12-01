@@ -13,7 +13,9 @@
    More adds the first load's timeline (ruling 17b): in ms from navigation start, when the page,
    app.js, style.css, the map library, records.json, the countries' index, the first range of each
    tile archive and the base map's style were asked for and came back, and how (net, from the
-   browser's cache, from the worker's cache: site/sw.js says so in Server-Timing); app.js's marks
+   browser's cache, from the worker's cache: site/sw.js says so in Server-Timing), and under each
+   answer the worker gave, how long it held it and where (ruling 18: its check, with files.txt,
+   sw-off.txt, a HEAD and the cache names apart, the cache lookup, the network); app.js's marks
    (running, records parsed, map made, base style read, list drawn), the map's load, usable; and the
    longest main-thread gaps before usable (long tasks where the browser reports them, else the gaps
    between frames from this script's start).
@@ -86,7 +88,11 @@
   const ours = () => performance.getEntriesByType('resource').filter(e => e.name.startsWith(location.origin));
   // Chrome counts a response's headers as 300 bytes (Resource Timing): a body over the wire gives
   // transferSize = encodedBodySize + 300; a 304 gives 300 with the cached body's size beside it.
-  const how = e => e.transferSize === undefined ? 'unknown' : e.transferSize === 0 ? (e.decodedBodySize > 0 ? 'cache' : 'no body')
+  // An answer of the cache worker says so in Server-Timing (site/sw.js): 'worker' from its cache,
+  // 'worker net' fetched by it (Chromium reports both with transferSize 0, which read as 'cache').
+  const by = (e, n) => (e.serverTiming || []).some(t => t.name === n);
+  const how = e => by(e, 'osd-cache') ? 'worker' : by(e, 'osd-hold') ? 'worker net'
+    : e.transferSize === undefined ? 'unknown' : e.transferSize === 0 ? (e.decodedBodySize > 0 ? 'cache' : 'no body')
     : e.transferSize < e.encodedBodySize + 300 ? 'revalidated' : 'network';
   function sum(entries) {
     const files = {};
@@ -187,11 +193,17 @@
   // The first load's timeline (ruling 17b), read at usable.
   function timeline() {
     const nav = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource');
-    const how = e => (e.serverTiming || []).some(t => t.name === 'osd-cache') ? 'worker' : e.transferSize > 0 ? 'net'
+    // 'worker': from the worker's cache; 'worker net': the worker fetched it (Chromium then reports
+    // transferSize 0, which alone read as 'cache' before ruling 18); 'cache': the browser's own cache.
+    const st = e => (e.serverTiming || []).map(t => t.name);
+    const how = e => st(e).includes('osd-cache') ? 'worker' : st(e).includes('osd-hold') ? 'worker net' : e.transferSize > 0 ? 'net'
       : e.decodedBodySize > 0 ? 'cache' : e.workerStart > 0 ? 'via worker' : '?';
     const ms = v => v > 0 ? Math.round(v) : null; // 0: not told (another origin without Timing-Allow-Origin)
+    // How long the cache worker held the answer and in which parts (ruling 18; site/sw.js's Server-Timing).
+    const held = e => { const h = {}; for (const t of e.serverTiming || []) if (t.name.startsWith('osd-') && t.name !== 'osd-cache') h[t.name.slice(4)] = Math.round(t.duration);
+      return 'hold' in h ? h : null; };
     const row = (label, e) => e && { label, start: Math.round(e.startTime), worker: ms(e.workerStart), first: ms(e.responseStart),
-      end: Math.round(e.responseEnd), bytes: e.transferSize ?? null, how: how(e) };
+      end: Math.round(e.responseEnd), bytes: e.transferSize ?? null, how: how(e), held: held(e) };
     const first = re => res.filter(e => re.test(e.name)).sort((a, b) => a.startTime - b.startTime)[0];
     const rows = [row('page', nav), row('app.js', first(/\/app\.js(\?|$)/)), row('style.css', first(/\/style\.css(\?|$)/)),
       row('maplibre', first(/maplibre-gl[^/]*\.js(\?|$)/)), row('records', first(/\/data\/records\.json/)),
@@ -207,6 +219,10 @@
 
   // ---- The readout ----------------------------------------------------------------------------
   const kb = b => b >= 1e6 ? `${(b / 1e6).toFixed(2)} MB` : `${Math.round(b / 1e3)} kB`;
+  // The worker's parts that took 1 ms or more, the waits first: "(check 9070: list 9060, off 120; match 2)".
+  const parts = h => { const w = ['list', 'off', 'head', 'keys'].filter(n => h[n] >= 1).map(n => `${n} ${h[n]}`), o = ['match', 'net'].filter(n => h[n] >= 1).map(n => `${n} ${h[n]}`);
+    const c = 'check' in h ? `check ${h.check}${w.length ? ': ' + w.join(', ') : ''}` : '';
+    return c || o.length ? ` (${[c, o.join(', ')].filter(Boolean).join('; ')})` : ''; };
   const hows = f => f ? Object.entries(f.how).map(([k, n]) => `${n} ${k}`).join(', ') : 'not asked';
   let hidden = false, more = innerWidth > 720; // a phone shows the four lines; More shows the rest
   function show() {
@@ -242,7 +258,8 @@
     if (T) {
       lines.push('<b>first load</b>, ms from navigation:');
       for (const r of T.rows) lines.push(`<span style="white-space:pre">${r.label.padEnd(10)} ${String(r.start).padStart(4)}–${String(r.end).padEnd(4)} ${r.how}` +
-        `${r.bytes ? ' ' + kb(r.bytes) : ''}${r.first ? ` · 1st byte ${r.first}` : ''}${r.worker ? ` · wk ${r.worker}` : ''}</span>`);
+        `${r.bytes ? ' ' + kb(r.bytes) : ''}${r.first ? ` · 1st byte ${r.first}` : ''}${r.worker ? ` · wk ${r.worker}` : ''}</span>` +
+        (r.held ? `<br>&nbsp; worker held ${r.held.hold}${parts(r.held)}` : ''));
       lines.push(Object.entries(T.marks).map(([k, v]) => `${k} ${v ?? '–'}`).join(' · '));
       lines.push(`gaps (${T.gapsBy}): ${T.gaps.length ? T.gaps.map(g => `${g.ms} at ${g.at}`).join(', ') : 'none over 50 ms'}`);
     }

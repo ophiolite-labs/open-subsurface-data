@@ -450,3 +450,35 @@ Tested in `speed.test.mjs`, on the controller (the server's own log of bodies se
 
 The return visit in Chrome on the laptop (the acceptance) is in the next Mac batch. Safari is reported
 by the owner.
+
+## 1 Dec 2026: the worker's hold (ruling 18), controller only
+
+The owner's Chrome visit (build 4c7fdab, from the planner's finding): outlines header asked at 1042 ms,
+first byte at 10116 ms, labelled "cache"; areas 1042-1831, "cache".
+
+What the label meant (verified, Chromium on the controller): before this change the timeline said
+"worker" only for an answer from the worker's cache (`osd-cache`). An answer the worker fetched from
+the network is reported by Chromium with transferSize 0 and a body, which the timeline labelled
+"cache". So both of the owner's rows were the worker fetching from the host, not answers from its cache.
+The labels now read "worker" and "worker net", and every worker answer carries its hold.
+
+Most likely cause of the 9 s (a guess, not reproduced): #133 (14:40) changed src/osd/outlines and
+records, so the 14:50 publish most likely gave outlines.pmtiles and areas.pmtiles new fingerprints. The
+worker then had no kept copy, which is correct, and fetched both headers from a cold CDN right after
+the publish. The same request cold took 2845 ms on 29 Nov. No 9 s cold reading exists.
+
+Ruled out on the controller (headless Chromium, disk profile):
+- deleting an older cache: 0-2 ms for 100, 400 and 1000 entries (up to 49 MB);
+- the first lookup in a 3000-entry cache after a browser restart: 7-15 ms.
+
+`worker-hold.mjs`, return visit, data/files.txt and sw-off.txt 10 s late (Chromium; Playwright's
+routes do not reach a WebKit worker's requests, so WebKit's run shows the hold without lateness):
+
+| | held by the worker | first byte |
+|---|---|---|
+| records, countries | 502 ms (check 500, the bound for a data file; then the kept copy) | 826-830 ms |
+| outlines, areas header | 1 ms (match 1; the check after the answer) | 837 ms |
+
+Before this change, by the code (not run), both would have waited for the late files.txt: 10 s. WebKit reports the
+Server-Timing entries of a worker's answer too (outlines held 2 ms, areas 7 ms).
+Screenshot: worker-hold-chromium.png.
