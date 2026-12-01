@@ -6,7 +6,8 @@ Runs in OpendTect 7.0.10's own Python, from outside the survey's folder, with `p
 
 Without --positions the snapshot is the reference (dGB's survey as deposited): bins and log depths are drawn from
 the seeds in compare.SEEDS on each object's own ranges. With --positions the same bins, traces and log depths are
-read from this survey (the one the pack's import made), under the names NAMES.json maps them to. Logs are read as
+read from this survey (the one the pack's import made), under the names NAMES.json maps them to (its "logs"
+member maps a reference log name to the pack's, the same in every well; the snapshot keeps the reference's names). Logs are read as
 the export reads them: odbind resampled on compare's 0.5 m step by linear interpolation (`upscale=False`). A well's
 head is its track's first station. The script reads the survey; it writes nothing into it.
 """
@@ -71,11 +72,12 @@ def cube(s, name, ref):
 
 
 def wells(s, ref, names):
-    out = {}
+    out, logs = {}, (names.get("logs") or {}) if ref else {}
     for name in (ref["wells"] if ref else Well.names(s)):
         w = Well(s, names.get(name, name))
         t = V(w.track)
-        info = {i["name"]: i.get("uom") or "" for i in V(w.log_info)}
+        back = {v: k for k, v in logs.items()}
+        info = {back.get(i["name"], i["name"]): i.get("uom") or "" for i in V(w.log_info)}
         data, _ = w.logs([], LOG_STEP, False)
         dah = np.asarray(data["dah"], dtype=float)
         rows = []
@@ -84,7 +86,7 @@ def wells(s, ref, names):
             for log, d, _ in ref["wells"][name]["samples"]:
                 want.setdefault(log, []).append(d)
             for log, ds in want.items():
-                vals = np.asarray(data.get(log, []), dtype=float)
+                vals = np.asarray(data.get(logs.get(log, log), []), dtype=float)
                 for d in ds:
                     k = np.where(np.abs(dah - d) <= 1e-6)[0]
                     rows.append([log, d, _num(vals[k[0]]) if k.size and vals.size else None])
