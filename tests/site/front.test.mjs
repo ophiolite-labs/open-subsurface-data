@@ -1013,6 +1013,9 @@ test('J15 (E55) on a phone the licences\' long credits stay folded under their (
 // The owner's Chrome visit of 1 Dec: the cache worker gave the outlines' header at 10116 ms and the map
 // and the list stayed blank until then. Here a header is held back by the test, never by a worker.
 const LAPTOP_TARGET_MS = 2000;   // E50: the map usable within 2 seconds on a laptop
+// Held 4 s, not the 10 s of the owner's visit: longer than the 2 s retry and than target + 1 s slack, so
+// "usable before the header" and "the outlines come with it" are told apart as well, at 12 s less per run.
+const HELD_MS = 4000;
 const isHeader = (route, name) => { const u = new URL(route.request().url());
   return new RegExp(`/data/${name}\\.pmtile(s|%73)$`).test(u.pathname) && /^bytes=0-/.test(route.request().headers().range || ''); };
 async function hold(context, name, { ms = null, network = 'same' } = {}) {
@@ -1043,8 +1046,8 @@ async function openHeld(name, opts) {
   return { context, page, errors, asked, t0, listAt, at };
 }
 
-test('E55 slice E: the outlines\' header held 10 s: the list and the map are usable within the target; the outlines come with the header', async () => {
-  const { context, page, errors, asked, t0, listAt, at } = await openHeld('outlines', { ms: 10000 });
+test('E55 slice E: the outlines\' header held 4 s: the list and the map are usable within the target; the outlines come with the header', async () => {
+  const { context, page, errors, asked, t0, listAt, at } = await openHeld('outlines', { ms: HELD_MS });
   assert.ok(listAt < LAPTOP_TARGET_MS + 1000, `the list drawn at ${listAt} ms, not after the header`);
   assert.match(at.list, /^\d+ datasets?$/);
   assert.ok(at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${at.usable} ms`);
@@ -1053,19 +1056,19 @@ test('E55 slice E: the outlines\' header held 10 s: the list and the map are usa
   for (let i = 0; i < 50 && !asked.some(a => a.pastWorker); i++) await page.waitForTimeout(100);
   assert.ok(asked.some(a => a.pastWorker && a.at - t0 >= 1900), 'asked again past the worker after 2 s');
   await page.waitForFunction(() => !!window.osdMap.getLayer('fields-fill') && window.osdMap.querySourceFeatures('outlines', { sourceLayer: 'outlines' }).length > 0, null, { timeout: 20000 });
-  assert.ok(Date.now() - t0 >= 9500, 'the outlines came with the header');
+  assert.ok(Date.now() - t0 >= HELD_MS - 300, 'the outlines came with the header');
   const order = await page.evaluate(() => window.osdMap.getStyle().layers.map(l => l.id).filter(id => /^(areas-fill|fields-fill|surveys-fill|wells-cluster|boxes|outlines-name|wells-name|areas-name)$/.test(id)));
   assert.deepEqual(order, ['areas-fill', 'fields-fill', 'surveys-fill', 'wells-cluster', 'boxes', 'outlines-name', 'wells-name', 'areas-name'], 'placed as they would have been');
   assert.deepEqual(errors, []);
   await context.close();
 });
 
-test('E55 slice E: the areas\' header held 10 s: the list and the map are usable within the target; the licences come with the header', async () => {
-  const { context, page, errors, t0, listAt, at } = await openHeld('areas', { ms: 10000 });
+test('E55 slice E: the areas\' header held 4 s: the list and the map are usable within the target; the licences come with the header', async () => {
+  const { context, page, errors, t0, listAt, at } = await openHeld('areas', { ms: HELD_MS });
   assert.ok(listAt < LAPTOP_TARGET_MS + 1000 && at.usable < LAPTOP_TARGET_MS + 1000, `list ${listAt} ms, usable ${at.usable} ms`);
   assert.equal(await page.evaluate(() => !!window.osdMap.getLayer('areas-fill')), false);
   await page.waitForFunction(() => (window.osdMap.getLayer('areas-fill') || {}).source === 'areas-licence', null, { timeout: 20000 });
-  assert.ok(Date.now() - t0 >= 9500);
+  assert.ok(Date.now() - t0 >= HELD_MS - 300);
   assert.deepEqual(errors, []);
   await context.close();
 });
