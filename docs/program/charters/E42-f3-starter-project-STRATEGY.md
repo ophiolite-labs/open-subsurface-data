@@ -1,4 +1,4 @@
-# E42 strategy: the F3 starter project (rev 1, 1 Dec 2026; DRAFT, review round open)
+# E42 strategy: the F3 starter project (rev 2, 1 Dec 2026; review round 1 closed; STOPPED, see Status)
 
 Kernel, cross-repo. Charter `E42-f3-starter-project.md` (with the amendments of 29 and 31 Oct) and
 `E42-ophiolite-half.md`; E44 R-44.6 to R-44.8. Written at lane open by the lane's own agent.
@@ -22,16 +22,34 @@ logs and horizons in their own application, in metres, in time, with dGB Earth S
 CC BY-SA 3.0 stated; read what was decided per object and what was compared against dGB's own
 survey.
 
+## Status (rev 2, 1 Dec 2026): STOPPED before any committed run
+
+Two stops fire and go to the supervisor (inbox `e42.md`, notes 1, 2 and 10): the recipe refuses on
+the real catalogue and the record has no L3/L4 route for a deposit (F5–F7, kernel C0 outside this
+claim); and **no full-grid F3 cube can be exported** (S4 fired by R1, row F16). The lane holds
+until both are ruled; nothing below is executed past R1.
+
+## Closing dispositions, review round 1 (Codex, 1 Dec; verdict REWORK; rows win over the text)
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | F1 miscounts the commands | Accepted: six Ophiolite `starter` verbs plus OSD's `put-derived` |
+| 2 | The effective horizon limit is the project's `served_limits()['horizon_nodes']` (`ophiolite-sdk/ophiolite/starter.py:593-598`), not the platform default | Accepted: F4 and D5 now say "the chosen project's served limit"; R3 probes it first; S8 added |
+| 3 | F8 is not a stop rule; acceptance 5 needs a working fetched-directory import | Accepted: S7 added; the layout fix is a prerequisite routed by the supervisor (note 4); R10 and its transcript travel in C3 |
+| 4 | Acceptance 2 and 3 mutations have no owner | Accepted: R6m and R7m (live mutation runs, transcripts with exit status and sentence) in C3's evidence; the code under test is Ophiolite's (`starter python`, `starter resinsight`), so no OSD unit test is added for it |
+| 5 | F14/D1 state verification and custody as fact | Refuted in part: they live on the `verification-results` branch by design (E40 decision 1), not on main; accepted to pin them: custody `ba6301cf….json` (document sha256 `32299cd2ad05cf34…`), verification `checked_at` 2026-12-01T10:04:05Z, branch at `e53b3ad`; a changed pin stops the run (S9) |
+| 6 | F9–F11 are observations | Accepted: F9 is now measured on this host (R1, `docs/program/evidence/e42/rehearsal.md`); F11 re-measured at R0 |
+
 ## Re-verification on open (1 Dec 2026; OSD `f8bb66b`, Ophiolite `cce46afcc`)
 
 The charter was verified 28 to 31 Oct. Rows here win over the text below and over the charter.
 
 | # | Finding | Class | What changed in this strategy |
 |---|---|---|---|
-| F1 | The recipe exists and is merged (E129 complete 30 Oct, HANDOFF.md:677 and :728). It is not one command but six: `ophiolite starter export` → `build --export` → `opendtect` → `python` → `resinsight` → (OSD `put-derived`) → `finalise` (`ophiolite-sdk/docs/starter-packs.md`, `ophiolite-sdk/ophiolite/cli.py:795 starter`) | 2 | Evidence 1; run plan R2–R9 |
+| F1 | The recipe exists and is merged (E129 complete 30 Oct, HANDOFF.md:677 and :728). It is six Ophiolite commands plus OSD's derived upload: `ophiolite starter export` → `build --export` → `opendtect`, `python`, `resinsight` → OSD `osd mirror put-derived` → `ophiolite starter finalise` (`ophiolite-sdk/docs/starter-packs.md`, `ophiolite-sdk/ophiolite/cli.py:795 starter`) | 2 | Evidence 1; run plan R2–R9 |
 | F2 | The definition is `ophiolite.starter-definition/1` **JSON**; `osd validate` reads every `starters/*.json` as a pack (`src/osd/starters.py:67 pack_files`) | 2 | Design D2: the definition is committed as YAML at the claimed `starters/terranubis__f3-demo-2020__f3.yaml`, converted at run time |
 | F3 | Capability statement, measured by Ophiolite: no headless route creates an OpendTect 7.0.10 survey or well (odbind opens existing surveys only; `od_process_segyio`, `od_DBMan --create`, `od_WellMan` do not; starter-packs.md "The survey must exist"); rips 2026.9.0.2 imports no SEG-Y (`cube: false`, HANDOFF.md:730) | 0 | Charter design 4 and 6 hold as written: two GUI steps (survey, well paths) |
-| F4 | **The horizon limit was raised.** Ophiolite E139 (D96): `horizon_nodes` default 1,000,000, bounds 100,000–4,000,000 (`ophiolite-platform/services/project_gateway/limits.py:56`). F3's eight horizons have 409,591–619,101 nodes (E138 s1 strategy §1). The charter's "failed rows until Ophiolite raises the limit" (design 1 amendment, R-44.6, R-44.7) no longer describes the code; starter-packs.md is self-contradictory (1,000,000 in "Build", 100,000 in "What this version does not do") | 3 | Inbox note 3 before any change; design D5 plans converted horizon rows **if** the ruling agrees |
+| F4 | **The horizon limit was raised.** Ophiolite E139 (D96): `horizon_nodes` default 1,000,000, bounds 100,000–4,000,000 (`ophiolite-platform/services/project_gateway/limits.py:56`). The limit that binds is the chosen project's served `horizon_nodes` (`ophiolite-sdk/ophiolite/starter.py:593-598`). F3's eight horizons have 409,591–619,101 nodes (R1). The charter's "failed rows until Ophiolite raises the limit" (design 1 amendment, R-44.6, R-44.7) no longer describes the code; starter-packs.md is self-contradictory (1,000,000 in "Build", 100,000 in "What this version does not do") | 3 | Inbox note 3 before any change; design D5 plans converted horizon rows **if** the ruling agrees and the project serves at least 619,101 |
 | F5 | **Export refuses on the real catalogue.** `starter_archive.evidence` (`ophiolite-sdk/ophiolite/starter_archive.py:163-168`) requires the archive's `outline_input` to be a record `inputs[]` entry by name and url. `records/terranubis/f3-demo-2020.yaml` has no `inputs`; record/6 `inputs.format` (`schema/record.schema.json`) has no value for an OpendTect archive. Ophiolite qualified with a stand-in catalogue (`conformance/roundtrip/live_packs.py:325 stand_in`) | 4 | Stop: inbox note 1. Nothing is committed from a recipe run until ruled |
 | F6 | **L3 has no route for a deposit.** `outlines.check` (`src/osd/outlines/__init__.py:264`) passes only with record `inputs`, a `rules.yaml` `min_features` entry and the input's bytes stored by `osd verify --outlines` (`stored_inputs`, :91). None exists for a deposited archive; outline/3 has no `derivation` member, contrary to charter design 2 | 4 | Same note 1; C0 proposed outside this claim |
 | F7 | **L4 has no route for a deposit.** `_rejections` (`src/osd/verify.py:797`) wants every fidelity input in the verification's `files`; F3's verification (branch `verification-results`, 1 Dec) has no `files`, only a `deposit` check | 4 | Same note 1; C0 |
@@ -42,6 +60,7 @@ The charter was verified 28 to 31 Oct. Rows here win over the text below and ove
 | F12 | E43 site (`site/app.js:699-748`, `site/starters.html:77-107`) reads `targets[].{application, version, import, artefacts[].{path,bytes,sha256,href}, oracle.{values,differences,compared}}`, `decisions`, `licence`, `fidelity`; shows only packs `osd build` published | 0 | Nothing to do; acceptance 6 of E43 checked by the supervisor |
 | F13 | Claim gap: the fidelity document lives at `starters/fidelity/<file>` (`starters/README.md`), not under `starters/terranubis__f3-demo-2020__f3.*` | 2 | Inbox note 5 |
 | F14 | Record note says "the deposit into the mirror is not yet made"; custody `ba6301cf….json` (held, copied 1 Dec) and the 1 Dec verification (L2) say otherwise | 2 | C2 updates `notes` |
+| F16 | **R1 (measured on this host, `docs/program/evidence/e42/rehearsal.md`):** every full-grid single-component F3 cube holds undefined samples; `1 Original Seismics` has 600,515 of 619,101 traces (inlines 701–750 partly absent) and 2 undefined samples inside traced bins (inlines 155 and 179, 524 ms). The exporter refuses any trace with a non-finite or ≥1e29 sample (`ophiolite-opendtect/src/ophiolite_opendtect/export.py:271`); the cube is 2-byte, so E140's 8-bit form does not apply; starter export takes no window (E211 s3's `window_checked`, export.py:208, is not reachable from `starter_archive`). Clean cubes: two attribute sub-volumes and two one-inline velocity models. Wells: 2, 2, 17, 2 stations; 11 logs each; units `m/s x kg/m3` in two logs per well | 4 | S4 fired: note 10 |
 | F15 | `starter build` and `starter opendtect` are online: they land every derived file in an Ophiolite project (`cli.py:2868`, configuration + access key). No project for OSD recipe runs is named anywhere | 3 | Inbox note 6 |
 
 ## The system, outside in
@@ -168,8 +187,12 @@ C2's outline gives `outline-derived: skip|fail` and the record stays L2.
 
 ## Run plan (no commits; transcripts into `docs/program/evidence/e42/transcripts/`)
 
-All under `/mnt/HC_Volume_107082112/osd-e42/` (`work/` for archive and outputs, `env/` for venvs,
-`src/` for `git archive` of the pinned Ophiolite commit; scripts in the worktree). One heavy job at
+All under `/mnt/HC_Volume_107082112/worktrees/osd-e42-data/` (the volume's root is root-owned, so
+the brief's `/mnt/HC_Volume_107082112/osd-e42/` could not be made; `work/` for the extraction and
+outputs, `env/` for venvs, `src/` for a `git archive` of the pinned Ophiolite commit; scripts in the
+lane scratch, never beside the data). R6m: a copy of the pack with one SEG-Y trace corrupted, and
+one with a well head shifted 1 m, each through `starter python` (refusal sentence, exit status).
+R7m: the shifted-head copy through `starter resinsight`. One heavy job at
 a time; OpendTect and ResInsight never together.
 
 | Run | What | Needs |
@@ -195,6 +218,10 @@ a time; OpendTect and ResInsight never together.
 - S4 No full-grid cube exports → stop with the exporter's sentences.
 - S5 The GUI steps cannot be scripted under Xvfb within a working day → one hand session asked in
   the inbox (VPS over VNC, never the owner's MacBook).
+- S7 No agreed layout for running an import from the `osd get` directory (F8) → C3 is not opened.
+- S8 The chosen project's served `horizon_nodes` is below a selected horizon's node count (R1:
+  409,591–619,101) → note before building.
+- S9 The custody document or verification pinned in disposition 5 changed → stop, note.
 - S6 Disk below 20 GB free on the HC volume or memory below 2 GB available during a run → stop the
   run, clean up, note.
 
@@ -216,9 +243,11 @@ a time; OpendTect and ResInsight never together.
 
 ## Review
 
-Open: one independent round on this draft (Codex), dispositions to be tabled here.
+Round 1 (Codex, 1 Dec, REWORK): closed, dispositions tabled at the top. Log in the lane scratch.
 
 ## Worktree state
 
-Branch `e42-f3-starter-project` from `main` `f8bb66b`; this file and the inbox note are the only
-changes; no commits made by this draft.
+Branch `e42-f3-starter-project` from `main` `f8bb66b`: rev 1 committed (fcbd428), rev 2 and
+`docs/program/evidence/e42/rehearsal.md` committed after it. The extraction stays at
+`/mnt/HC_Volume_107082112/worktrees/osd-e42-data/work/` (7.6 GB) while the lane holds; removed if the
+ruling ends or postpones the lane.
