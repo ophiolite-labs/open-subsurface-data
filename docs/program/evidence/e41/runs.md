@@ -48,7 +48,7 @@ passed and 1 failed: `tests/test_build.py::test_crossing_strings_keep_their_own_
 known host condition (tippecanoe 2.49.0 here, CI pins 2.79.0). Wall time 113 s. The E41 tests
 alone: 48 selected in 6.7 s.
 
-## Acceptance 6 (real data): waiting on owner item 112
+## Acceptance 6 (real data): the plan, as written before the download (the runs are at the end of this file)
 
 Run by the supervisor on the VPS when the download is in
 `/mnt/HC_Volume_107082112/osd-deposits/terranubis/f3-demo-2023/` (S3 keys in the environment, never
@@ -63,3 +63,37 @@ printed):
    screenshot); `osd mirror eligible --vdir build/verification` lists it; `osd manifest
    terranubis/f3-demo-2020` from the published catalogue, cut to one asset, and `osd get` fetch one
    file from the real mirror with digest equal (transcript here).
+
+## Acceptance 6, the real runs (supervisor, 1 Dec 2026, on the VPS; S3 keys read from files into the environment, never printed)
+
+Store `s3://osd-mirror` at `https://fsn1.your-objectstorage.com`. Each archive from
+`/mnt/HC_Volume_107082112/osd-deposits/terranubis/<dataset>/`, with `page.html` and `licence.html`
+saved beside it; `--obtained 2026-10-31 --by maintainer`. Times UTC.
+
+| Record | File | Bytes | sha256 (first 12) | Run | Rerun |
+|---|---|---|---|---|---|
+| terranubis/f3-demo-2020 | F3_Demo_2023.zip | 4,782,432,978 | ba6301cf31c7 | 09:27 to 09:29, `1 published, 0 present` | `0 published, 1 present` |
+| terranubis/usgs-central-alaska-2023 | USGS_Central_Alaska_2023.zip | (160 MB) | d40103b91c72 | 09:52 first try refused after 6 s: `S3 PUT …: <urlopen error EOF occurred in violation of protocol>`; second try published | `present` |
+| terranubis/oga-mnsh | MNSH_OGA_2016_v1.zip | 11,537,303,224 | a43f4827c816 | 09:52 to 10:04: three tries refused on a connection closed mid-upload (after 5.5, 4 and 2 min, each from byte 0); after H5 (PR #132, a failed part is sent again): 10:22 to 10:39, `1 published, 0 present`, no error line | `0 published, 1 present` |
+| terranubis/oga-rockall-trough | Rockall_Trough_OGA_2016_v1.zip | 9,961,960,412 | 0f571671db59 | 10:40 to 10:51 (after H5), `1 published, 0 present` | `0 published, 1 present` |
+
+Licence texts: F3 and Central Alaska, the CC BY-SA 3.0 deed their pages link; the two OGA archives,
+the Open Government Licence v3.0 page saved on 1 Dec. No archive of these four holds a licence file
+of its own (stop rule not triggered).
+
+Verification: for F3, verify on main with the id, then the all-record verify of 1 Dec (run
+46620597753's dispatch): L2 on the published catalogue, checked 2026-12-01T10:04:05Z; the object
+streamed back from the mirror hashed to ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a,
+equal to the file on disk. For the other three, verify run 46630950385 on main with their ids: all
+three L2 on the published catalogue, checked 2026-12-01T10:53Z (`records.json` read back).
+
+Not run, and said so: `osd mirror eligible --vdir build/verification` and the `osd manifest` plus
+`osd get` of one file from the published catalogue (step 4's second half); the digest comparison
+above was made by streaming the object, not through `osd get`. The map-panel screenshot of "deposited
+by a maintainer" was not taken.
+
+Held: terranubis/nw-shelf-australia-poseidon-3d (Poseidon_3D.zip). The archive's own
+`AAA readme_license.txt` says CC BY 3.0 AU while the publisher's page and the record say CC BY-SA
+3.0, and a README for third-party spliced well logs is unread: a records step settles the licence
+before any deposit.
+
