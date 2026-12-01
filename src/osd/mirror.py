@@ -31,12 +31,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
+import io
 import json
 import os
 import re
 import shutil
 import stat
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -73,6 +76,10 @@ SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 class MirrorError(Exception):
     pass
+
+
+class Transient(MirrorError):
+    """The connection failed before a whole reply arrived (reset, EOF, timeout): worth sending again."""
 
 
 class NotEligible(MirrorError):
@@ -260,6 +267,9 @@ class LocalDirectory:
 PART = 16 * 2**20             # multipart above this; one part held in memory at a time
 COPY_LIMIT = 5 * 2**30        # CopyObject's limit; above it UploadPartCopy in COPY_PART ranges
 COPY_PART = 2**30
+TRIES = 5                     # an upload request is sent at most this many times, each on a fresh connection
+PAUSES = (1, 2, 4, 8)         # seconds between the tries
+RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
 PUBLIC_PREFIXES = ("mirror/", "custody/")   # public-read objects; staging/ stays private
 ENV_KEYS = ("OSD_S3_ENDPOINT", "OSD_S3_ACCESS_KEY", "OSD_S3_SECRET_KEY")
@@ -283,8 +293,8 @@ def _urlopen(method: str, url: str, headers: dict, body: bytes) -> Reply:
         status = r.status
     except urllib.error.HTTPError as e:
         r, status = e, e.code
-    except (urllib.error.URLError, OSError) as e:
-        raise MirrorError(f"S3 {method} {urlsplit(url).path}: {e}") from None
+    except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+        raise Transient(f"S3 {method} {urlsplit(url).path}: {e}") from None
     return Reply(status, {k.lower(): v for k, v in r.headers.items()}, r.read)
 
 
@@ -331,7 +341,7 @@ class S3:
 
     def __init__(self, bucket: str, endpoint: str, access_key: str, secret_key: str,
                  public_url: str | None = None, region: str | None = None, send: Send | None = None,
-                 clock: Callable[[], datetime] | None = None):
+                 clock: Callable[[], datetime] | None = None, pause: Callable[[float], None] | None = None):
         if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket):
             raise MirrorError(f"{bucket!r} is not a bucket name")
         u = urlsplit(endpoint)
@@ -342,6 +352,7 @@ class S3:
         self.root = f"s3://{bucket}"
         self._send = send or _urlopen
         self._now = clock or (lambda: datetime.now(UTC))
+        self._pause = pause or time.sleep
 
     def __repr__(self) -> str:
         return f"S3({self.root} at {self.endpoint})"
@@ -356,16 +367,35 @@ class S3:
                    environ["OSD_S3_SECRET_KEY"], public_url, environ.get("OSD_S3_REGION"), send)
 
     def _call(self, method: str, key: str = "", query: str = "", headers: dict | None = None,
-              body: bytes = b"", ok: tuple[int, ...] = (200,)) -> Reply:
+              body: bytes = b"", ok: tuple[int, ...] = (200,), retry: bool = False) -> Reply:
+        """One request. With `retry` (the upload's requests, each safe to send twice) a dropped
+        connection, a timeout, a 5xx or a 429 is sent again, signed afresh on a fresh connection, up to
+        TRIES times with PAUSES between; any other 4xx, a BadDigest among them, fails at once. The reply
+        body is then read inside the try, so a connection that drops mid-reply is retried too."""
         url = f"{self.endpoint}/{self.bucket}/{quote(key, safe='/-_.~')}" + (f"?{query}" if query else "")
-        signed = sigv4(method, url, dict(headers or {}), hashlib.sha256(body).hexdigest() if body else
-                       EMPTY_SHA256, *self._keys, self.region, self._now())
-        r = self._send(method, url, signed, body)
-        if r.status not in ok:
-            detail = "" if method == "HEAD" else " ".join(_xml_text(r.read(), "Code"))
-            raise MirrorError(f"S3 {method} {key or '(bucket)'}{'?' + query if query else ''}: "
-                              f"HTTP {r.status} {detail}".rstrip())
-        return r
+        what = f"S3 {method} {key or '(bucket)'}{'?' + query if query else ''}"
+        digest = hashlib.sha256(body).hexdigest() if body else EMPTY_SHA256
+        tries = TRIES if retry else 1
+        for attempt in range(1, tries + 1):
+            if attempt > 1:
+                self._pause(PAUSES[min(attempt - 2, len(PAUSES) - 1)])
+            try:
+                r = self._send(method, url, sigv4(method, url, dict(headers or {}), digest, *self._keys,
+                                                  self.region, self._now()), body)
+                if r.status in ok:
+                    if not retry:
+                        return r
+                    data = r.read()
+                    return Reply(r.status, r.headers, io.BytesIO(data).read)
+                detail = "" if method == "HEAD" else " ".join(_xml_text(r.read(), "Code"))
+                error: MirrorError = MirrorError(f"{what}: HTTP {r.status} {detail}".rstrip())
+                if r.status not in RETRY_STATUS:
+                    raise error
+            except Transient as e:
+                error = e
+            except (OSError, http.client.HTTPException) as e:     # the reply's body cut short
+                error = Transient(f"{what}: {e}")
+        raise MirrorError(f"{error} (sent {tries} times)" if tries > 1 else str(error))
 
     @staticmethod
     def _acl(key: str) -> dict:
@@ -390,38 +420,43 @@ class S3:
     def upload(self, key: str, chunks: Iterable[bytes]) -> None:
         """Streams: one PutObject below PART, multipart above; any error aborts the multipart upload,
         so a failed stream leaves no object."""
-        buf, upload_id, parts = bytearray(), None, []
+        buf, upload_id, parts, total = bytearray(), None, [], 0
         try:
             for chunk in chunks:
                 buf += chunk
+                total += len(chunk)
                 while len(buf) >= PART:
                     upload_id = upload_id or self._create(key)
                     parts.append(self._part(key, upload_id, len(parts) + 1, bytes(buf[:PART])))
                     del buf[:PART]
             if upload_id is None:
-                self._call("PUT", key, headers=self._acl(key), body=bytes(buf))
+                self._call("PUT", key, headers=self._acl(key), body=bytes(buf), retry=True)
                 return
             if buf:
                 parts.append(self._part(key, upload_id, len(parts) + 1, bytes(buf)))
-            self._complete(key, upload_id, parts)
+            self._complete(key, upload_id, parts, total)
         except BaseException:
             if upload_id is not None:
                 try:
-                    self._call("DELETE", key, f"uploadId={quote(upload_id, safe='')}", ok=(200, 204, 404))
+                    self._call("DELETE", key, f"uploadId={quote(upload_id, safe='')}", ok=(200, 204, 404),
+                               retry=True)
                 except MirrorError:
                     pass
             raise
 
     def _create(self, key: str, headers: dict | None = None) -> str:
-        r = self._call("POST", key, "uploads", headers={**self._acl(key), **(headers or {})})
+        r = self._call("POST", key, "uploads", headers={**self._acl(key), **(headers or {})}, retry=True)
         ids = _xml_text(r.read(), "UploadId")
         if not ids:
             raise MirrorError(f"S3 POST {key}?uploads: no UploadId")
         return ids[0]
 
     def _part(self, key: str, upload_id: str, n: int, body: bytes = b"", headers: dict | None = None) -> str:
-        r = self._call("PUT", key, f"partNumber={n}&uploadId={quote(upload_id, safe='')}",
-                       headers=headers, body=body)
+        try:
+            r = self._call("PUT", key, f"partNumber={n}&uploadId={quote(upload_id, safe='')}",
+                           headers=headers, body=body, retry=True)
+        except MirrorError as e:
+            raise MirrorError(f"S3 part {n} of {key}: {e}") from None
         if headers:      # UploadPartCopy: the ETag is in the body, and an error may come with 200
             payload = r.read()
             if _xml_text(payload, "Code"):
@@ -433,11 +468,19 @@ class S3:
             raise MirrorError(f"S3 part {n} of {key}: no ETag")
         return etag
 
-    def _complete(self, key: str, upload_id: str, etags: list[str]) -> None:
+    def _complete(self, key: str, upload_id: str, etags: list[str], size: int) -> None:
+        """A completion whose reply was lost may have assembled the object already: the retry then
+        finds no such upload, and the object of the expected size at `key` is that completion's work
+        (the callers delete or never had an object there before the upload)."""
         body = "<CompleteMultipartUpload>" + "".join(
             f"<Part><PartNumber>{i}</PartNumber><ETag>{e}</ETag></Part>" for i, e in enumerate(etags, 1)
         ) + "</CompleteMultipartUpload>"
-        r = self._call("POST", key, f"uploadId={quote(upload_id, safe='')}", body=body.encode())
+        try:
+            r = self._call("POST", key, f"uploadId={quote(upload_id, safe='')}", body=body.encode(), retry=True)
+        except MirrorError as e:
+            if "HTTP 404 NoSuchUpload" in str(e) and self.size(key) == size:
+                return
+            raise
         payload = r.read()
         if _xml_text(payload, "Code"):    # S3 may report a failed completion inside a 200
             raise MirrorError(f"S3 complete {key}: " + " ".join(_xml_text(payload, "Code")))
@@ -458,7 +501,7 @@ class S3:
                 etags = [self._part(dst, upload_id, i, headers={
                     **source, "x-amz-copy-source-range": f"bytes={a}-{min(a + COPY_PART, n) - 1}"})
                     for i, a in enumerate(range(0, n, COPY_PART), 1)]
-                self._complete(dst, upload_id, etags)
+                self._complete(dst, upload_id, etags, n)
             except BaseException:
                 self._call("DELETE", dst, f"uploadId={quote(upload_id, safe='')}", ok=(200, 204, 404))
                 raise

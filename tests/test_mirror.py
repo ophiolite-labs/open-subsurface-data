@@ -4,6 +4,7 @@ mirror are fake openers keyed by URL, so nothing leaves the machine."""
 
 import copy
 import hashlib
+import http.client
 import json
 import shutil
 from collections import Counter
@@ -650,6 +651,8 @@ class FakeS3:
             return self._reply(200, f"<InitiateMultipartUploadResult><UploadId>{uid}</UploadId>"
                                     f"</InitiateMultipartUploadResult>".encode())
         if method == "POST":
+            if q["uploadId"] not in self.uploads:
+                return self._reply(404, b"<Error><Code>NoSuchUpload</Code></Error>")
             up = self.uploads.pop(q["uploadId"])
             numbers = [int(n) for n in __import__("re").findall(r"<PartNumber>(\d+)</PartNumber>", body.decode())]
             self.objects[key] = (b"".join(up["parts"][n] for n in numbers), up["acl"])
@@ -818,6 +821,125 @@ def test_s3_large_copy_in_ranges(monkeypatch):
     assert fake.objects["mirror/r/x/y"] == (b"0123456789abc", "public-read") and "staging/x/y" not in fake.objects
     assert [q.split("&")[0] for m, k, q in fake.requests if "partNumber" in q] == [
         f"partNumber={i}" for i in range(1, 5)]       # 13 bytes in ranges of 4
+
+
+class Flaky:
+    """Drops or refuses chosen requests before they reach the in-memory S3: `plan` maps
+    (method, query-substring) to a list of outcomes used one per matching request, each an HTTP
+    status, "drop" (the connection fails: what _urlopen raises) or "cut" (the reply's body is cut)."""
+
+    def __init__(self, fake, plan):
+        self.fake, self.plan, self.sent = fake, plan, []
+
+    def __call__(self, method, url, headers, body):
+        query = url.partition("?")[2]
+        self.sent.append((method, query))
+        for (m, part), outcomes in self.plan.items():
+            if m == method and part in query and outcomes:
+                what = outcomes.pop(0)
+                if what == "drop":
+                    raise mirror.Transient(f"S3 {method} /x: <urlopen error EOF occurred in violation of protocol>")
+                if what == "cut":
+                    good = self.fake(method, url, headers, body)
+
+                    def cut(n=-1):
+                        raise http.client.IncompleteRead(b"")
+                    return mirror.Reply(good.status, good.headers, cut)
+                status, code = what if isinstance(what, tuple) else (what, "Refused")
+                return self.fake._reply(status, f"<Error><Code>{code}</Code></Error>".encode())
+        return self.fake(method, url, headers, body)
+
+
+def flaky_store(plan):
+    fake, pauses = FakeS3(), []
+    send = Flaky(fake, plan)
+    s = mirror.S3("osd-mirror", S3_ENDPOINT, S3_ACCESS, S3_SECRET, MIRROR, send=send, pause=pauses.append)
+    return s, fake, send, pauses
+
+
+DATA = bytes(range(256)) * 20      # 5120 bytes: parts of 1024 -> 5 parts
+
+
+def test_s3_failed_part_is_sent_again(monkeypatch):
+    """A part whose connection drops, then answers 503, is sent a third time and the upload completes:
+    the object is the bytes in order, the completion lists each part's ETag in order, every other part
+    went once, and the pauses grew."""
+    monkeypatch.setattr(mirror, "PART", 1024)
+    s, fake, send, pauses = flaky_store({("PUT", "partNumber=2&"): ["drop", 503]})
+    s.upload("staging/x/big", [DATA[:3000], DATA[3000:]])
+    assert fake.objects["staging/x/big"] == (DATA, "private") and not fake.uploads
+    parts = [q.split("&")[0] for m, q in send.sent if "partNumber" in q]
+    assert parts == ["partNumber=1"] + ["partNumber=2"] * 3 + [f"partNumber={i}" for i in (3, 4, 5)]
+    assert pauses == [1, 2]
+    complete = [q for m, q in send.sent if m == "POST" and "uploadId" in q]
+    assert len(complete) == 1
+
+
+def test_s3_retried_parts_keep_etags_in_order(monkeypatch):
+    monkeypatch.setattr(mirror, "PART", 1024)
+    s, _, _, _ = flaky_store({("PUT", "partNumber=2&"): ["drop", 500]})
+    seen = []
+    real = mirror.S3._complete
+    monkeypatch.setattr(mirror.S3, "_complete", lambda self, k, u, etags, n: (seen.extend(etags), real(self, k, u, etags, n)))
+    s.upload("staging/x/big", [DATA])
+    assert seen == [f'"{hashlib.md5(DATA[a:a + 1024]).hexdigest()}"' for a in range(0, len(DATA), 1024)]
+
+
+def test_s3_part_that_always_fails_aborts_and_names_it(monkeypatch):
+    monkeypatch.setattr(mirror, "PART", 1024)
+    s, fake, send, pauses = flaky_store({("PUT", "partNumber=3&"): ["drop"] * 50})
+    with pytest.raises(mirror.MirrorError, match=r"part 3 of staging/x/big: .*EOF.*sent 5 times"):
+        s.upload("staging/x/big", [DATA])
+    assert [q for m, q in send.sent if q.startswith("partNumber=3&")].__len__() == mirror.TRIES == 5
+    assert pauses == [1, 2, 4, 8]
+    assert fake.uploads == {} and "staging/x/big" not in fake.objects
+    assert any(m == "DELETE" and "uploadId" in q for m, q in send.sent)
+    assert not any(q.startswith("partNumber=4&") for m, q in send.sent)
+
+
+@pytest.mark.parametrize("status", [403, 400, 404])
+def test_s3_refused_part_is_not_sent_again(monkeypatch, status):
+    """A 4xx other than 429 (a refusal, a BadDigest) fails at once."""
+    monkeypatch.setattr(mirror, "PART", 1024)
+    s, fake, send, pauses = flaky_store({("PUT", "partNumber=2&"): [status] * 5})
+    with pytest.raises(mirror.MirrorError, match=rf"part 2 of staging/x/big: .*HTTP {status} Refused$"):
+        s.upload("staging/x/big", [DATA])
+    assert [q for m, q in send.sent if q.startswith("partNumber=2&")].__len__() == 1
+    assert pauses == [] and fake.uploads == {}
+
+
+def test_s3_single_put_is_sent_again_after_429_and_a_drop():
+    """The single PutObject of a small file is retried like a part."""
+    s, fake, _, pauses = flaky_store({("PUT", ""): [429, "drop"]})
+    s.upload("staging/x/small", [b"small"])
+    assert fake.objects["staging/x/small"] == (b"small", "private") and pauses == [1, 2]
+
+
+def test_s3_create_and_complete_are_sent_again(monkeypatch):
+    """The create and the completion are retried; a reply whose body is cut counts as a drop."""
+    monkeypatch.setattr(mirror, "PART", 1024)
+    s, fake, send, pauses = flaky_store({("POST", "uploads"): [502], ("POST", "uploadId="): ["cut", 503]})
+    s.upload("staging/x/big", [DATA])
+    # the first completion assembled the object but its reply was cut; the second met a 503; the third
+    # finds no such upload, and the object of the uploaded size is there: done, nothing aborted
+    assert fake.objects["staging/x/big"][0] == DATA and pauses == [1, 1, 2]
+    assert not any(m == "DELETE" for m, q in send.sent)
+
+
+def test_s3_completion_not_found_with_wrong_size_fails(monkeypatch):
+    monkeypatch.setattr(mirror, "PART", 1024)
+    """No such upload, and what sits at the key is not this upload's size: the completion failed."""
+    s, fake, _, _ = flaky_store({("POST", "uploadId="): [(404, "NoSuchUpload")]})
+    fake.objects["staging/x/big"] = (b"short", "private")
+    with pytest.raises(mirror.MirrorError, match="NoSuchUpload"):
+        s.upload("staging/x/big", [DATA[:2048]])
+
+
+def test_s3_reads_are_not_retried():
+    s, _, _, pauses = flaky_store({("GET", ""): [503]})
+    with pytest.raises(mirror.MirrorError, match="HTTP 503"):
+        s.get_json("custody/x.json")
+    assert pauses == []
 
 
 def test_s3_wrong_key_is_refused_without_showing_it():
