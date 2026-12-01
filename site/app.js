@@ -52,11 +52,10 @@
   });
   // E55 slice E (design 10): the map and the list wait on no tile archive. Each archive's header is
   // asked for here and its source added when it comes; one not there within HEADER_MS is asked again
-  // past the cache worker, from the network (the last letter of the name percent-encoded: the worker
-  // takes only names that end in ".pmtiles", the host decodes it to the same file), and the first answer
-  // is used. An archive that never answers leaves the map and the list working, without it.
+  // past the cache worker, from the network (the query net=1, which the worker lets through untouched),
+  // and the first answer is used. An archive that never answers leaves the map and the list working, without it.
   const HEADER_MS = 2000;
-  const pastWorker = f => base + 'data/' + f.slice(0, -1) + '%' + f.charCodeAt(f.length - 1).toString(16);
+  const pastWorker = f => base + 'data/' + f + '?net=1';   // E50 ruling 19: sw.js lets net=1 pass untouched
   const tryHeader = async url => {
     for (const fresh of [false, true]) { const t = archive(url, fresh); if (await t.getHeader().then(() => true, () => false)) return t; }
     return null; };

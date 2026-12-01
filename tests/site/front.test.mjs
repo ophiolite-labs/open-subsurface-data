@@ -527,8 +527,8 @@ test('J7 (kept from the old front page) a check older than 30 days shows "stale"
 });
 
 test('J2 (kept from the old front page, E15) a server without byte ranges: the map falls back to outlines.geojson and the list still follows it', { skip: noTiles }, async () => {
-  // E55 slice E: the same server answers the page and the retry past the worker (outlines.pmtile%73)
-  const { context, page, errors } = await open('map=5/59/5', { routes: c => c.route(u => /\/data\/outlines\.pmtile(s|%73)$/.test(u.pathname),
+  // E55 slice E: the same server answers the page and the retry past the worker (outlines.pmtiles?net=1)
+  const { context, page, errors } = await open('map=5/59/5', { routes: c => c.route(u => /\/data\/outlines\.pmtiles$/.test(u.pathname),
     route => route.fulfill({ status: 200, body: Buffer.alloc(20000) })) });
   await page.waitForFunction(() => window.osdMap.getSource('outlines'), null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => window.osdMap.getSource('outlines').type), 'geojson');
@@ -1017,12 +1017,12 @@ const LAPTOP_TARGET_MS = 2000;   // E50: the map usable within 2 seconds on a la
 // "usable before the header" and "the outlines come with it" are told apart as well, at 12 s less per run.
 const HELD_MS = 4000;
 const isHeader = (route, name) => { const u = new URL(route.request().url());
-  return new RegExp(`/data/${name}\\.pmtile(s|%73)$`).test(u.pathname) && /^bytes=0-/.test(route.request().headers().range || ''); };
+  return new RegExp(`/data/${name}\\.pmtiles$`).test(u.pathname) && /^bytes=0-/.test(route.request().headers().range || ''); };
 async function hold(context, name, { ms = null, network = 'same' } = {}) {
   const asked = [];
-  await context.route(u => new RegExp(`/data/${name}\\.pmtile(s|%73)$`).test(u.pathname), async route => {
-    const pastWorker = /%73$/.test(new URL(route.request().url()).pathname);
-    if (isHeader(route, name)) asked.push({ at: Date.now(), pastWorker });
+  await context.route(u => new RegExp(`/data/${name}\\.pmtiles$`).test(u.pathname), async route => {
+    const pastWorker = new URL(route.request().url()).searchParams.get('net') === '1';
+    asked.push({ at: Date.now(), pastWorker, header: isHeader(route, name), range: route.request().headers().range || '' });
     if (!isHeader(route, name) || (pastWorker && network === 'answers')) return route.fallback();
     if (ms === null) return;   // never answers
     await new Promise(ok => setTimeout(ok, ms));
@@ -1053,8 +1053,8 @@ test('E55 slice E: the outlines\' header held 4 s: the list and the map are usab
   assert.ok(at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${at.usable} ms`);
   assert.equal(await page.evaluate(() => !!window.osdMap.getLayer('fields-fill')), false, 'no outlines before their header');
   assert.ok((await page.locator('#list > ul > li').count()) > 0, 'rows listed');
-  for (let i = 0; i < 50 && !asked.some(a => a.pastWorker); i++) await page.waitForTimeout(100);
-  assert.ok(asked.some(a => a.pastWorker && a.at - t0 >= 1900), 'asked again past the worker after 2 s');
+  for (let i = 0; i < 50 && !asked.some(a => a.pastWorker && a.header); i++) await page.waitForTimeout(100);
+  assert.ok(asked.some(a => a.pastWorker && a.header && a.at - t0 >= 1900), 'asked again past the worker after 2 s');
   await page.waitForFunction(() => !!window.osdMap.getLayer('fields-fill') && window.osdMap.querySourceFeatures('outlines', { sourceLayer: 'outlines' }).length > 0, null, { timeout: 20000 });
   assert.ok(Date.now() - t0 >= HELD_MS - 300, 'the outlines came with the header');
   const order = await page.evaluate(() => window.osdMap.getStyle().layers.map(l => l.id).filter(id => /^(areas-fill|fields-fill|surveys-fill|wells-cluster|boxes|outlines-name|wells-name|areas-name)$/.test(id)));
@@ -1077,16 +1077,19 @@ test('E55 slice E: a header that never answers: the network past the worker is a
   let o = await openHeld('outlines', { ms: null, network: 'answers' });
   assert.ok(o.at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${o.at.usable} ms`);
   await o.page.waitForFunction(() => !!window.osdMap.getLayer('fields-fill'), null, { timeout: 10000 });
-  const retry = o.asked.find(a => a.pastWorker);
+  const retry = o.asked.find(a => a.pastWorker && a.header);
   assert.ok(retry && retry.at - o.t0 >= 1900 && retry.at - o.t0 < 6000, `the retry went out at ${retry && retry.at - o.t0} ms`);
-  assert.match(await o.page.evaluate(() => window.osdMap.getStyle().sources.outlines.url), /outlines\.pmtile%73$/, 'the first answer, the network\'s, is used');
+  assert.match(await o.page.evaluate(() => window.osdMap.getStyle().sources.outlines.url), /outlines\.pmtiles\?net=1$/, 'the first answer, the network\'s, is used');
+  // PMTiles keeps the query on its byte ranges: the tiles too come past the worker.
+  await o.page.waitForFunction(() => window.osdMap.querySourceFeatures('outlines', { sourceLayer: 'outlines' }).length > 0, null, { timeout: 10000 });
+  assert.ok(o.asked.some(a => a.pastWorker && !a.header && /^bytes=\d+-\d+$/.test(a.range)), 'a tile range asked with net=1');
   assert.deepEqual(o.errors, []);
   await o.context.close();
 
   o = await openHeld('outlines', { ms: null });
   assert.ok(o.at.usable < LAPTOP_TARGET_MS + 1000, `usable at ${o.at.usable} ms`);
   await o.page.waitForTimeout(3000);
-  assert.ok(o.asked.some(a => a.pastWorker), 'asked again');
+  assert.ok(o.asked.some(a => a.pastWorker && a.header), 'asked again');
   assert.equal(await o.page.evaluate(() => !!window.osdMap.getSource('outlines')), false, 'no outlines');
   await o.page.locator('#bar #kinds .chip').first().click();
   assert.match(await o.page.locator('#count').innerText(), /^\d+ datasets?$/, 'the list still filters');
