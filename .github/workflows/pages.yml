@@ -42,7 +42,7 @@ jobs:
           fi
       - name: tippecanoe 2.79.0 (Ubuntu package, pinned by hash; E15 tiles; 2.49 crossed strings, E32)
         run: |
-          for h in archive.ubuntu.com azure.archive.ubuntu.com; do  # the hash below decides, not the host; the main archive was unreachable 1 Dec 2026
+          for h in azure.archive.ubuntu.com archive.ubuntu.com; do  # the hash below decides, not the host; the main archive was unreachable 1 Dec 2026 and cost two minutes a run when asked first
             curl -fsSLo /tmp/tippecanoe.deb --connect-timeout 20 --max-time 120 "http://$h/ubuntu/pool/universe/t/tippecanoe/tippecanoe_2.79.0-1_amd64.deb" && break
           done
           echo "78261946e0ee8f6cb10c00c4aaf5e66858f0bfb9d870c530d6704fbcc67fb727  /tmp/tippecanoe.deb" | sha256sum -c
