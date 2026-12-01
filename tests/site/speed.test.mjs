@@ -301,7 +301,8 @@ const dataBodies = xs => xs.filter(x => /^\/data\//.test(x.path) && x.method ===
 
 test('browser cache: a return visit takes no body of our data files from the server; the map draws from the tiles', async () => {
   const v = await twoVisits();
-  const bodies = dataBodies(v.second), heads = v.second.filter(x => x.method === 'HEAD');
+  // data/files.txt (names and fingerprints) is read once a visit, from the network (ruling 17d).
+  const bodies = dataBodies(v.second).filter(x => x.path !== '/data/files.txt'), heads = v.second.filter(x => x.method === 'HEAD');
   console.log(`first visit: ${dataBodies(v.first).length} data bodies; return visit: ${bodies.length} data bodies ` +
     `(${bodies.reduce((a, x) => a + x.bytes, 0)} B), ${heads.length} HEAD, ${v.second.length} exchanges`);
   assert.deepEqual(bodies.map(x => `${x.path} ${x.range || ''} ${x.bytes}`), [], 'no data body on the return visit');
@@ -326,14 +327,49 @@ test('browser cache: build.json and changes.json are never answered by the worke
   await v.close();
 });
 
-test('browser cache: a file changed on the host is fetched again by the worker on the return visit', async () => {
+// data/files.txt with the fingerprint of one file changed, or with names only (an older build).
+const listRoute = edit => async route => { const r = await route.fetch(); return route.fulfill({ response: r, body: edit(await r.text()) }); };
+const namesOnly = t => t.split('\n').map(l => l.split('\t')[0]).join('\n');
+
+test('browser cache: a publish that leaves the files unchanged leaves the cache valid (every file a new time; ruling 17d)', async () => {
+  // Pages gives every file the publish's time: the second visit sees a new ETag and Last-Modified on
+  // every data file. The fingerprints in files.txt are the same, so nothing is fetched again.
+  let ctx;
+  const v = await twoVisits({ routes: c => { ctx = c; }, between: () => ctx.route(u => /\/data\/(?!files\.txt$)/.test(u.pathname), async route => {
+    const r = await route.fetch();
+    return route.fulfill({ response: r, headers: { ...r.headers(), etag: `"7b000000-${Number(r.headers()['content-length'] || 0).toString(16)}"`, 'last-modified': new Date().toUTCString() } });
+  }) });
+  const bodies = dataBodies(v.second).filter(x => x.path !== '/data/files.txt'), heads = v.second.filter(x => x.method === 'HEAD' && /^\/data\//.test(x.path) && x.status !== 404); // a file not built here: not listed
+  console.log(`return visit after a publish of unchanged files: ${bodies.length} data bodies, ${heads.length} HEAD of data files`);
+  assert.deepEqual(bodies.map(x => `${x.path} ${x.range || ''}`), [], 'no data body on the return visit');
+  assert.deepEqual(heads, [], 'no HEAD per file: the fingerprints tell');
+  assert.ok(await v.page.evaluate(() => !!window.osdMap.getLayer('wells-tiles')), 'the map draws from the tiles');
+  assert.deepEqual(v.errors, []);
+  await v.close();
+});
+
+test('browser cache: a file whose fingerprint changed is fetched on the return visit and given to the page at once', async () => {
+  let ctx;
+  const v = await twoVisits({ routes: c => { ctx = c; }, between: () => ctx.route(u => u.pathname.endsWith('/data/files.txt'),
+    listRoute(t => t.replace(/^(records\.json\t\d+\t)[0-9a-f]+$/m, '$1' + '0123456789abcdef'))) });
+  const got = v.second.filter(x => x.path === '/data/records.json' && x.method === 'GET');
+  assert.equal(got.length, 1, 'records.json fetched once on the return visit');
+  const kept = await v.page.evaluate(async () => (await caches.keys()).filter(k => k.includes('/data/records.json')));
+  assert.deepEqual(kept.map(k => k.split('|').pop()), ['#0123456789abcdef'], 'the new file kept, the old one gone');
+  assert.deepEqual(v.errors, []);
+  await v.close();
+});
+
+test('browser cache: without fingerprints (an older files.txt), a file changed on the host is fetched again by the worker on the return visit', async () => {
   // records.json is another file on the second visit: the host gives it another ETag (time and size).
   let visit = 1;
-  const v = await twoVisits({ between: () => { visit = 2; }, routes: c => c.route(u => u.pathname.endsWith('/data/records.json'), async route => {
-    if (visit === 1) return route.continue();
-    const r = await route.fetch();
-    return route.fulfill({ response: r, headers: { ...r.headers(), etag: 'W/"7a000000-1"' } });
-  }) });
+  const v = await twoVisits({ between: () => { visit = 2; }, routes: async c => {
+    await c.route(u => u.pathname.endsWith('/data/files.txt'), listRoute(namesOnly));
+    await c.route(u => u.pathname.endsWith('/data/records.json'), async route => {
+      if (visit === 1) return route.continue();
+      const r = await route.fetch();
+      return route.fulfill({ response: r, headers: { ...r.headers(), etag: 'W/"7a000000-1"' } });
+    }); } });
   const got = v.second.filter(x => x.path === '/data/records.json' && x.method === 'GET');
   console.log('return visit, records.json changed on the host:', v.second.filter(x => x.path === '/data/records.json').map(x => x.method));
   assert.equal(got.length, 1, 'the changed records.json fetched once, for the next visit');

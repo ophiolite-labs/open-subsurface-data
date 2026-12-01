@@ -13,7 +13,7 @@ import { frontOffline, frontReady } from './front-harness.mjs';
 const FIX = join(ROOT, 'tests', 'fixtures', 'changes');
 const BUILD = await readFile(join(FIX, 'build.json'), 'utf8');
 const CHANGES = await readFile(join(FIX, 'changes.json'), 'utf8');
-const FILES = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8')).split('\n').filter(f => f && f !== 'build.json');
+const FILES = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8')).split('\n').map(l => l.split('\t')[0]).filter(f => f && f !== 'build.json');
 const OUT = join(ROOT, 'build', 'site-test', 'e54');
 const PAGES = ['index.html', 'how.html', 'status.html', 'starters.html', 'changes.html'];
 const DESKTOP = { width: 1400, height: 900 }, PHONE = { width: 393, height: 690 };

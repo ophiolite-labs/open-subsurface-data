@@ -25,7 +25,7 @@
     .filter(k => /^(country|province|basin|licence)$/.test(k));
   const indexP = Object.fromEntries(firstKinds.map(k => [k, indexOf(k)]));
   builtP.catch(() => {}); // awaited below, where a failure still stops the page
-  const files = (await fetch('data/files.txt').then(r => r.ok ? r.text() : '').catch(() => '')).split('\n');
+  const files = (await fetch('data/files.txt').then(r => r.ok ? r.text() : '').catch(() => '')).split('\n').map(l => l.split('\t')[0]); // name, size, fingerprint (E50)
   const has = f => files.includes(f);
   const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
   // E50: a return visit can hold a stale byte range whose ETag the host no longer gives (GitHub
