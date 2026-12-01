@@ -118,3 +118,28 @@ Member names by extension (`unzip -Z1`, files only, no decoding):
 The archive also holds the publisher's own exchange files under `Rawdata/`: `Seismic_data.sgy`
 (699,003,060 bytes), seven horizon ASCII files, `F02-01_logs.las`, an F02-01 track, markers and TD files,
 `All_wells_RawData.zip`, `Velocity_functions.txt` and `Faults/FaultA.txt`.
+
+## The publisher's SEG-Y against `1 Original Seismics` (supervisor's answer 10; 1 Dec)
+
+Asked for the ruling on route (c). Counts only; no sample value recorded. `Rawdata/Seismic_data.sgy` was read with
+segyio 1.9.15 (`ignore_geometry`, a venv outside the extraction) and `1 Original Seismics` with odbind. Survey files
+were unchanged afterwards (253 of 253).
+
+| | SEG-Y (segyio) | Cube (odbind) |
+|---|---|---|
+| Traces | 600,515 (600,515 distinct bins) | 600,515 |
+| Inlines, crosslines | 100–750, 300–1250 | 100–750, 300–1250 |
+| Time | 462 samples, 4–1848 ms, 4 ms | 463 samples, 0–1848 ms, 4 ms |
+| Sample format | 3 (2-byte integer), coordinate scalar −10 | 2 bytes a sample |
+| Inlines 701–750 | 28,964 of 47,550 bins hold a trace | the same 18,586 absent |
+
+100 traces drawn by seed 20261201 from the SEG-Y's trace order (numpy `default_rng`, without replacement),
+each read from the cube at the same inline and crossline: 100 of 100 found, 100 of 100 equal sample for sample over
+4–1848 ms (largest difference 0), no undefined sample among them. The cube's extra sample is z = 0 ms.
+
+The two undefined cube samples (inline 155 crossline 1098, inline 179 crossline 1095, 524 ms) are, in the SEG-Y,
+the 2-byte integer's extreme value, which OpendTect reads as undefined.
+
+What this means for route (c): the SEG-Y holds the same grid, the same traces and the same values. It has the same
+18,586 absent bins, so taking it changes the reader but not the gap. The two odd samples become finite extremes
+instead of undefined values.
