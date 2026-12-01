@@ -101,9 +101,13 @@ async function keep(name, key, res) {
   if (res.status === 206) h.set('x-osd-status', '206');
   await (await caches.open(name)).put(key, new Response(await res.clone().arrayBuffer(), { status: 200, headers: h }));
 }
+// Given from the cache, with `Server-Timing: osd-cache`: the measuring mode's timeline reads it
+// (Resource Timing's serverTiming) to tell an answer from this cache from one over the network.
 function given(cached) {
-  if (cached.headers.get('x-osd-status') !== '206') return cached;
-  return new Response(cached.body, { status: 206, statusText: 'Partial Content', headers: cached.headers });
+  const h = new Headers(cached.headers);
+  h.set('server-timing', 'osd-cache');
+  return cached.headers.get('x-osd-status') === '206' ? new Response(cached.body, { status: 206, statusText: 'Partial Content', headers: h })
+    : new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers: h });
 }
 
 async function archive(req, range) {
@@ -121,7 +125,7 @@ async function data(req, e) {
   const c = await check(req.url);
   if (c.v && c.v.sum) { // fingerprinted: the cached copy when it is that file, else the network, kept
     const hit = await (await caches.open(c.name)).match(req.url);
-    if (hit) return hit;
+    if (hit) return given(hit);
     const res = await fromNetwork(req);
     if (res.ok) await keep(c.name, req.url, res.clone()).catch(() => {});
     return res;
@@ -135,7 +139,7 @@ async function data(req, e) {
     if (res.ok) await keep(c.name, req.url, res.clone());
     return res;
   });
-  if (hit) { e.waitUntil(refresh.catch(() => {})); return hit; }
+  if (hit) { e.waitUntil(refresh.catch(() => {})); return given(hit); }
   return refresh.then(r => r || fromNetwork(req)).catch(() => fromNetwork(req));
 }
 

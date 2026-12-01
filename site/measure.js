@@ -10,6 +10,13 @@
         is an area visited before: target 0);
      4  requests and bytes from the site since load (records.json and the tiles named apart, with
         what the browser says it did: network, revalidated, from cache).
+   More adds the first load's timeline (ruling 17b): in ms from navigation start, when the page,
+   app.js, style.css, the map library, records.json, the countries' index, the first range of each
+   tile archive and the base map's style were asked for and came back, and how (net, from the
+   browser's cache, from the worker's cache: site/sw.js says so in Server-Timing); app.js's marks
+   (running, records parsed, map made, base style read, list drawn), the map's load, usable; and the
+   longest main-thread gaps before usable (long tasks where the browser reports them, else the gaps
+   between frames from this script's start).
    Bytes are the Performance API's transferSize (headers and body over the wire; 0 when served from
    the browser's cache). Everything is in window.osdMeasure for a script that drives the browser.
    The ground: the address's view is what a map 900 x 600 px or larger shows; a narrower map (a phone) is
@@ -20,7 +27,7 @@
   try { performance.setResourceTimingBufferSize(10000); } catch (e) { /* the default 250 then */ }
   const R = { version: 1, loadedAt: Math.round(t0), userAgent: navigator.userAgent,
     screen: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio }, idleMs: null, listMs: null,
-    late: false, view: null, refreshHz: null, atIdle: null, firstLoad: null, script: null, zoomOutBack: null, site: null, layers: null, done: false };
+    late: false, view: null, refreshHz: null, atIdle: null, firstLoad: null, timeline: null, marks: {}, script: null, zoomOutBack: null, site: null, layers: null, done: false };
   let ready, map = null;
   // The address stays the one opened: app.js writes the view into the hash at every move, so without
   // this a reload (or a reopened tab) would measure the script's last view, the ground fit's zoom out
@@ -31,12 +38,27 @@
   const done = new Promise(ok => { ready = ok; });
   window.osdMeasure = { result: R, done, run: () => runScript() };
 
+  // ---- Main-thread gaps before usable -------------------------------------------------------------
+  const gaps = [];
+  let longtasks = false;
+  try {
+    longtasks = PerformanceObserver.supportedEntryTypes.includes('longtask');
+    if (longtasks) new PerformanceObserver(l => { for (const e of l.getEntries()) gaps.push({ at: Math.round(e.startTime), ms: Math.round(e.duration) }); })
+      .observe({ type: 'longtask', buffered: true });
+  } catch (e) { longtasks = false; }
+  if (!longtasks) { // Safari: frames more than 50 ms apart, from this script's start to usable
+    let last = performance.now();
+    const tick = t => { if (t - last > 50) gaps.push({ at: Math.round(last), ms: Math.round(t - last) }); last = t; if (R.idleMs === null) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+
   // ---- Watching the first load ----------------------------------------------------------------
   // app.js sets window.osdMap right after it makes the map, before the map can be idle.
   const attach = m => {
     if (map) return;
     map = m;
     m.on('moveend', () => setTimeout(hold, 0)); // after app.js's own moveend has written the hash
+    if (m.loaded()) R.marks.load = null; else m.once('load', () => { R.marks.load = Math.round(performance.now()); });
     if (m.loaded() && m.areTilesLoaded()) { R.late = true; R.idleMs = Math.round(performance.now()); start(); return; }
     // The same ground as a map 900 x 600 (a laptop's, or larger): never zoomed in, only out on a smaller map.
     const c = m.getCanvas(), w = c.clientWidth, h = c.clientHeight, z = m.getZoom();
@@ -156,9 +178,31 @@
     R.firstLoad = [nav, ...performance.getEntriesByType('resource')].filter(Boolean).map(e => ({
       name: e.name.replace(/^https?:\/\//, '').slice(0, 120), start: Math.round(e.startTime), end: Math.round(e.responseEnd),
       bytes: e.transferSize ?? null })).sort((a, b) => a.end - b.end);
+    R.timeline = timeline();
     show();
     // Let the list settle (the readout already shows the load numbers) and read the display's rate.
     refresh(500).then(hz => { R.refreshHz = hz; runScript(); });
+  }
+
+  // The first load's timeline (ruling 17b), read at usable.
+  function timeline() {
+    const nav = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource');
+    const how = e => (e.serverTiming || []).some(t => t.name === 'osd-cache') ? 'worker' : e.transferSize > 0 ? 'net'
+      : e.decodedBodySize > 0 ? 'cache' : e.workerStart > 0 ? 'via worker' : '?';
+    const ms = v => v > 0 ? Math.round(v) : null; // 0: not told (another origin without Timing-Allow-Origin)
+    const row = (label, e) => e && { label, start: Math.round(e.startTime), worker: ms(e.workerStart), first: ms(e.responseStart),
+      end: Math.round(e.responseEnd), bytes: e.transferSize ?? null, how: how(e) };
+    const first = re => res.filter(e => re.test(e.name)).sort((a, b) => a.startTime - b.startTime)[0];
+    const rows = [row('page', nav), row('app.js', first(/\/app\.js(\?|$)/)), row('style.css', first(/\/style\.css(\?|$)/)),
+      row('maplibre', first(/maplibre-gl[^/]*\.js(\?|$)/)), row('records', first(/\/data\/records\.json/)),
+      row('countries', first(/\/data\/areas-country\.json/)), row('outlines', first(/\/data\/outlines\.pmtiles/)),
+      row('areas', first(/\/data\/areas\.pmtiles/)), row('base style', first(/\/styles\//))].filter(Boolean);
+    const marks = {};
+    for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('osd:')) marks[m.name.slice(4)] = Math.round(m.startTime);
+    if (R.marks.load) marks.load = R.marks.load;
+    marks.usable = R.idleMs;
+    return { rows, marks, gapsBy: longtasks ? 'long tasks' : 'frames apart',
+      gaps: gaps.filter(g => g.at < R.idleMs).sort((a, b) => b.ms - a.ms).slice(0, 3) };
   }
 
   // ---- The readout ----------------------------------------------------------------------------
@@ -193,6 +237,14 @@
       for (const [f, v] of tiles) lines.push(`&nbsp; ${f}: ${v.requests} ranges, ${kb(v.bytes)} (${hows(v)})`);
       lines.push(`&nbsp; layers ${R.layers.length} · ${R.screen.w}×${R.screen.h}@${R.screen.dpr}`);
       if (R.view) lines.push(`&nbsp; view z${R.view.zoom}${R.view.zoom !== R.view.addressZoom ? ` (address z${R.view.addressZoom})` : ''} ${R.view.center[1]}/${R.view.center[0]} · map ${R.view.map.join('×')}`);
+    }
+    const T = R.timeline;
+    if (T) {
+      lines.push('<b>first load</b>, ms from navigation:');
+      for (const r of T.rows) lines.push(`<span style="white-space:pre">${r.label.padEnd(10)} ${String(r.start).padStart(4)}–${String(r.end).padEnd(4)} ${r.how}` +
+        `${r.bytes ? ' ' + kb(r.bytes) : ''}${r.first ? ` · 1st byte ${r.first}` : ''}${r.worker ? ` · wk ${r.worker}` : ''}</span>`);
+      lines.push(Object.entries(T.marks).map(([k, v]) => `${k} ${v ?? '–'}`).join(' · '));
+      lines.push(`gaps (${T.gapsBy}): ${T.gaps.length ? T.gaps.map(g => `${g.ms} at ${g.at}`).join(', ') : 'none over 50 ms'}`);
     }
     const btn = (k, t) => `<button type="button" data-k="${k}" style="margin:6px 6px 0 0;font:inherit;color:#101824;background:#e0912f;border:0;border-radius:4px;padding:2px 8px">${t}</button>`;
     box.innerHTML = (hidden ? lines.slice(0, 1) : more ? lines : lines.slice(0, 5)).map(l => `<div>${l}</div>`).join('') +

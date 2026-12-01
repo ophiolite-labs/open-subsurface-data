@@ -82,6 +82,23 @@ test('measuring mode: /?measure=1 shows the four numbers and keeps them in windo
   await context.close();
 });
 
+test('measuring mode: More shows the first load\'s timeline, with app.js\'s marks and the longest gaps before usable (ruling 17b)', async () => {
+  const { context, page, errors, unexpected } = await open(NORTH_SEA, { query: '?measure=1', measure: true });
+  const r = await page.evaluate(() => window.osdMeasure.done);
+  const T = r.timeline, labels = T.rows.map(x => x.label);
+  console.log('timeline:', T.rows.map(x => `${x.label} ${x.start}-${x.end} ${x.how}`).join('; '), '| marks', JSON.stringify(T.marks), '| gaps', T.gapsBy, JSON.stringify(T.gaps));
+  for (const l of ['page', 'app.js', 'style.css', 'maplibre', 'records', 'countries', 'outlines']) assert.ok(labels.includes(l), l);
+  for (const x of T.rows) assert.ok(x.end >= x.start && x.start >= 0, x.label);
+  for (const k of ['app', 'records', 'map', 'style', 'list', 'usable']) assert.ok(Number.isFinite(T.marks[k]), `mark ${k}`);
+  assert.ok(T.marks.app <= T.marks.map && T.marks.map <= T.marks.list && T.marks.list <= T.marks.usable, 'the marks in their order');
+  assert.ok(T.marks.records >= T.rows.find(x => x.label === 'records').end, 'records parsed after records.json came');
+  assert.equal(T.gapsBy, 'long tasks'); // Chromium; Safari samples frames
+  const text = await page.locator('#osd-measure').innerText();
+  for (const l of ['first load', 'records', 'outlines', 'usable', 'gaps (']) assert.ok(text.includes(l), l);
+  assert.deepEqual(errors, []); assert.deepEqual(unexpected, []);
+  await context.close();
+});
+
 test('measuring mode on a phone: the same ground as on a laptop, the box clear of the list, the display rate beside line 2', async () => {
   // 26 Nov 2026, the owner's phone: the box covered the list rows, and 30.1 fps could not be told
   // from a display capped at 30 Hz (Low Power Mode).

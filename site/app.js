@@ -6,6 +6,9 @@
    (q, k, l, t, dated, starter, sel, pick, map) plus `a` for access. The list follows the map window
    and is computed from records.json, never from the tiles (R-S7). */
 (async function () {
+  // E50 (ruling 17b): performance marks for the measuring mode's first-load timeline; nothing else reads them.
+  const mark = n => { try { performance.mark('osd:' + n); } catch (e) { /* an old browser: no mark */ } };
+  mark('app');
   if (/[?&]measure=1(&|$)/.test(location.search)) document.head.appendChild(Object.assign(document.createElement('script'), { src: 'measure.js' })); // E50: the measuring mode, only on ?measure=1
   const BASEMAP = 'https://tiles.openfreemap.org/styles/liberty';
   const PMTILES_JS = 'https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js';
@@ -19,7 +22,7 @@
   // E50: records.json and the countries' area index are asked for at once, beside files.txt and the tile
   // headers, not one after the other (index.html preloads them while maplibre-gl.js downloads). E51 J13:
   // the index of the kind the hash draws is asked for with them; other kinds' when chosen.
-  const builtP = fetch('data/records.json').then(r => r.json());
+  const builtP = fetch('data/records.json').then(r => r.json()).then(j => { mark('records'); return j; });
   const indexOf = k => fetch(`data/areas-${k}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
   const firstKinds = [...new Set(['country', new URLSearchParams(location.hash.slice(1)).get('o') || 'country'])]
     .filter(k => /^(country|province|basin|licence)$/.test(k));
@@ -232,6 +235,7 @@
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   window.osdMap = map; // for the site test and the console; not an API
+  mark('map');
   // E50 (OSD-D40): the browser cache for data/ (site/sw.js), registered after the first idle so it never
   // competes with the first load. site/sw-off.txt, once published, switches it off for every visitor.
   // On the first visit the page is not yet under it: once it is, what the first load read is asked
@@ -351,6 +355,7 @@
   // E50: our sources and layers go in as soon as the base map's style is read ('style.load'), not
   // at 'load', which waits for every base map tile, sprite and font: our tiles load beside them.
   map.once('style.load', () => {
+    mark('style');
     const src = pmtilesMode ? { source: 'outlines', 'source-layer': 'outlines' } : { source: 'outlines' };
     map.addSource('outlines', pmtilesMode
       ? { type: 'vector', url: 'pmtiles://' + base + 'data/outlines.pmtiles', promoteId: { outlines: 'feature_id' } }
@@ -420,6 +425,7 @@
     if (matchMedia('(max-width: 720px)').matches) for (const el of document.querySelectorAll('.maplibregl-compact-show')) el.classList.remove('maplibregl-compact-show');
     mapReady = true;
     applyFilters();
+    mark('list');
     if (state.area) { selectArea(); if (!view) fitArea(); }
     if (state.sel) highlight(state.sel);
     if (state.sel && !view) fitTo(state.sel);
