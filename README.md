@@ -75,7 +75,8 @@ Questions about wells, answered from the tables the catalogue publishes (`data/t
 `units`), on your own machine. The questions and the answer are fixed by `schema/ask.schema.json`
 (ask/1): wells in an area, wells that reached a unit, both together, and the units a well met. Each
 row names its source, licence and day read, and the sentence says what the count is out of. A well
-with no published top is never counted as "did not reach".
+with no published top is never counted as "did not reach". A country or province area is its land
+outline, so offshore wells are found by licence or basin, not by country.
 
 From Python:
 
