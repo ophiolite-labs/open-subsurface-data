@@ -87,12 +87,21 @@ main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: gri
 @media (max-width: 720px), (hover: none) {
   .acc { width: auto; }
   .acc .word { display: inline; }
-  #selection .acc-line .acc .word { display: none; }
+  #selection .acc-line .acc .word, #list .acc .word { display: none; }   /* E56: in a row the word link stands beside the icon */
 }
-.lvl, .stale, .blocked { font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
-.lvl { background: #eceff2; color: var(--muted); }
-.lvl.L1 { background: #e4edf8; color: #2c5d94; }
-.lvl.L2, .lvl.L3, .lvl.L4 { background: #e1f3e8; color: #1f6d43; }
+.stale, .blocked { font-size: 11px; font-weight: 500; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+/* E56 (OSD-D49): the row's word is its link: Download selects and opens Get the data; the others open the publisher's page */
+.getlink { display: inline-block; font: 500 12px/1.2 var(--text); padding: 3px 8px; border-radius: 3px; white-space: nowrap; text-decoration: none;
+  border: 1px solid transparent; background: #eef1f4; color: var(--fg); cursor: pointer; }
+.getlink[data-word="download"] { background: #e1f3e8; color: #1f6d43; border-color: #bfe3cd; }
+.getlink[data-word="publisher"] { background: #fff; color: #1d5fa8; border-color: #c9d8ea; }
+.getlink[data-word="step"] { background: #fff; color: #2c5d94; border-color: #c9ced5; border-style: dashed; }
+.getlink[data-word="buy"] { background: #f1eafd; color: #5b2bb0; border-color: #dccdf7; }
+a.getlink::after { content: " ↗"; font-size: 11px; }
+.getlink:hover { filter: brightness(.96); }
+.getlink:focus-visible { outline: 3px solid #9cc3ef; outline-offset: 1px; }
+#detail tr.get .also, #detail tr.get .file { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+#gone { margin: 8px 24px 0; padding: 8px 12px; border-radius: 4px; background: #fbefd9; color: #5c3d0a; font-size: 13px; }
 .stale { background: #fbefd9; color: #8a5a12; margin-left: 4px; }
 .blocked { background: #f8e3ea; color: #9b2c4f; }
 
@@ -231,4 +240,3 @@ main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: gri
   .osd-ctrl .seg[aria-label="Areas drawn"] button { padding: 4px 6px 3px; }
   .maplibregl-ctrl-bottom-left .osd-ctrl { max-width: calc(100vw - 130px); }
 }
-#detail a.badges { text-decoration: none; }   /* E53: the level badge leads to what the levels mean */

@@ -12,14 +12,22 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.geojson': 'application/geo+json', '.txt': 'text/plain', '.pmtiles': 'application/octet-stream', '.map': 'application/json' };
 
 // log: an array that receives every exchange ({ method, path, range, status, bytes }: bytes of body sent).
-export async function serve({ log } = {}) {
+// E56 (OSD-D49): a dataset at L0 is not listed on the front page, and a build without verification
+// results (CI's, `make check`'s) has every record at L0. Such a catalogue is served as if every
+// publisher's page had answered (L1), byte for byte the same length, so sizes, ranges and validators
+// hold; a catalogue with any check result is served as it is. `raw` serves the file untouched.
+const UNCHECKED = /"checked_at":\s*"/, AT_L0 = /"level":(\s*)"L0"/g;
+export const servedAsChecked = body => UNCHECKED.test(body) ? body : body.replace(AT_L0, '"level":$1"L1"');
+
+export async function serve({ log, raw = false } = {}) {
   const server = createServer(async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
     const file = normalize(join(SITE, p));
     if (!file.startsWith(SITE)) { res.writeHead(403).end(); return; }
     try {
-      const body = await readFile(file);
+      let body = await readFile(file);
+      if (!raw && p.endsWith('/data/records.json')) body = Buffer.from(servedAsChecked(body.toString('utf8')));
       const type = TYPES[extname(file)] || 'application/octet-stream';
       // Validators as GitHub Pages gives them: a weak ETag of mtime and size, and Last-Modified (E50).
       const mtime = Math.floor((await stat(file)).mtimeMs / 1000);

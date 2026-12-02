@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <!-- E53: ?v= names this version of the page's CSS and JS, so a browser holding the old front page's
      style.css or app.js never runs them under this HTML. Bump both when a change must not meet an older one. -->
-<link rel="stylesheet" href="style.css?v=e56z">
+<link rel="stylesheet" href="style.css?v=e56g">
 <!-- E50 (R-S7): the first load's files asked for while maplibre-gl.js downloads, not after it runs -->
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="preload" href="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" as="script">
@@ -26,9 +26,9 @@
   <button id="filters-btn" type="button" aria-expanded="false" aria-controls="filters">Filters<span class="n" hidden></span></button>
   <button id="sel-btn" type="button" aria-expanded="false" aria-controls="selection">Selection<span class="n">0</span></button>
 </header>
-<!-- E55 (points 1 to 3): what was checked, in words, and the kinds of data, as chips at the top; a click applies at once -->
-<div id="bar" role="toolbar" aria-label="Filter by what was checked and what it holds">
-  <div id="checks" class="chips" role="group" aria-label="Checked"></div>
+<!-- E55, E56 (OSD-D49): how a dataset is got (Download, At the publisher, After a step, To buy) and the kinds of data, as chips at the top; a click applies at once -->
+<div id="bar" role="toolbar" aria-label="Filter by how it is got and what it holds">
+  <div id="checks" class="chips" role="group" aria-label="How you get it"></div>
   <span class="sep" aria-hidden="true"></span>
   <div id="kinds" class="chips" role="group" aria-label="Holds"></div>
 </div>
@@ -59,7 +59,7 @@
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="app.js?v=e56z"></script>
+<script src="app.js?v=e56g"></script>
 <script>addEventListener('load', () => { let t = 0, n = 0, o = new PerformanceObserver(() => t = 0); o.observe({ type: 'resource' }); const i = setInterval(() => { if (++t > 3 || ++n > 30) { clearInterval(i); o.disconnect(); document.body.append(Object.assign(document.createElement('script'), { src: 'foot.js' })); } }, 500); }) /* E54: the foot line, once the page is quiet */</script>
 </body>
 </html>

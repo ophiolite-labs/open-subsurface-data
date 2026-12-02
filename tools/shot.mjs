@@ -18,9 +18,9 @@ const E48_SHOTS = (() => {   // Countries, Provinces, Basins over Europe and Nor
   shots.push(['phone-switch', P, '', null]);
   return shots;
 })();
-const E53_SHOTS = (() => {   // the front page; a row opened, its level badge followed to the levels; the status link followed to the status table
+const E53_SHOTS = (() => {   // the front page; a row opened, its "How it works" link followed (E56: the levels left the front page); the status link followed to the status table
   const shots = [];
-  const levels = async p => { await p.locator('#detail a.badges').click(); await p.waitForURL(/how\.html#levels$/); await p.waitForTimeout(300); };
+  const levels = async p => { await p.locator('#detail .how a[href="how.html"]').click(); await p.waitForURL(/how\.html$/); await p.goto(p.url() + '#levels'); await p.waitForTimeout(300); };
   const status = async p => { await p.locator('#pages a[href="status.html"]').click(); await p.waitForURL(/status\.html$/); await p.waitForFunction(() => document.querySelectorAll('#status tbody tr').length > 0); };
   for (const [dev, v] of [['desktop', { width: 1400, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     shots.push([`front-${dev}`, v, '', null]);
