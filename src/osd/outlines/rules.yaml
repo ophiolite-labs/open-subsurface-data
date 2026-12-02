@@ -132,7 +132,7 @@ nzpam/seismic-surveys-2d:
     survey-lines: {extractor: register-arcgis, kind: survey-2d, name: Title, period_fields: {"start": "Start_Date", "end": "End_Date"}, period_format: epoch-ms}
 
 wa-demirs/petroleum-wells:
-  min_features: 4371   # 23 Oct 2026: 4371 wells drawn, as the layer counted
+  min_features: 4375   # 2 Dec 2026: 4375 wells drawn, as the layer counted (4371 on 23 Oct)
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: uwi, name: well_name, period_fields: {"start": "spud_date", "end": "rig_release_date"}, period_format: epoch-ms}
 
@@ -142,7 +142,7 @@ va-energy/gas-oil-wells:
     wells: {extractor: register-arcgis, kind: wellbore, name: FiNo}
 
 bcer/well-surface-holes-permitted:
-  min_features: 34431   # 23 Oct 2026: 34431 surface holes derived and reviewed, as the layer counted; outline not committed (gate budget, E29 strategy)
+  min_features: 34658   # 2 Dec 2026: 34658 surface holes derived, as the layer counted (34431 on 23 Oct)
   inputs:
     surface-holes: {extractor: register-arcgis, kind: wellbore, name: WELL_NAME}
 
@@ -152,12 +152,12 @@ sgc/banco-informacion-petrolera-pozos:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: UWI, name: WELL_NAME}
 
 ut-dogm/oil-gas-wells:
-  min_features: 40422   # 23 Oct 2026: 40422 wells derived and reviewed, as the layer counted; outline not committed (gate budget, E29 strategy)
+  min_features: 40494   # 2 Dec 2026: 40494 wells derived, as the layer counted (40422 on 23 Oct)
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: API, name: WellName}
 
 nd-dmr/wells:
-  min_features: 44018   # 23 Oct 2026: 44018 wells derived and reviewed, as the layer counted; outline not committed (gate budget, E29 strategy)
+  min_features: 44120   # 2 Dec 2026: 44120 wells derived, as the layer counted (44018 on 23 Oct)
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: api_no, name: well_name, period_fields: {"start": "spud_date"}, period_format: epoch-ms}
 
