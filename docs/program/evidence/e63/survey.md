@@ -16,7 +16,7 @@ Online host answers "Invalid URL") read as no rules, as the verifier does; 200 p
 |---|---|---|---|---|---|---|
 | wa-dnr/oil-gas-wells | Public_Geology/Oil_and_Gas_Wells/MapServer/1 | 830 | point | 2927 (ft) | allowed; 404 | **draw** (wellbore; name WELL_NAME, uwi API_NUMBER) |
 | wa-dnr/geothermal-wells | Public_Geology/Geothermal/MapServer/7 | 489 | point | 2927 (ft) | allowed; 404 | **draw** (wellbore; heat-flow wells, name SITE_NAME) |
-| wa-demirs/core-library-drill-holes | SLIP Industry_and_Mining/MapServer/1 | 4,148 | point | 7844 | CC BY 4.0, allowed; 404 | **draw** (wellbore; uwi, drillhole_name; `web_link` a file address per hole: to check) |
+| wa-demirs/core-library-drill-holes | SLIP Industry_and_Mining/MapServer/1 | 4,148 | point | 7844 | CC BY 4.0, allowed; 404 | **leave, for the planner** (answer 15): "Index to mineral core": mineral drill holes, not petroleum, gas, geothermal or stratigraphic wells; drawn and measured in batch 2 (4,148 points, 1,536,257 bytes), kept aside, not committed |
 | wa-demirs/3d-seismic-survey-polygons | SLIP Industry_and_Mining/MapServer/24 | 209 | polygon | 7844 | CC BY 4.0, allowed; 404 | **draw** (survey-3d; survey_name, period start_date/end_date) |
 | nbmg/oil-gas-wells-through-2013 | MineralsAndEnergy/OilAndGas/MapServer/1 | 1,061 | point | 102100 (= EPSG:3857) | CC BY 4.0, allowed; 404 | **draw** (wellbore; WELL, API; input crs EPSG:3857 as the service states) |
 | nsta/offshore-wellbores-top-holes | UKCS offshore petroleum wells top holes ETRS89/FeatureServer/0 | 13,395 | point | 4258 | NSTA, restricted, OSD-D38; 403 | **draw** (wellbore; NAME, WELLREGNO) |
@@ -41,9 +41,15 @@ Four sk-mer layers state wkid 2151 while two of their records state EPSG:2957 (t
 **Batches** (one pull request each, by publisher; each states per record the numbers of slice 1 and what it
 adds to the first view; a batch that would pass 1,020,000 bytes stops with the numbers, supervisor's answer 3):
 1. wa-dnr: oil-gas-wells, geothermal-wells (1,319 points, Washington).
-2. wa-demirs: core-library-drill-holes, 3d-seismic-survey-polygons (2d-seismic-surveys measured, kept or left).
+2. wa-demirs: 3d-seismic-survey-polygons (2d-seismic-surveys measured and left; core-library-drill-holes taken out by answer 15).
 3. nbmg: oil-gas-wells-through-2013.
 4. nsta: offshore-wellbores-top-holes (in the first view: weight to watch).
 5. on-mnr: petroleum-wells.
 
 So of 21 dots, 7 are drawable now (8 if the 2D layer fits), 13 stay dots with the reason above.
+
+**Rule for `kind: wellbore` (answer 15, 2 Dec 16:25).** A layer is drawn as wells only when the publisher's words
+say petroleum, gas, geothermal or stratigraphic wells or boreholes. Mineral exploration holes, water bores and the
+like stay a dot and are listed here with the reason, for the planner. Under it: wa-dnr/oil-gas-wells ("oil and
+gas test well sites") and wa-dnr/geothermal-wells ("geothermal and heat flow wells") hold; nbmg, nsta top holes
+and on-mnr are to be read against it in their batches; wa-demirs/core-library-drill-holes stays a dot.

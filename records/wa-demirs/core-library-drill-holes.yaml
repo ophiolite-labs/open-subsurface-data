@@ -29,10 +29,4 @@ period:
   start: "1905-05-25"
   end: "2026-09-01"
   stated: "spud_date in the publisher's ArcGIS layer 1: earliest 1905-05-25, latest 2026-09-01, on 3,696 holes (24 Oct 2026); no period stated in prose"
-inputs:
-  - name: holes
-    url: "https://public-services.slip.wa.gov.au/public/rest/services/SLIP_Public_Services/Industry_and_Mining/MapServer/1"
-    format: arcgis
-    crs: "EPSG:7844"
-    stated: "Layer description (?f=json): spatialReference wkid 7844, latestWkid 7844 (GDA2020); query pages state the same"
 added: 2026-10-24

@@ -177,11 +177,6 @@ wa-dnr/geothermal-wells:
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, name: SITE_NAME}
 
-wa-demirs/core-library-drill-holes:
-  min_features: 4148   # 2 Dec 2026 survey: the layer counted 4148 (E63 slice 2 batch 2)
-  inputs:
-    holes: {extractor: register-arcgis, kind: wellbore, uwi: uwi, name: drillhole_name}
-
 wa-demirs/3d-seismic-survey-polygons:
   min_features: 209   # 2 Dec 2026 survey: the layer counted 209 (E63 slice 2 batch 2)
   inputs:
