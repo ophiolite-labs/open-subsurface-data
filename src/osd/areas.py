@@ -8,7 +8,8 @@ build/catalog/areas-<kind>.geojson (`#/$defs/drawn`) and records[].areas.
 The count (R-S3, the charter's design 4 with its dispositions):
 - A record's positions are its committed outline features; when it has none, the middle of
   `region.bbox` (never for a `national` record); otherwise none.
-- A licence (and so a block) is named only from the record's own outline features, never from the box middle.
+- A country or a licence (and so a block) is named only from the record's own outline features, never from the
+  box middle; a record placed only by its box middle sits in `region.country` (the fallback below).
 - A record sits in an area when one of its positions intersects the area, exactly, on the committed
   geometry: a point inside a part (even-odd over all rings, so a hole is outside; a point on an edge
   is decided by the half-open rule), a line or ring edge that touches or crosses a part's edge, or a
@@ -39,7 +40,7 @@ from .records import Problem, geometry_problems
 
 KINDS = ("country", "province", "basin", "licence")
 CORE = ("country", "province", "basin")
-OWN_SHAPE = ("licence",)   # kinds named only from the record's own outline features (H7); blocks follow licences
+OWN_SHAPE = ("country", "licence")   # kinds named only from the record's own outline features (H7); blocks follow licences
 VERSION = "areas/1"
 DECIMALS = 6
 CELL = 1.0   # degrees: the cell of the part index
@@ -527,7 +528,7 @@ def dumps_index(doc: dict) -> str:
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-COUNT_RULE = "e46-count-2"   # 2: no licence from a box middle (H7). Change when the count changes: every cached result is then stale
+COUNT_RULE = "e46-count-3"   # 2: no licence from a box middle (H7); 3: nor a country. Change when the count changes: every cached result is then stale
 
 
 def area_set_digest(areas_dir: Path) -> str:
