@@ -15,6 +15,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -118,6 +119,15 @@ ROOT_KEYWORDS = {"$schema", "$id", "title", "description", "type", "required", "
                  "additionalProperties", "$defs", "x-osd-references"}
 
 
+def _key(v):
+    """A value's identity for "seen before": its type with it (1, 1.0 and True stay apart)."""
+    if isinstance(v, list):
+        return list, tuple(_key(x) for x in v)
+    if isinstance(v, dict):
+        return dict, json.dumps(v, sort_keys=True)
+    return type(v), v
+
+
 def check_rows(rows: list[dict], row_schema: dict | None = None) -> list[str]:
     """Problems of the rows against the row schema, the same as validating every row whole, in a fraction of
     the time: the root relates no two properties (only type, required, properties, additionalProperties: no
@@ -137,12 +147,14 @@ def check_rows(rows: list[dict], row_schema: dict | None = None) -> list[str]:
             if col not in r:
                 continue
             val = r[col]
-            h = json.dumps(val, sort_keys=True)
+            h = _key(val)
             if h in seen:
                 continue
             seen.add(h)
             for e in v.iter_errors(val):
                 problems.append(f"row {i} {col}: {e.message}")
+    problems += [f"row {i} {c}: not a finite number" for i, r in enumerate(rows) for c in ("lon", "lat")
+                 if isinstance(r.get(c), float) and not math.isfinite(r[c])]   # JSON has no NaN or Infinity
     ids = [r.get("well") for r in rows]
     if len(set(ids)) != len(ids):
         problems.append(f"well: {len(ids) - len(set(ids))} ids not unique")
@@ -152,13 +164,14 @@ def check_rows(rows: list[dict], row_schema: dict | None = None) -> list[str]:
 # --- writing ---------------------------------------------------------------------------------------
 
 def csv_bytes(rows: list[dict], cols: list[str]) -> bytes:
-    """The contract's CSV: header row in schema order, CRLF, lists joined by one space, numbers as JSON."""
+    """The contract's CSV: header row in schema order, CRLF, lists joined by one space, numbers as JSON number
+    literals (a finite float's repr is its JSON literal; check_rows has refused any other)."""
     out = io.StringIO(newline="")
     w = csv.writer(out, lineterminator="\r\n")
     w.writerow(cols)
     for r in rows:
         w.writerow([" ".join(v) if isinstance(v, list) else "" if v is None
-                    else json.dumps(v) if isinstance(v, int | float) and not isinstance(v, bool) else v
+                    else repr(v) if type(v) in (int, float) else v
                     for v in (r[c] for c in cols)])
     return out.getvalue().encode("utf-8")
 

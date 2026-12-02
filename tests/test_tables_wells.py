@@ -91,6 +91,8 @@ def test_rows_equal_the_e57_fixture_table_where_they_overlap(built):
 
 
 def test_a_second_build_gives_the_same_bytes(tmp_path, built):
+    gz = (built / "wells.csv.gz").read_bytes()
+    assert gz[3] == 0 and gz[4:8] == b"\0\0\0\0"   # gzip header: no file name, no time (RFC 1952 FLG, MTIME)
     _write(tmp_path)
     for f in ("wells.csv.gz", "wells.json"):
         assert (tmp_path / "tables" / f).read_bytes() == (built / f).read_bytes()
