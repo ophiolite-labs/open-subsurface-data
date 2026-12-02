@@ -40,5 +40,5 @@ the lane, not trusted.
 | E58 | Wells as a table at every build, areas per well (point in shape) | Kernel | queued behind E57; charter at E57's merge |
 | E59 | Norway's formation tops read on a schedule (the weekly areas read is the precedent; AGENTS.md network sentence, announced) | Kernel + Records | CHARTERED and opened 2 Dec (`E59-norways-tops-on-a-schedule.md`) |
 | E60 | The engine, the Python function and the MCP tool on the person's own machine | Kernel | CHARTERED and opened 2 Dec (`E60-ask-the-engine-the-function-the-tool.md`) |
-| E61 | The site shows a result from the link the tool returns (the question in the address) | Surface | queued behind E60 |
+| E61 | The site shows a result from the link the tool returns (the question in the address) | Surface | CHARTERED and opened 2 Dec (`E61-ask-the-site-shows-a-result-from-the-link.md`) |
 | E62 | More countries (Netherlands or United Kingdom next), after a records survey of who publishes tops per well and on what terms | Records + Kernel | queued behind E60 |
