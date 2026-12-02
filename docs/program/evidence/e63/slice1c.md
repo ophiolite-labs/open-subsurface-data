@@ -43,7 +43,7 @@ Sodir's first run was refused: "seismic-paused: empty response". The service's o
 | `records.json` | 527,825 | 527,825 |
 | first load of `/` (budget 1,020,000) | 1,015,736 | 1,016,062 (+326), ok |
 
-The first load on main has grown since #153 (1,012,030 then, other lanes): 3,938 bytes are left under the line
-locally. Slice 2's batches state their own additions against it.
+CI (merge with main, tippecanoe 2.79): 1,026,879 under main's line, now 1,030,000 (E56 slice 2): about 3.1 kB left
+on CI. Slice 2's batches state their own additions against it.
 
 Gate: `make test-rest` 874 passed; `make test-real-build` only the known tile test on tippecanoe 2.49.0.
