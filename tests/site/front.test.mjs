@@ -629,10 +629,10 @@ test('J7 a click on a feature opens its row', async () => {
     for (const f of m.queryRenderedFeatures({ layers: ['boxes'] })) {
       const p = m.project(f.geometry.coordinates);
       if (p.x < 40 || p.y < 40 || p.x > c.width - 60 || p.y > c.height - 40) continue;
-      if (m.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]]).filter(g => g.source !== 'openmaptiles' && !/^area/.test(g.source)).length === 1)
+      if (m.queryRenderedFeatures([[p.x - 8, p.y - 8], [p.x + 8, p.y + 8]]).filter(g => g.source !== 'openmaptiles' && !/^(area|regions)/.test(g.source) && g.layer.id !== 'boxes-name').length === 1)
         return { id: f.properties.record_id, x: c.left + p.x, y: c.top + p.y };
     } });
-  assert.ok(at, 'a box-only dataset is a dot');
+  assert.ok(at, 'a box-only dataset is a ring (E64: or a dashed box)');
   await page.mouse.click(at.x, at.y);
   await page.locator('#detail h2.title').waitFor();
   assert.equal(await page.locator('#detail h2.title').innerText(), byId[at.id].title);
@@ -854,7 +854,8 @@ test('J9 with names on, a province is named once: the base map\'s names of that 
 test('J7 (E56 slice 0, owner c-9y3bqe) an opened dataset\'s shapes are lit thinly: survey outlines 1.5, every other lit or chosen line at most 2.5', async () => {
   const { context, page, errors } = await open(`sel=${encodeURIComponent('nlog/nlog')}&${NORTH_SEA}`);
   await page.locator('#detail h2.title').waitFor();
-  const lit = await page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l.type === 'line' && l.source !== 'openmaptiles').map(l => {
+  // (E64: a line drawn at opacity 0.01 is a hit area, not a line one sees: the dashed boxes' 'regions-hit')
+  const lit = await page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l.type === 'line' && l.source !== 'openmaptiles' && !(window.osdMap.getPaintProperty(l.id, 'line-opacity') < 0.05)).map(l => {
     const w = window.osdMap.getPaintProperty(l.id, 'line-width');   // ['case', <lit or chosen>, width lit, width otherwise]
     return [l.id, Array.isArray(w) && w[0] === 'case' ? w[2] : w]; }));
   const by = Object.fromEntries(lit);
@@ -1423,13 +1424,16 @@ test('E56 (acceptance 5) the Selection counts its datasets by word in one senten
 // ---- E64 slice 1: the strip says what is in the view ---------------------------------------------------
 // What the map draws, counted by the test from the map itself (circle centres in the view, each circle once).
 const drawnCounts = page => page.evaluate(() => {
-  const m = window.osdMap, b = m.getBounds(), seen = new Set(), n = { wells: 0, placed: 0 };
+  const m = window.osdMap, b = m.getBounds(), seen = new Set(), n = { wells: 0, ring: 0, box: 0 };
   for (const f of m.queryRenderedFeatures({ layers: ['wells-cluster', 'wells', 'boxes'].filter(l => m.getLayer(l)) })) {
     const k = `${f.layer.id === 'boxes' ? 'b' : 'w'}${f.id}`;
     if (seen.has(k) || !b.contains(f.geometry.coordinates)) continue;
     seen.add(k);
-    if (f.layer.id === 'boxes') n.placed++; else n.wells += f.properties.point_count || 1;
+    if (f.layer.id === 'boxes') n.ring++; else n.wells += f.properties.point_count || 1;
   }
+  // E64 slice 3: a national register's dashed box counts where it meets the view (it may enclose it), from the records
+  const listed = new Set(window.osdShop.listIds());
+  n.box = window.osdShop.records().filter(r => listed.has(r.id) && window.osdShop.markOf(r) === 'box').length;
   return n;
 });
 const stripCounts = page => page.locator('#strip .counts li').evaluateAll(ls => Object.fromEntries(ls.map(l => [l.dataset.thing, { n: l.dataset.n, text: l.innerText, mark: l.querySelector('.sw').dataset.m }])));
@@ -1448,12 +1452,13 @@ test('E64 (acceptance 1) the strip counts the wells and placed datasets the map 
     const got = await stripCounts(page), want = await drawnCounts(page);
     assert.ok(want.wells > 0, `${hash || NORTH_SEA}: wells drawn`);
     assert.equal(Number(got.wells.n), want.wells, `${hash || NORTH_SEA}: wells`);
-    assert.equal(Number(got.placed?.n || 0), want.placed, `${hash || NORTH_SEA}: placed datasets`);
+    assert.equal(Number(got.ring?.n || 0), want.ring, `${hash || NORTH_SEA}: rings`);
+    assert.equal(Number(got.box?.n || 0), want.box, `${hash || NORTH_SEA}: national boxes`);
     assert.match(got.wells.text, /^[\d,]+ wells?$/, 'the unit word on the count');
     for (const [thing, v] of Object.entries(got)) assert.equal(v.mark, thing, `${thing} shows its own mark`);
     for (const t of ['s3', 's2', 'field']) if (got[t]) assert.equal(got[t].n, '', `${t} named, not counted`);
     views.push(got.wells.n);
-    console.log(`# strip at ${hash || NORTH_SEA}: ${Object.values(got).map(v => v.text).join(' · ')} (drawn: ${want.wells} wells, ${want.placed} placed)`);
+    console.log(`# strip at ${hash || NORTH_SEA}: ${Object.values(got).map(v => v.text).join(' · ')} (drawn: ${want.wells} wells, ${want.ring} rings, ${want.box} boxes)`);
   }
   assert.notEqual(views[0], views[1], 'the count changed with the move');
   await settled(page, 'map=8.00/53.0000/6.0000');
@@ -1506,6 +1511,46 @@ test('E64 (acceptance 2) a circle of 500 wells or more says "wells" under its nu
   await page.waitForFunction(id => new URLSearchParams(location.hash.slice(1)).get('sel') === id, by[0][0]);
   assert.equal(await page.locator('#detail').isVisible(), true, 'the row is open');
   assert.equal(await card.count(), 0, 'the card closed');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// ---- E64 slice 3: the marks of datasets with no shapes ---------------------------------------------------
+// The rule, under the charter's stop rule (inbox note 8): the catalogue cannot tell a single place from a region,
+// so two marks: a national register is its box, dashed; every other dataset placed by a box is a ring, with the
+// number of things inside where the catalogue counts them. Shapes and no place are not these marks.
+const NORNE = { ...byId['opm/norne'], kinds: ['wellbore-logs'] };
+const THREE = [
+  { ...NORNE, id: 'e64/national', title: 'E64 national register', region: { country: 'NO', national: true, bbox: [2, 56, 5, 58] } },
+  { ...NORNE, id: 'e64/counted', title: 'E64 counted', region: { country: 'NO', bbox: [1, 56.4, 1.2, 56.6] }, inside: { thing: 'fields', total: 40, by: 'TYPE', counts: { GAS: 33, OIL: 7 }, files: 39 } },
+  { ...NORNE, id: 'e64/ring', title: 'E64 ring', region: { country: 'NO', bbox: [3, 55.2, 3.4, 55.4] } }];
+
+test('E64 (acceptance 3) the rule of the marks, as a table (a rule that gives the dot to everything fails it)', async () => {
+  const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords([...THREE, { ...THREE[2], id: 'e64/nowhere', title: 'E64 nowhere', region: { country: 'NO' } }]) });
+  const got = await page.evaluate(() => Object.fromEntries(window.osdShop.records().map(r => [r.id, window.osdShop.markOf(r)])));
+  assert.deepEqual(got, { 'e64/national': 'box', 'e64/counted': 'ring', 'e64/ring': 'ring', 'e64/nowhere': null });
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E64 (acceptance 3) each fixture dataset draws its mark: a dashed box, a ring with its number, a ring; the strip names them; a click on the dashed box opens its row', async () => {
+  const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(THREE) });
+  await settled(page);
+  const drawn = await page.evaluate(() => { const m = window.osdMap, at = {};
+    for (const f of m.queryRenderedFeatures({ layers: ['regions', 'boxes', 'boxes-n'] })) (at[f.properties.record_id] ||= new Set()).add(f.layer.id + (f.layer.id === 'boxes-n' ? '=' + f.properties.n : ''));
+    return { at: Object.fromEntries(Object.entries(at).map(([k, v]) => [k, [...v].sort()])), dash: m.getPaintProperty('regions', 'line-dasharray'), ring: m.getPaintProperty('boxes', 'circle-color') }; });
+  assert.deepEqual(drawn.at, { 'e64/national': ['regions'], 'e64/counted': ['boxes', 'boxes-n=40'], 'e64/ring': ['boxes'] });
+  assert.ok(drawn.dash && drawn.dash.length === 2, 'the box is dashed');
+  assert.equal(drawn.ring, '#ffffff', 'a ring: white inside, dark rim');
+  const strip = await stripCounts(page);
+  assert.deepEqual(Object.keys(strip).sort(), ['box', 'ring']);
+  assert.equal(strip.ring.text, '2 datasets with no shapes');
+  assert.equal(strip.box.text, '1 national register by its box');
+  await page.locator('#map').screenshot({ path: join(OUT, 'e64-three-marks.png') });
+  const edge = await page.evaluate(() => { const m = window.osdMap, c = m.getCanvas().getBoundingClientRect(), p = m.project([2, 57.2]); return { x: c.left + p.x, y: c.top + p.y }; });
+  await page.mouse.click(edge.x, edge.y);
+  await page.locator('#detail h2.title').waitFor();
+  assert.equal(await page.locator('#detail h2.title').innerText(), 'E64 national register');
   assert.deepEqual(errors, []);
   await context.close();
 });
