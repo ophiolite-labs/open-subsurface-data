@@ -1,0 +1,18 @@
+SAME 677 ms ask=wells_in_area_reached_unit&area_kind=licence&area=NO:21156&publisher=sodir&unit=69&cou
+SAME 34 ms ask=wells_in_area&area_kind=licence&area=NO:21156&count_only=false
+SAME 50 ms ask=wells_in_area&area_kind=country&area=NO&count_only=false
+SAME 60 ms ask=wells_reached_unit&publisher=sodir&unit=69&count_only=false
+SAME 986 ms ask=wells_in_area&area_kind=country&area=US&count_only=false
+SAME 45 ms ask=units_met_by_well&well=sodir/factpages%23wellbore/1186&count_only=false
+SAME 42 ms ask=units_met_by_well&well=bcer/well-surface-holes-permitted%23126291456&count_only=false
+SAME 67 ms ask=wells_in_area_reached_unit&area_kind=basin&area=usgs-4025&publisher=sodir&unit=69&coun
+
+The engine over the same tables (bytes of the canonical answer, its sentence):
+10388 Wells in licence PL 046 (NO:21156) with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)'s hierar
+22769 Wells in licence PL 046 (NO:21156): 114.
+1080 Wells in country Norway (NO): 0.
+74598 Wells with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)'s hierarchy: 145 of the 2062 wells wi
+23607657 Wells in country United States of America (US): 85707.
+11028 Published tops of 34/10-3 R (sodir/factpages#wellbore/1186): 30, from Norwegian Offshore Directorate (Sodir).
+1461 Published tops of STRATHCONA   QUEEN CHARLOTTE NO.1 C- 048-D/103-G-05 (bcer/well-surface-holes-permitted#126291456): none, so which units it
+1924 Wells in basin North Sea Graben (usgs-4025) with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)
