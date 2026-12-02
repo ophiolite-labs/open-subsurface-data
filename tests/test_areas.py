@@ -208,6 +208,22 @@ def test_outline_feature_inside_a_licence_still_names_it(tmp_path):
     assert recs["fixture/register"]["blocks"] == ["7/9", "7/12"]
 
 
+def test_a_field_outline_names_the_licences_its_shapes_lie_in_not_its_box_middles(tmp_path):
+    """E63 (H7 extended): a record of field polygons whose box middle (6, 7) lies in P3 names the licences
+    its own shapes touch: P1, which a field lies inside, and P2, which lies inside a field; not P3. The
+    same record without its outline names no licence."""
+    a = areas.AreaSet.load(_with_licences(tmp_path))
+    rec = {"region": {"country": "XA", "bbox": [4, 6, 8, 8]}}
+
+    def field(*ring):
+        return {"geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]}, "properties": {"kind": "field"}}
+
+    fields = {"features": [field([4.7, 6.7], [4.7, 7.3], [5.3, 7.3], [5.3, 6.7]),
+                           field([7.9, 8.4], [7.9, 9.6], [9.1, 9.6], [9.1, 8.4])]}
+    assert areas.count({"r": rec}, {"r": fields}, a)["r"]["licence"] == ["XA:P1", "XA:P2"]
+    assert areas.count({"r": rec}, {"r": None}, a)["r"]["licence"] == []
+
+
 def test_box_middle_in_a_neighbour_country_takes_region_country():
     """H7 follow-up: a record with no outline whose box middle (6, 7) lies in Atlantis (XA) but whose
     region.country is Borduria (XB) sits in XB, as the offshore fallback places it; province and basin keep
