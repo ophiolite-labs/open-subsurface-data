@@ -23,6 +23,14 @@ function glyphRange(fontstack, range) {   // glyphs.proto: stacks { name, range,
 }
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
 
+// E56 (OSD-D49): the front page lists only datasets whose page answered our check (level L1 or higher). A
+// build without verification results (CI's, `make check`) has every record at L0 and would list none, so
+// the harness's server serves such a catalogue as if every page had answered (L1; harness.mjs, servedAsChecked);
+// this is the same for a test that fulfils records.json from a file of its own. A test that needs a dataset
+// at L0 or at a given level routes records.json itself with levels set.
+export const asChecked = body => body.records.some(r => r.checked_at) ? body
+  : { ...body, records: body.records.map(r => r.level === 'L0' ? { ...r, level: 'L1' } : r) };
+
 export async function frontOffline(context, unexpected = [], { serviceWorker = false } = {}) {
   await offline(context, unexpected);
   // The browser cache (site/sw.js, E50) stays out of the way of tests that route the page's own data

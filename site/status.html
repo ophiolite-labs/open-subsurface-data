@@ -19,6 +19,9 @@
   #status td .lvl { white-space: normal; display: inline-block; max-width: 7.5em; }   /* E55: the level in words wraps in its column */
   #status td.checked time { white-space: nowrap; } #status td.checked span { display: inline-block; margin: 2px 0 0; }
   .wrap { overflow-x: auto; }
+  #unlisted { margin: 0 0 14px; font-size: 14px; } #unlisted summary { cursor: pointer; }   /* E56: not listed on the map, and why */
+  #unlisted ul { margin: 8px 0 0; padding-left: 1.2em; font-size: 13px; } #unlisted li { margin: 4px 0; overflow-wrap: anywhere; }
+  #unlisted .p { color: var(--muted); font-size: 12px; }
   /* Phone: level, dataset and date only; the map's detail panel has the rest, the reason included. */
   @media (max-width: 640px) {
     #status th:nth-child(n+4), #status td:nth-child(n+4) { display: none; }
@@ -47,6 +50,7 @@ at 60 of 60 frames a second once drawn: the map and the list waited for one map 
 the page's own file cache gave late; the cause inside that cache is not yet verified. The map and the list
 no longer wait for such a file. Being worked on.</p>
 <p id="count" class="muted"></p>
+<details id="unlisted" hidden><summary></summary><ul></ul></details>
 <div class="wrap">
 <table id="status">
   <thead><tr>
@@ -79,6 +83,11 @@ not the same as the data being gone, and it counts as no check passed.</p>
   document.getElementById('tool').textContent = data.tool_version ? ` (osd ${data.tool_version})` : '';
   const checked = rows.filter(r => r.checked_at).length;
   document.getElementById('count').textContent = `${rows.length} datasets, ${checked} checked at least once.`;
+  // E56 (OSD-D49): the map lists only datasets whose page answered our check; here, how many it leaves out and why.
+  const out = rows.filter(r => r.level === 'L0').sort((a, b) => a.id < b.id ? -1 : 1), un = document.getElementById('unlisted');
+  un.hidden = !out.length;
+  un.querySelector('summary').textContent = `${out.length} dataset${out.length === 1 ? ' is' : 's are'} not listed on the map: we could not check ${out.length === 1 ? 'its' : 'their'} publisher's page.`;
+  un.querySelector('ul').innerHTML = out.map(r => `<li data-id="${esc(r.id)}"><b>${esc(r.title)}</b> <span class="p">${esc(r.id)}</span> ${esc(r.reason)}</li>`).join('');
   const body = document.querySelector('#status tbody');
   const draw = () => body.innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}">
     <td><span class="lvl ${esc(r.level)}">${esc(words(r.level))}</span></td>

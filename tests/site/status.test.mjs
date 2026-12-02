@@ -10,7 +10,7 @@ let server, browser, catalogue;
 before(async () => {
   await mkdir(OUT, { recursive: true });
   catalogue = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8'));
-  server = await serve(); browser = await launch();
+  server = await serve({ raw: true }); browser = await launch();   // E56: the levels as built
 });
 after(async () => { await browser.close(); server.close(); });
 
@@ -79,6 +79,25 @@ test('a column header sorts, a second click reverses', async () => {
   const down = (await rowsOf(page)).map(r => r.date);
   assert.deepEqual(down, [...up].sort().reverse());
   await context.close();
+});
+
+// E56 (OSD-D49): the map lists only datasets whose page answered; this page says how many it leaves out and why.
+test('status.html says how many datasets are not listed on the map and why, their names one click deeper', async () => {
+  const data = checked(), out = data.records.filter(r => r.level === 'L0');
+  data.reasons = Object.fromEntries(out.map(r => [r.id, `the page of ${r.id} did not answer`]));
+  const { context, page, errors } = await open(data);
+  const line = page.locator('#unlisted');
+  assert.equal(await line.locator('summary').innerText(), `${out.length} datasets are not listed on the map: we could not check their publisher's page.`);
+  assert.equal(await line.locator('li').first().isVisible(), false, 'the names are one click deeper');
+  await line.locator('summary').click();
+  const items = await line.locator('li').evaluateAll(ls => ls.map(l => [l.dataset.id, l.textContent]));
+  assert.deepEqual(items.map(i => i[0]), out.map(r => r.id).sort());
+  for (const [id, t] of items) assert.ok(t.includes(`the page of ${id} did not answer`), id);
+  assert.deepEqual(errors, []);
+  await context.close();
+  const none = await open({ ...data, records: data.records.filter(r => r.level !== 'L0') });
+  assert.equal(await none.page.locator('#unlisted').isHidden(), true, 'none left out: no line');
+  await none.context.close();
 });
 
 // E53 (OSD-D43): the laptop "usable within 2 s" line is a recorded known miss, said on this page.

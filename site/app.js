@@ -3,7 +3,7 @@
    list and the map's filter), files.txt, outlines.pmtiles or outlines.geojson and wells-z<z>.json (the
    map), collections.json and mirror.json (the selection, fetched when it is used), starters.json (a
    detail with a starter project). The URL hash is the only state; its keys are the live page's
-   (q, k, l, t, dated, starter, sel, pick, map) plus `a` for access. The list follows the map window
+   (q, k, t, dated, starter, sel, pick, map) plus `a` for access and `g` for the words (E56; an old `l` reads as g). The list follows the map window
    and is computed from records.json, never from the tiles (R-S7). */
 (async function () {
   // E50 (ruling 17b): performance marks for the measuring mode's first-load timeline; nothing else reads them.
@@ -75,13 +75,22 @@
   if (protocol) maplibregl.addProtocol('pmtiles', protocol.tile);
 
   const built = await builtP;
-  const records = built.records.map(r => ({ ...r, reason: (built.reasons || {})[r.id] || '' }));
-  const byId = Object.fromEntries(records.map(r => [r.id, r]));
   const LEVEL = s => Number((s || 'L0').slice(1));
-  // E55 (points 1 to 3): a visitor reads what was checked in words, never the code; the record's field
-  // `level` and its values L0..L4 are unchanged, and so is the address (#l=2, or #l=L2 as old links have it).
-  const LEVEL_WORDS = ['Listed', 'Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools'];
-  const levelWords = s => LEVEL_WORDS[LEVEL(s)] || LEVEL_WORDS[0];
+  // E56 (OSD-D49, owner): a visitor is shown no checking level, and a dataset whose page did not answer our
+  // check (level L0) is not listed on this page: not in the list, the map, search, counts or the Selection.
+  // The catalogue, status.html and "How it works" keep every dataset and the levels.
+  const catalogue = built.records.map(r => ({ ...r, reason: (built.reasons || {})[r.id] || '' }));
+  const unlisted = Object.fromEntries(catalogue.filter(r => LEVEL(r.level) < 1).map(r => [r.id, r]));
+  const records = catalogue.filter(r => !unlisted[r.id]);
+  const byId = Object.fromEntries(records.map(r => [r.id, r]));
+  // Every listed dataset has one word, from how it is obtained and how far it was checked (OSD-D49 default 1;
+  // `api`, a documented service with no account, person or price, counts as anonymous, OSD-D48 b). One rule
+  // for the chips, the rows, the opened row (and, next, the marks and the Selection).
+  const GET = { download: 'Download', publisher: 'At the publisher', step: 'After a step', buy: 'To buy' };
+  const GET_LINK = { publisher: 'At the publisher', step: 'Sign up or ask at the publisher', buy: 'Buy at the publisher' };
+  const getOf = (access, level) => LEVEL(level) < 1 ? null : access === 'purchase' ? 'buy'
+    : access !== 'anonymous' && access !== 'api' ? 'step' : LEVEL(level) >= 2 ? 'download' : 'publisher';
+  const wordOf = r => getOf(r.origin.access, r.level);
   const hasStarter = r => !!(r.starters && r.starters.length);
   const anyStarter = records.some(hasStarter);
   const isStale = r => !!r.checked_at && Date.now() - Date.parse(r.checked_at) > STALE_DAYS * 864e5;
@@ -208,13 +217,15 @@
   document.addEventListener('focusout', e => { if (e.target.classList && e.target.classList.contains('acc')) hideTip(e.target); });
   document.addEventListener('scroll', () => hideTip(), true);
 
-  const state = { q: '', kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
+  const state = { q: '', kinds: new Set(), words: new Set(), gone: null, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
     kind: DEFAULT_KIND, area: null, names: true, dnames: true, wnames: true, globe: false };
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     state.q = (h.get('q') || '').trim().toLowerCase();
     state.kinds = new Set((h.get('k') || '').split(',').filter(Boolean));
-    state.minLevel = Math.max(0, Math.min(4, Number((h.get('l') || '').replace(/^L/i, '')) || 0));
+    // E56: the word chips (g); an old l=L2 (or 2, or higher) presses Download, l=L0 and l=L1 are read past.
+    state.words = new Set((h.get('g') || '').split(',').filter(w => GET[w]));
+    if (Number((h.get('l') || '').replace(/^L/i, '')) >= 2) state.words.add('download');
     const t = /^(\d{4})?-(\d{4})?$/.exec(h.get('t') || '') || [];
     state.from = t[1] ? Number(t[1]) : null;
     state.to = t[2] ? Number(t[2]) : null;
@@ -222,6 +233,7 @@
     state.access = new Set((h.get('a') || '').split(',').filter(a => ACCESS[a]));
     state.starter = anyStarter && h.get('starter') === '1';
     state.sel = byId[h.get('sel')] ? h.get('sel') : null;
+    state.gone = unlisted[h.get('sel')] ? h.get('sel') : null;   // an old address naming a dataset no longer listed
     state.pick = [...new Set((h.get('pick') || '').split(',').filter(id => byId[id]))];
     state.kind = kindOf(h.get('o'));
     state.area = state.kind && (areaById[state.kind] || {})[h.get('area')] ? h.get('area') : null;
@@ -235,7 +247,7 @@
     const h = new URLSearchParams();
     if (state.q) h.set('q', state.q);
     if (state.kinds.size) h.set('k', [...state.kinds].sort().join(','));
-    if (state.minLevel) h.set('l', state.minLevel);
+    if (state.words.size) h.set('g', [...state.words].sort().join(','));
     if (state.from !== null || state.to !== null) h.set('t', `${state.from ?? ''}-${state.to ?? ''}`);
     if (state.dated) h.set('dated', '1');
     if (state.access.size) h.set('a', [...state.access].sort().join(','));
@@ -259,7 +271,7 @@
     ? [year(r.period.start) ?? -Infinity, year(r.period.end) ?? new Date().getUTCFullYear()] : null;
   const yearsLabel = r => { const [a, b] = [year(r.period.start), year(r.period.end)]; return a === b ? String(a) : `${a ?? ''}–${b ?? 'today'}`; };
   function matches(r) {
-    if (LEVEL(r.level) < state.minLevel) return false;
+    if (state.words.size && !state.words.has(wordOf(r))) return false;
     const p = span(r);
     if (state.dated && !p) return false;
     if (state.starter && !hasStarter(r)) return false;
@@ -654,8 +666,15 @@
   }
 
   // ---- The list ---------------------------------------------------------------------------------
-  const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>`
-    : `<span class="lvl ${esc(r.level)}">${esc(levelWords(r.level))}</span>`}${isStale(r) ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
+  const levelBadge = r => `${r.blocked_since ? `<span class="blocked" title="${esc(r.reason)}">blocked since ${esc(r.blocked_since.slice(0, 10))}</span>` : ''}${isStale(r)
+    ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
+  // E56 (OSD-D49 c): every listed dataset gives its link. Download leads to the files: it selects the dataset
+  // and opens the Selection, where "Get the data" is; the other three open the publisher's page in a new tab.
+  const getLink = (r, long) => { const w = wordOf(r);
+    return w === 'download'
+      ? `<button type="button" class="getlink" data-word="download" aria-label="Download ${esc(r.title)}: select it and get the data">${esc(GET.download)}</button>`
+      : `<a class="getlink" data-word="${w}" href="${esc(r.origin.url)}" target="_blank" rel="noopener" aria-label="${esc(GET_LINK[w])}: ${esc(r.title)} (opens the publisher's page)">${esc(long ? GET_LINK[w] : GET[w])}</a>`; };
+  const takeDownload = id => { if (!isSelected(id)) toggleSelected(id); setSelection(true); };
   const isSelected = id => state.pick.includes(id);
   const plusButton = r => `<button type="button" class="plus" aria-pressed="${isSelected(r.id)}" aria-label="${isSelected(r.id) ? `Remove ${esc(r.title)} from the selection` : `Select ${esc(r.title)}`}"></button>`;
   // J13: while Licences are drawn the row names the blocks of the licences the dataset sits in
@@ -670,8 +689,9 @@
     li.innerHTML = `${plusButton(r)}<div class="t"><span class="title">${esc(r.title)}</span><span class="p">${esc(r.publisher.name)}</span>
       <span class="m">${esc(r.kinds.map(kindName).join(', '))}${span(r) ? ` · <span class="yr">${esc(yearsLabel(r))}</span>` : ''}${blocksLabel(r)
         ? `<span class="blk"${state.kind === 'licence' ? '' : ' hidden'}> · ${esc(blocksLabel(r))}</span>` : ''}</span></div>
-      <div class="s"><span class="badges">${levelBadge(r)}</span>${accessIcon(r.origin.access)}</div>`;
+      <div class="s"><span class="badges">${levelBadge(r)}${getLink(r)}</span>${accessIcon(r.origin.access)}</div>`;
     li.querySelector('.plus').onclick = e => { e.stopPropagation(); toggleSelected(r.id); };
+    li.querySelector('.getlink').onclick = e => { e.stopPropagation(); if (e.currentTarget.dataset.word === 'download') takeDownload(r.id); };
     li.onclick = () => openRow(r.id);
     li.onkeydown = e => { if (e.key === 'Enter' && e.target === li) openRow(r.id); };
     li.onmouseenter = () => highlight(r.id);
@@ -714,6 +734,15 @@
       more.firstChild.onclick = () => showAll(outside);
     }
   }
+  // E56 (OSD-D49 default 3): an old address naming a dataset that is not listed says so in one line, with the
+  // publisher's page, and opens nothing.
+  const goneEl = document.createElement('p'); goneEl.id = 'gone'; goneEl.setAttribute('role', 'status'); goneEl.hidden = true;
+  $('list').before(goneEl);
+  function renderGone() {
+    const r = unlisted[state.gone];
+    goneEl.hidden = !r;
+    if (r) goneEl.innerHTML = `We could not check this dataset, so it is not listed. The publisher's page: <a href="${esc(r.origin.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>`;
+  }
   function renderChip() {
     const c = $('area-chip'), a = state.area && areaById[state.kind][state.area];
     c.hidden = !a;
@@ -748,19 +777,15 @@
   const accessValues = Object.keys(ACCESS).filter(a => records.some(r => r.origin.access === a));
   const accessChips = accessValues.map(a => chip($('access'), a, ACCESS[a].label, () => state.access));
   const yearOf = v => /^\d{4}$/.test(v.trim()) ? Number(v) : null;
-  // A level chip keeps the datasets checked at least that far; one is pressed at a time, a second click lets go.
-  const levelChips = LEVEL_WORDS.slice(1).map((w, i) => { const c = document.createElement('button');
-    c.type = 'button'; c.className = 'chip'; c.textContent = w; c.dataset.value = String(i + 1);
-    c.title = i === 3 ? w : `${w} or further`;
-    c.onclick = () => { state.minLevel = state.minLevel === i + 1 ? 0 : i + 1; syncControls(); applyFilters(); };
-    $('checks').appendChild(c); return c; });
+  // E56 (OSD-D49): the four words as chips in the place of the level chips, each only when a listed dataset has it.
+  const wordChips = Object.keys(GET).filter(w => records.some(r => wordOf(r) === w)).map(w => chip($('checks'), w, GET[w], () => state.words));
   $('from').oninput = e => { state.from = yearOf(e.target.value); applyFilters(); };
   $('to').oninput = e => { state.to = yearOf(e.target.value); applyFilters(); };
   $('dated').onchange = e => { state.dated = e.target.checked; applyFilters(); };
   $('starter').onchange = e => { state.starter = e.target.checked; applyFilters(); };
   $('starterfilter').hidden = !anyStarter;
   $('q').oninput = e => { state.q = e.target.value.trim().toLowerCase(); applyFilters(); };
-  $('clear').onclick = () => { Object.assign(state, { kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false });
+  $('clear').onclick = () => { Object.assign(state, { kinds: new Set(), words: new Set(), from: null, to: null, dated: false, access: new Set(), starter: false });
     syncControls(); applyFilters(); };
   const setFilters = open => {
     $('filters').hidden = !open;
@@ -773,7 +798,7 @@
   function syncControls() {
     kindChips.forEach(c => c.setAttribute('aria-pressed', String(state.kinds.has(c.dataset.value))));
     accessChips.forEach(c => c.setAttribute('aria-pressed', String(state.access.has(c.dataset.value))));
-    levelChips.forEach(c => c.setAttribute('aria-pressed', String(state.minLevel === Number(c.dataset.value))));
+    wordChips.forEach(c => c.setAttribute('aria-pressed', String(state.words.has(c.dataset.value))));
     if ($('q').value.trim().toLowerCase() !== state.q) $('q').value = state.q;
     for (const k of ['from', 'to']) if (yearOf($(k).value) !== state[k]) $(k).value = state[k] ?? '';
     $('dated').checked = state.dated;
@@ -809,12 +834,12 @@
     d.innerHTML = `
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
-      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <a class="badges" href="how.html#levels" title="What was checked, and how">${levelBadge(r)}</a> ${accessIcon(r.origin.access)}</p>
+      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <span class="badges">${levelBadge(r)}</span> ${accessIcon(r.origin.access)}</p>
       <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${isSelected(r.id)}"><span>${isSelected(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
       <table class="facts"><tbody>
         <tr class="when"><th scope="row">When</th><td>${when}</td></tr>
-        <tr class="get"><th scope="row">Get it</th><td><a href="${esc(r.origin.url)}" target="_blank" rel="noopener" title="${esc(acc.line)}">${esc(acc.label)} at the publisher</a></td></tr>
+        <tr class="get"><th scope="row">Get it</th><td>${getLink(r, true)}${wordOf(r) === 'download' ? `<span class="also">or at <a href="${esc(r.origin.url)}" target="_blank" rel="noopener" title="${esc(acc.line)}">the publisher's page</a></span>` : ''}</td></tr>
         <tr class="licence"><th scope="row">Licence</th><td>${esc(l.name)}${l.spdx && l.spdx !== l.name ? ` (${esc(l.spdx)})` : ''}<span class="terms">attribution ${esc(l.attribution)}, redistribution ${esc(l.redistribution)}</span></td></tr>
         <tr class="holds"><th scope="row">Holds</th><td><ul>${r.kinds.map(k => `<li data-kind="${esc(k)}">${esc(kindName(k))}</li>`).join('')}</ul>${region ? `<span class="where">${esc(region)}</span>` : ''}</td></tr>
       </tbody></table>
@@ -824,8 +849,12 @@
       <section class="python"><h3>Read in Python</h3><pre><code>import json, urllib.request
 fc = json.load(urllib.request.urlopen("${esc(geo)}"))
 mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id)}"]</code></pre></section></details>
-      <p class="how"><a href="how.html#levels">What was checked, and how</a> · <a href="status.html">why, and known issues, on Status</a></p>`;
+      <p class="how"><a href="how.html">How it works</a> · <a href="status.html">known issues, on Status</a></p>`;
     d.querySelector('.back').onclick = () => closeDetail();
+    d.querySelector('tr.get .getlink').onclick = e => { if (e.currentTarget.dataset.word === 'download') takeDownload(r.id); };
+    // the direct file link where the catalogue has one file (collections.json, read when such a row is opened)
+    if (wordOf(r) === 'download') filesOf(r).then(fs => { const td = d.querySelector('tr.get td');
+      if (fs.length === 1 && state.sel === r.id && td) td.insertAdjacentHTML('beforeend', `<span class="file">The file: <a href="${esc(fs[0].href)}" download>${esc(fs[0].name.split('/').filter(Boolean).pop() || fs[0].name)}</a> <span class="size">${esc(bytes(fs[0].bytes))}</span></span>`); }).catch(() => {});
     d.querySelector('.plus').onclick = () => toggleSelected(r.id);
     d.hidden = false; $('list').hidden = true; d.scrollTop = 0;
     if (hasStarter(r)) starterSection(d.querySelector('section.starter'), r);
@@ -1053,7 +1082,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   window.addEventListener('hashchange', async () => {
     await loadKind(hashKind());
     const was = { kind: state.kind, globe: state.globe };
-    const v = readHash(); syncControls(); syncMapControls();
+    const v = readHash(); syncControls(); syncMapControls(); renderGone();
     if (mapReady) {
       if (state.kind !== was.kind) drawKind(state.kind);
       selectArea();
@@ -1067,9 +1096,9 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   });
 
   // For the site test and the console; not an API.
-  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM };
+  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, words: { ...GET } };
 
-  syncControls();
+  syncControls(); renderGone();
   listOn = true;
   applyFilters();
   mark('list');

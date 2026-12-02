@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
-import { frontOffline, frontReady } from './front-harness.mjs';
+import { frontOffline, frontReady, asChecked } from './front-harness.mjs';
 
 const OUT = join(ROOT, 'build', 'site-test', 'front');
 const run = promisify(execFile);
@@ -20,7 +20,7 @@ after(async () => { await browser.close(); server.close(); });
 
 const DESKTOP = { width: 1400, height: 900 }, PHONE = { width: 390, height: 844 };
 const NORTH_SEA = 'map=5.00/57.0000/3.0000', WORLD = 'map=0.50/20.0000/0.0000';
-const committed = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8'));
+const committed = asChecked(JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8')));   // as the harness serves it (E56)
 const committedAreas = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'areas.json'), 'utf8').catch(() => '{"kinds":{}}'));
 const files = (await readFile(join(ROOT, 'site', 'data', 'files.txt'), 'utf8').catch(() => '')).split('\n').map(l => l.split('\t')[0]); // name, size, fingerprint (E50)
 const noTiles = !files.includes('outlines.pmtiles') && (process.env.CI ? false : 'no data/outlines.pmtiles (tippecanoe not installed)');
@@ -251,30 +251,36 @@ test('J3 types in the search bar and the list and the map narrow', async () => {
 });
 
 // ---- J4 ----------------------------------------------------------------------------------------
-test('J4 (E55, points 1 to 3) clicks "Page checked" and a kind in the bar at the top: list and map narrow at once, the address carries both, a reload restores them; Filters keeps the rest', async () => {
+// ---- E56 (OSD-D49): the rule of the four words, written again here; the test does not ask the page ----
+const WORD = r => { const l = Number(r.level.slice(1)), a = r.origin.access;
+  return l < 1 ? null : a === 'purchase' ? 'buy' : a !== 'anonymous' && a !== 'api' ? 'step' : l >= 2 ? 'download' : 'publisher'; };
+const WORD_TEXT = { download: 'Download', publisher: 'At the publisher', step: 'After a step', buy: 'To buy' };
+
+test('J4 (E55, E56) clicks a word chip and a kind in the bar at the top: list and map narrow at once, the address carries both, a reload restores them; Filters keeps the rest', async () => {
   const body = await whyBuilt;
   const { context, page, errors } = await open(WORLD, { routes: withWhy });
   const all = (await listed(page)).ids.length + (await listed(page)).noplace.length;
   assert.equal(await page.locator('#filters').isHidden(), true, 'Filters are closed on arrival');
   const kind = 'wellbore-headers';
+  const word = Object.keys(WORD_TEXT).find(w => body.records.some(r => r.kinds.includes(kind) && WORD(r) === w));
   await page.locator('#bar #kinds .chip', { hasText: /^Well headers$/ }).click();   // E55 (D): readable names, the slug in the address
-  await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
+  await page.locator('#bar #checks .chip', { hasText: new RegExp(`^${WORD_TEXT[word]}$`) }).click();
   assert.equal(await page.locator('#filters').isHidden(), true, 'no panel opened');
-  const want = body.records.filter(r => r.kinds.includes(kind) && Number(r.level.slice(1)) >= 1).map(r => r.id).sort();
+  const want = body.records.filter(r => r.kinds.includes(kind) && WORD(r) === word).map(r => r.id).sort();
   assert.ok(want.length > 0 && want.length < all, 'the fixture has some, not all');
   const got = await listed(page);
-  assert.deepEqual([...got.ids, ...got.noplace].sort(), want, 'the list narrows: that kind, checked at least that far');
+  assert.deepEqual([...got.ids, ...got.noplace].sort(), want, 'the list narrows: that kind, that word');
   const filter = await page.evaluate(() => JSON.stringify(window.osdMap.getFilter('fields-fill')));
   for (const id of want) assert.ok(filter.includes(JSON.stringify(id)), `the map keeps ${id}`);
   const hash = await page.evaluate(() => location.hash);
-  assert.match(hash, /k=wellbore-headers/); assert.match(hash, /l=1/);
+  assert.match(hash, /k=wellbore-headers/); assert.match(hash, new RegExp(`g=${word}`));
   assert.equal(await page.locator('#filters-btn .n').isHidden(), true, 'the bar\'s chips are not counted on the Filters button');
   await page.reload(); await frontReady(page);
-  assert.deepEqual(await page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Page checked', 'Well headers'], 'a reload restores them');
+  assert.deepEqual(await page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), [WORD_TEXT[word], 'Well headers'], 'a reload restores them');
   const again = await listed(page);
   assert.deepEqual([...again.ids, ...again.noplace].sort(), want);
-  await page.locator('#bar #checks .chip', { hasText: /^Page checked$/ }).click();
-  assert.doesNotMatch(await page.evaluate(() => location.hash), /l=/, 'a second click lets go');
+  await page.locator('#bar #checks .chip', { hasText: new RegExp(`^${WORD_TEXT[word]}$`) }).click();
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /g=/, 'a second click lets go');
   await page.locator('#filters-btn').click();
   assert.equal(await page.locator('#filters').isVisible(), true);
   assert.equal(await page.locator('#filters #kinds, #filters select, #minlevel').count(), 0, 'kind and level left the panel');
@@ -287,35 +293,100 @@ test('J4 (E55, points 1 to 3) clicks "Page checked" and a kind in the bar at the
   await context.close();
 });
 
-test('J4 (E55, acceptance 2) the bar\'s chips are in the first viewport at 1280 × 800 and 393 × 690 with no panel opened; "Files checked" keeps only rows checked at least that far; #l=L2 from an old link filters the same', async () => {
-  const set = committed.records.slice(0, 12).map((r, i) => ({ ...r, level: `L${i % 5}`, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }));
+// A set over the North Sea with every level and every access: twelve datasets, three at L0.
+const ACCESSES = ['anonymous', 'registration', 'api', 'request', 'purchase'];
+const mixed = () => committed.records.slice(0, 15).map((r, i) => ({ ...r, level: `L${i % 5}`, origin: { ...r.origin, access: ACCESSES[Math.floor(i / 3) % 5] },
+  region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }));
+test('J4 (E56, OSD-D49) the bar\'s word chips are in the first viewport at 1280 × 800 and 393 × 690; "Download" keeps only those rows; an old #l=L2 presses Download, #l=L1 and #l=L0 are read past', async () => {
+  const set = mixed();
   for (const viewport of [{ width: 1280, height: 800 }, { width: 393, height: 690 }]) {
     const { context, page, errors } = await open(NORTH_SEA, { viewport, routes: withRecords(set) });
     const chips = await page.locator('#bar #checks .chip').allInnerTexts();
-    assert.deepEqual(chips, ['Page checked', 'Files checked', 'Outline from the data', 'Ready for your tools']);
+    assert.deepEqual(chips, Object.keys(WORD_TEXT).filter(w => set.some(r => WORD(r) === w)).map(w => WORD_TEXT[w]));
+    assert.equal(chips.length, 4);
     const first = await page.locator('#bar #checks .chip').first().boundingBox(), bar = await page.locator('#bar').boundingBox();
     assert.ok(first.y >= 0 && first.y + first.height <= viewport.height && first.x >= 0 && first.x + first.width <= viewport.width, 'the first chip is in the first viewport');
     assert.ok(bar.height <= 60, `one line (${bar.height} px)`);
     const map = await page.locator('#map').boundingBox();
     assert.ok(map.y >= bar.y + bar.height - 1, 'the bar never covers the map or its controls');
-    const files = page.locator('#bar #checks .chip', { hasText: /^Files checked$/ });
-    await files.scrollIntoViewIfNeeded();
-    assert.ok(await files.isVisible());
-    await files.click();
-    const got = await listed(page), want = set.filter(r => Number(r.level.slice(1)) >= 2).map(r => r.id).sort();
+    await page.locator('#bar #checks .chip', { hasText: /^Download$/ }).click();
+    const got = await listed(page), want = set.filter(r => WORD(r) === 'download').map(r => r.id).sort();
+    assert.ok(want.length > 0);
     assert.deepEqual([...got.ids, ...got.noplace].sort(), want);
-    assert.match(await page.evaluate(() => location.hash), /l=2/);
+    assert.match(await page.evaluate(() => location.hash), /g=download/);
     if (viewport.width === 393) assert.ok(await noHorizontalScroll(page), 'the page does not scroll sideways; only the bar does');
     await context.close();
     const old = await open(`l=L2&${NORTH_SEA}`, { viewport, routes: withRecords(set) });
     const o = await listed(old.page);
-    assert.deepEqual([...o.ids, ...o.noplace].sort(), want, '#l=L2 still filters');
-    assert.deepEqual(await old.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Files checked']);
-    assert.deepEqual([...errors, ...old.errors], []);
+    assert.deepEqual([...o.ids, ...o.noplace].sort(), want, '#l=L2 presses Download');
+    assert.deepEqual(await old.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), ['Download']);
     await old.context.close();
+    for (const l of ['l=L1', 'l=0']) {
+      const low = await open(`${l}&${NORTH_SEA}`, { viewport, routes: withRecords(set) });
+      const w = await listed(low.page);
+      assert.deepEqual([...w.ids, ...w.noplace].sort(), set.filter(r => WORD(r)).map(r => r.id).sort(), `#${l} is read past`);
+      assert.deepEqual(await low.page.locator('#bar .chip[aria-pressed="true"]').allInnerTexts(), []);
+      assert.deepEqual(low.errors, []);
+      await low.context.close();
+    }
+    assert.deepEqual([...errors, ...old.errors], []);
   }
 });
 
+test('E56 (OSD-D49, point 1) the rule: the word of each of the 25 pairs of access and level', async () => {
+  const { context, page, errors } = await open(NORTH_SEA);
+  const pairs = ACCESSES.flatMap(a => [0, 1, 2, 3, 4].map(l => [a, `L${l}`]));
+  const got = await page.evaluate(ps => ps.map(([a, l]) => window.osdShop.getOf(a, l)), pairs);
+  const want = { anonymous: [null, 'publisher', 'download', 'download', 'download'], api: [null, 'publisher', 'download', 'download', 'download'],
+    registration: [null, 'step', 'step', 'step', 'step'], request: [null, 'step', 'step', 'step', 'step'], purchase: [null, 'buy', 'buy', 'buy', 'buy'] };
+  assert.deepEqual(got, pairs.map(([a, l]) => want[a][Number(l[1])]));
+  assert.equal(got.length, 25);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E56 (OSD-D49, points 3, 4) a dataset at L0 is not listed: not in the list, the map, search or counts; its old address says so in one line; every listed row gives exactly one link, by its word', async () => {
+  const set = mixed(), gone = set.find(r => r.level === 'L0'), shown = set.filter(r => WORD(r));
+  const { context, page, errors } = await open(`${NORTH_SEA}`, { routes: withRecords(set) });
+  const got = await listed(page);
+  assert.deepEqual([...got.ids, ...got.noplace].sort(), shown.map(r => r.id).sort(), 'the list: only the checked');
+  assert.equal(await page.locator('#count').innerText(), `${shown.length} datasets`, 'the count');
+  const mapIds = await page.evaluate(() => JSON.stringify([window.osdMap.getFilter('boxes'), window.osdMap.getFilter('fields-fill'),
+    window.osdMap.getSource('boxes')._data]));
+  for (const r of set.filter(r => !WORD(r))) assert.ok(!mapIds.includes(JSON.stringify(r.id)), `${r.id} is not on the map`);
+  // every listed row: one link; Download a button that gets the data, the others the publisher's page in a new tab
+  const links = await page.locator('#list li').evaluateAll(ls => ls.map(li => { const g = li.querySelectorAll('.getlink');
+    return { id: li.dataset.id, n: g.length, word: g[0] && g[0].dataset.word, text: g[0] && g[0].textContent, tag: g[0] && g[0].tagName,
+      href: g[0] && g[0].getAttribute('href'), target: g[0] && g[0].getAttribute('target') }; }));
+  const byIdSet = Object.fromEntries(set.map(r => [r.id, r]));
+  const neither = links.filter(l => l.n !== 1 || (l.word === 'download' ? l.tag !== 'BUTTON' : !(l.tag === 'A' && l.href && l.target === '_blank')));
+  assert.deepEqual(neither, [], 'every listed dataset has exactly one of the two kinds of link');
+  for (const l of links) {
+    assert.equal(l.word, WORD(byIdSet[l.id]), l.id); assert.equal(l.text, WORD_TEXT[l.word], l.id);
+    if (l.word !== 'download') assert.equal(l.href, byIdSet[l.id].origin.url, l.id);
+  }
+  // Download selects the dataset and opens the Selection, where "Get the data" is
+  const dl = links.find(l => l.word === 'download');
+  await page.locator(`#list li[data-id="${dl.id}"] .getlink`).click();
+  assert.equal(await page.locator('#selection').isVisible(), true, 'the Selection opens');
+  assert.equal(await page.locator('#sel-btn .n').innerText(), '1');
+  assert.equal(await page.locator('#selection .get h3').innerText(), 'Get the data');
+  // search: its title finds nothing
+  await page.locator('#q').fill(gone.title);
+  assert.ok(!(await page.evaluate(() => [...window.osdShop.listIds(), ...window.osdShop.noPlaceIds()])).includes(gone.id), 'search does not find it');
+  assert.deepEqual(errors, []);
+  await context.close();
+  // its old address: one line, the publisher's page, nothing opened or selected
+  const old = await open(`sel=${encodeURIComponent(gone.id)}&pick=${encodeURIComponent(gone.id)}&${NORTH_SEA}`, { routes: withRecords(set) });
+  const line = old.page.locator('#gone');
+  assert.equal(await line.isVisible(), true);
+  assert.match(await line.innerText(), /^We could not check this dataset, so it is not listed\. The publisher's page: /);
+  assert.equal(await line.locator('a').getAttribute('href'), gone.origin.url);
+  assert.equal(await old.page.locator('#detail').isHidden(), true, 'nothing opened');
+  assert.equal(await old.page.locator('#sel-btn .n').innerText(), '0', 'nothing selected');
+  assert.deepEqual(old.errors, []);
+  await old.context.close();
+});
 
 // ---- J5 ----------------------------------------------------------------------------------------
 const styleOf = page => page.evaluate(() => JSON.stringify(window.osdMap.getStyle().layers));
@@ -379,7 +450,9 @@ test('J6 (E55, points 10, 11) each how-obtained icon says its words: a tooltip o
     assert.equal(await icon.locator('.word').isVisible(), false, `${a}: no word beside the icon on a laptop`);
   }
   await page.locator('#list li[data-id="j6/purchase"] .plus').focus();
-  await page.keyboard.press('Tab');   // the row, its plus, then its icon
+  await page.keyboard.press('Tab');   // the row, its plus, its word link (E56), then its icon
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'getlink');
+  await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.dataset.access), 'purchase', 'the icon takes keyboard focus');
   assert.equal(await tip.isVisible(), true, 'a tooltip on focus');
   assert.match(await tip.innerText(), words.purchase);
@@ -394,16 +467,19 @@ test('J6 (E55, points 10, 11) each how-obtained icon says its words: a tooltip o
   assert.equal(await tip.isVisible(), true);
   assert.deepEqual(errors, []);
   await context.close();
+  // E56: on a phone, in a row, the row's word link stands beside the icon instead of the icon's own word; in the opened row the word stays
   const ph = await open(NORTH_SEA, { routes: withRecords(set), viewport: { width: 393, height: 690 } });
   for (const [a, w] of [['anonymous', 'Download'], ['registration', 'Sign-in'], ['api', 'API'], ['request', 'On request'], ['purchase', 'Purchase']]) {
     const icon = ph.page.locator(`#list li[data-id="j6/${a}"] .acc`);
     await icon.scrollIntoViewIfNeeded();
-    const word = icon.locator('.word');
-    assert.equal(await word.isVisible(), true, `${a}: the word beside the icon at 393 px`);
-    assert.equal(await word.innerText(), w);
-    const [sv, wb] = [await icon.locator('svg').boundingBox(), await word.boundingBox()];
-    assert.ok(wb.x >= sv.x + sv.width - 1 && Math.abs((wb.y + wb.height / 2) - (sv.y + sv.height / 2)) < 6, `${a}: beside, on the same line`);
+    assert.equal(await icon.locator('.word').isVisible(), false, `${a}: in a row, no icon word at 393 px`);
+    assert.equal(await ph.page.locator(`#list li[data-id="j6/${a}"] .getlink`).isVisible(), true, `${a}: the row's word beside it`);
+    assert.match(await icon.getAttribute('aria-label'), new RegExp(`^${w.toLowerCase() === 'api' ? 'API' : w.toLowerCase()}`), `${a}: its text alternative`);
   }
+  await ph.page.locator('#list li[data-id="j6/registration"] .title').click();
+  const ow = ph.page.locator('#detail .pub .acc .word');
+  assert.equal(await ow.isVisible(), true, 'in the opened row the icon keeps its word');
+  assert.equal(await ow.innerText(), 'Sign-in');
   await ph.page.screenshot({ path: join(OUT, 'j6-access-words-phone.png') });
   assert.deepEqual(ph.errors, []);
   await ph.context.close();
@@ -430,7 +506,7 @@ test('J7 (E55, point 12) opens a row and reads the summary, then a short table: 
   const reason = 'origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent)';
   const edit = (r, body) => { body.reasons = { ...(body.reasons || {}), [r.id]: reason };
     return { ...r, period: { start: '1987', end: '1990', stated: 'Acquired 1987, interpreted to 1990.' },
-      blocked_since: '2026-10-21T08:00:00Z', checked_at: '2026-10-23T09:00:00Z', level: 'L0' }; };
+      blocked_since: '2026-10-21T08:00:00Z', checked_at: '2026-10-23T09:00:00Z', level: 'L1' }; };   // E56: a dataset at L0 is not listed
   const { context, page, errors } = await open(NORTH_SEA, { routes: withStarters(edit) });
   await page.locator(`#list li[data-id="${F3}"] .title`).click();
   const d = page.locator('#detail');
@@ -467,7 +543,7 @@ test('J7 (E55, point 12) opens a row and reads the summary, then a short table: 
 test('J7 (E55) a row opened from an address and placed by a box across the date line is shown there, not the whole globe', async () => {
   const body = await whyBuilt;
   const rec = body.records.find(r => r.id === F3);
-  const edited = { ...body, records: body.records.map(r => r === rec ? { ...r, region: { ...r.region, bbox: [172.4, 51, -130, 71] } } : r) };
+  const edited = { ...body, records: body.records.map(r => r === rec ? { ...r, level: 'L2', region: { ...r.region, bbox: [172.4, 51, -130, 71] } } : r) };
   const { context, page, errors } = await open(`sel=${encodeURIComponent(F3)}`, { routes: c => c.route('**/data/records.json', route => route.fulfill({ json: edited })) });
   await page.locator('#detail h2.title').waitFor();
   const { lng, lat, zoom } = await page.evaluate(() => ({ ...window.osdMap.getCenter().wrap(), zoom: window.osdMap.getZoom() }));
@@ -478,15 +554,16 @@ test('J7 (E55) a row opened from an address and placed by a box across the date 
   await context.close();
 });
 
-test('J7 (E53) from an opened row\'s level badge, what the levels mean is one click away', async () => {
+test('J7 (E56, OSD-D49) an opened row names no level; "How it works" and Status are one click away; Get it carries the row\'s word', async () => {
   const { context, page, errors } = await open(NORTH_SEA);
-  await page.locator('#list > ul > li .title').first().click();
-  const badge = page.locator('#detail a.badges');
-  assert.equal(await badge.getAttribute('href'), 'how.html#levels');
-  await badge.click();
-  await page.waitForURL(/how\.html#levels$/);
-  assert.equal(await page.locator('#levels').innerText(), 'What was checked');
-  await page.waitForFunction(() => { const r = document.getElementById('levels').getBoundingClientRect(); return r.top >= 60 && r.top < innerHeight; }, null, { timeout: 5000 });   // in view, below the bar
+  const first = page.locator('#list > ul > li').first(), id = await first.getAttribute('data-id');
+  await first.locator('.title').click();
+  const d = page.locator('#detail');
+  assert.equal(await d.locator('.lvl, a.badges, a[href="how.html#levels"]').count(), 0, 'no level badge, no link to the levels');
+  assert.equal(await d.locator('tr.get .getlink').innerText().then(t => t.replace(/\s*↗$/, '')),
+    WORD(byId[id]) === 'download' ? 'Download' : { publisher: 'At the publisher', step: 'Sign up or ask at the publisher', buy: 'Buy at the publisher' }[WORD(byId[id])]);
+  assert.equal(await d.locator('.how a[href="how.html"]').count(), 1);
+  assert.equal(await d.locator('.how a[href="status.html"]').count(), 1);
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -574,6 +651,7 @@ const areasBuilt = (async () => {
 const withAreas = c => c.route('**/data/**', async route => {
   await areasBuilt;
   const f = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/data\//, ''));
+  if (f === 'records.json') return route.fulfill({ json: asChecked(JSON.parse(await readFile(join(E48, f), 'utf8'))) });   // E56: as if checked
   return route.fulfill({ path: join(E48, f) }).catch(() => route.fulfill({ status: 404, body: '' }));
 });
 const FX_VIEW = 'map=4.50/5.0000/10.0000';
@@ -947,6 +1025,7 @@ const licencesBuilt = (async () => {
 const withLicences = c => c.route('**/data/**', async route => {
   await licencesBuilt;
   const f = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/data\//, ''));
+  if (f === 'records.json') return route.fulfill({ json: asChecked(JSON.parse(await readFile(join(E51, f), 'utf8'))) });   // E56: as if checked
   return route.fulfill({ path: join(E51, f) }).catch(() => route.fulfill({ status: 404, body: '' }));
 });
 
@@ -1204,11 +1283,16 @@ test('budget: the first load of / on the real catalogue stays under 1,020,000 by
     await frontOffline(context, unexpected);
     const page = await context.newPage();
     const errors = errorsOf(page);
-    const log = [];
-    page.on('requestfinished', async r => log.push({ url: r.url(), bytes: (await r.sizes()).responseBodySize }));
+    const log = [], pending = new Set();
+    // Every size read is held until it is in, and a read that the closing context cuts off counts as unknown
+    // (-1, not summed): no read outlives the test (it turned CI red once after #153's run).
+    page.on('requestfinished', r => { const p = r.sizes().then(s => s.responseBodySize, () => -1)
+      .then(bytes => { log.push({ url: r.url(), bytes }); pending.delete(p); }); pending.add(p); });
+    const settled = () => Promise.all([...pending]);
     await page.goto(server.url + (hash ? '#' + hash : ''));
     await frontReady(page);
     await page.waitForTimeout(300);
+    await settled();
     const sum = rs => rs.reduce((s, r) => s + Math.max(0, r.bytes), 0);
     const site = log.filter(r => r.url.startsWith(server.url));
     const fonts = log.filter(r => /fonts\.(googleapis|gstatic)\.com/.test(r.url)), libs = log.filter(r => /unpkg\.com/.test(r.url));
@@ -1222,13 +1306,14 @@ test('budget: the first load of / on the real catalogue stays under 1,020,000 by
     for (const kind of ['Provinces', 'Basins']) {
       const from = log.length;
       await page.getByRole('button', { name: kind, exact: true }).click();
-      await frontReady(page); await page.waitForTimeout(300);
+      await frontReady(page); await page.waitForTimeout(300); await settled();
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
       console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
     }
     assert.ok(sum(site) < 1_020_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive; E63 (ruled b, 2 Dec): + 10 kB for the field shapes in the first view
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
+    page.removeAllListeners('requestfinished'); await settled();
     await context.close();
   }
 });

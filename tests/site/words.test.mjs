@@ -93,7 +93,7 @@ test('no page shows a level code (L0 to L4) where a visitor reads', async () => 
   const page = await context.newPage(), errors = errorsOf(page);
   await page.goto(server.url + '#' + NORTH_SEA);
   await frontReady(page);
-  assert.ok(new Set(await page.locator('#list .lvl').allInnerTexts()).size >= 3, 'rows at several levels are drawn');
+  assert.ok(new Set(await page.locator('#list .getlink').allInnerTexts()).size >= 3, 'rows of several words are drawn');
   found.push(...codes('front', await read(page)));
   const row = page.locator('#list > ul > li').first();
   await row.locator('.plus').click();
@@ -110,6 +110,35 @@ test('no page shows a level code (L0 to L4) where a visitor reads', async () => 
     found.push(...codes(p, await read(page)));
   }
   assert.deepEqual(found, []);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+// E56 (OSD-D49): the front page shows no checking level at all, neither code nor the words the levels had (OSD-D46);
+// status.html and how.html keep them.
+const LEVEL_WORDS = /\b(Page checked|Files checked|Outline from the data|Ready for your tools)\b|^Listed$/;
+test('the front page (rows of every level, a row opened, Filters and the selection open) names no checking level', async () => {
+  const records = JSON.parse(await readFile(join(ROOT, 'site', 'data', 'records.json'), 'utf8'));
+  const body = { ...records, records: records.records.map((r, i) => ({ ...r, level: `L${i % 5}` })) };
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  await frontOffline(context);
+  await context.route('**/data/records.json', r => r.fulfill({ json: body }));
+  const page = await context.newPage(), errors = errorsOf(page);
+  await page.goto(server.url + '#' + NORTH_SEA);
+  await frontReady(page);
+  const seen = [];
+  const look = async where => { for (const [k, v] of await read(page)) if (CODE.test(v) || LEVEL_WORDS.test(v.trim())) seen.push(`${where} ${k}: ${v.slice(0, 80)}`); };
+  await look('front');
+  const row = page.locator('#list > ul > li').first();
+  await row.locator('.plus').click();
+  await row.locator('.title').click();
+  await page.locator('#detail h2.title').waitFor();
+  await page.locator('#sel-btn').click();
+  await look('row opened, selection open');
+  await page.locator('#detail .back').click();
+  await page.locator('#filters-btn').click();
+  await look('filters open');
+  assert.deepEqual(seen, []);
   assert.deepEqual(errors, []);
   await context.close();
 });
