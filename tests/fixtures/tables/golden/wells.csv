@@ -1,0 +1,16 @@
+well,name,publisher_id,lon,lat,country,province,basin,licence_area,source,licence,read
+fixa/register#wellbore/1,9/1-1,1,2.1,58.4,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/10,9/1-7,10,2.16,58.46,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/12,9/1-8 A,12,2.18,58.48,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/2,9/1-2,2,2.11,58.41,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/20,9/3-1,20,3.5,58.5,ZZ,,usgs-9999,,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/21,9/1-9,21,2.15,58.39,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/22,9/1-10,22,2.15,58.51,ZZ,,usgs-9999,,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/3,9/1-3,3,2.12,58.42,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/4,9/1-4,4,2.13,58.43,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/5,9/1-5,5,2.14,58.44,ZZ,,usgs-9999,ZZ:9046,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/6,9/1-6,6,2.2,58.5,ZZ,,usgs-9999,ZZ:9046 ZZ:9047,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/7,9/2-1,7,2.3,58.6,ZZ,,usgs-9999,ZZ:9047,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/8,9/2-2,8,2.4,58.7,ZZ,,usgs-9999,,fixa/register,NLOD-2.0,2026-12-01
+fixb/register#1,B-1,1,2.15,58.45,ZZ,,usgs-9999,ZZ:9046,fixb/register,fixture-noncommercial,2026-12-01
+fixb/register#2,,2,2.17,58.47,ZZ,,usgs-9999,ZZ:9046,fixb/register,fixture-noncommercial,2026-12-01
