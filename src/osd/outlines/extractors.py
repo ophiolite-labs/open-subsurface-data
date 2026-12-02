@@ -173,12 +173,11 @@ def register_wfs(rec_input: dict, rule: dict, parts: list[tuple[str, bytes]]) ->
     pages = [geojson_page(b) for n, b in parts if n.startswith("page-")]
     served = sum(len(p.get("features") or []) for p in pages)
     hits = dict(parts).get("hits")
-    if hits is not None:
-        m = re.search(rb'numberMatched="(\d+)"', hits)
-        if m and int(m.group(1)) != served:
-            raise Refused(f"{rec_input['name']}: the service counts {int(m.group(1))} features, the pages "
-                          f"served {served}")
-    if not served:
+    m = re.search(rb'numberMatched="(\d+)"', hits) if hits is not None else None
+    if m and int(m.group(1)) != served:
+        raise Refused(f"{rec_input['name']}: the service counts {int(m.group(1))} features, the pages "
+                      f"served {served}")
+    if not served and not m:   # empty is believed only when the service's own count says 0 (E63 slice 1c)
         raise Refused(f"{rec_input['name']}: empty response")
     return _features(rec_input, rule, pages)
 

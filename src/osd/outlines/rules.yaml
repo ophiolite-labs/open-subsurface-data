@@ -37,7 +37,7 @@ defaults:
 
 sodir/factpages:
   exteriors_only: [survey-2d]   # a 2D survey's holes are artefacts of buffering its line network
-  min_features: 11210   # 23 Oct 2026: 9805 wellbores + 1405 surveys drawn; 2589 listed unplaced
+  min_features: 11238   # 2 Dec 2026: 9830 wellbores + 1408 surveys drawn; 2589 listed unplaced (11210 on 23 Oct)
   inputs:
     wellbores:
       extractor: register-wfs
@@ -68,7 +68,7 @@ sodir/factpages:
     # planned, pending and cancelled surveys hold no data and are not outlined
 
 nlog/nlog:
-  min_features: 7220    # 23 Oct 2026: 6738 boreholes + 482 3D surveys
+  min_features: 7226    # 2 Dec 2026: 6740 boreholes + 486 3D surveys (7220 on 23 Oct)
   inputs:
     boreholes:
       extractor: register-wfs
