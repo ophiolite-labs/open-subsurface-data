@@ -334,7 +334,10 @@
   namesCtl.querySelectorAll('.names button').forEach(b => b.onclick = () => setNames(b.dataset.n, !state[b.dataset.n]));
   projCtl.querySelectorAll('button').forEach(b => b.onclick = () => setGlobe(b.dataset.v === 'globe'));
   // E53: the opened credits (bottom right) wrap before they reach the switch of the kind of area (bottom left).
-  if ('ResizeObserver' in window) new ResizeObserver(() => map.getContainer().style.setProperty('--left-w', namesCtl.parentNode.offsetWidth + 'px')).observe(namesCtl.parentNode);
+  // E55 F: where that leaves the credits too narrow (an 850 px window), they open above the switch instead, at full width.
+  if ('ResizeObserver' in window) { const mc = map.getContainer(), left = namesCtl.parentNode, ro = new ResizeObserver(() => {
+    mc.style.setProperty('--left-w', left.offsetWidth + 'px'); mc.style.setProperty('--left-h', left.offsetHeight + 'px');
+    mc.classList.toggle('credits-lift', mc.offsetWidth - left.offsetWidth - 12 < 420); }); ro.observe(left); ro.observe(mc); }
   function syncMapControls() {
     if (kindCtl) kindCtl.querySelectorAll('.seg[aria-label="Areas drawn"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.kind)));
     namesCtl.querySelectorAll('.names button').forEach(b => b.setAttribute('aria-pressed', String(state[b.dataset.n])));
@@ -528,10 +531,10 @@
     let again = 0;
     map.on('sourcedata', e => { if (e.sourceId === 'outlines' && e.tile && lit.id) { clearTimeout(again); again = setTimeout(() => highlight(lit.id), 120); } });
     if (state.globe) map.setProjection({ type: 'globe' });
-    // On a phone the credits start folded under their (i), so the switches at the bottom stay reachable.
-    // E55: and stay folded when a source's credits arrive later (the licences' are long and drawn at the
-    // start), until the visitor opens them with the (i).
-    if (matchMedia('(max-width: 720px)').matches) for (const at of document.querySelectorAll('.maplibregl-ctrl-attrib')) {
+    // The credits start folded under their (i) at every width (E55 F; a phone only before), so the map and its
+    // switches stay in view, and stay folded when a source's credits arrive later (the licences' are long and
+    // drawn at the start), until the visitor opens them with the (i).
+    for (const at of document.querySelectorAll('.maplibregl-ctrl-attrib')) {
       let asked = false;
       const fold = () => { if (!asked && at.classList.contains('maplibregl-compact-show')) at.classList.remove('maplibregl-compact-show'); };
       at.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) asked = true; }, true);

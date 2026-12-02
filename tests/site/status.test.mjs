@@ -87,7 +87,10 @@ test('status.html says the known miss: the laptop 2 s line, the latest readings 
   const text = await page.locator('#known-miss').innerText();
   for (const s of ['2000 ms', '3487 ms in Safari', '1 Dec 2026', 'median 1465 ms', 'Being worked on',
     // E55 slice E: the owner's Chrome reading of 1 Dec, a return visit
-    'Chrome on the same MacBook (1 Dec 2026, a return visit) it took 10792 ms', '60 of 60 frames a second', 'not yet verified'])
+    'Chrome on the same MacBook (1 Dec 2026, a return visit) it took 10792 ms', '60 of 60 frames a second', 'not yet verified',
+    // E55 slice F: the owner's Safari reading of 2 Dec, after the fixes of 1 Dec; the earlier ones kept as history
+    'Safari on the maintainer\'s MacBook on 2 Dec 2026 (build e9ac80a, after the fixes of 1 Dec)', '850 px wide', 'usable after 890 ms',
+    'the list after 211 ms', '59.9 frames a second while dragging and zooming', 'Earlier readings'])
     assert.ok(text.replace(/\s+/g, ' ').includes(s.replace(/\s+/g, ' ')), `${s} in "${text}"`);
   assert.deepEqual(errors, []);
   assert.deepEqual(unexpected, []);

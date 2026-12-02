@@ -51,6 +51,8 @@ for (const name of PAGES) {
   test(`foot line: ${name} says when and from which commit it was built, and links to /changes.html`, async () => {
     const v = await open(name);
     const foot = v.page.locator('#osd-foot');
+    await foot.waitFor({ state: 'attached', timeout: 30000 });
+    if (name === 'index.html') await v.page.locator('.maplibregl-ctrl-attrib-button').click();   // the shop's credits start shut (E55 F)
     await foot.waitFor({ state: 'visible', timeout: 30000 });
     assert.match(await foot.innerText(), /Built 26 Nov 2026 from fccb4d0 · What changed$/);
     assert.equal(await foot.getByRole('link', { name: 'fccb4d0' }).getAttribute('href'), COMMIT_URL);
@@ -76,28 +78,45 @@ test('foot line: without build.json no line on any page, no request for it and n
 
 test('foot line: stays in the shop\'s attribution when the map rewrites it (a kind of area switched on)', async () => {
   const v = await open('index.html');
-  await v.page.locator('#osd-foot').waitFor({ timeout: 30000 });
+  await v.page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
   await v.page.evaluate(() => { const a = document.querySelector('.maplibregl-ctrl-attrib-inner'); a.innerHTML = 'Rewritten'; });
   await v.page.waitForFunction(() => document.querySelector('.maplibregl-ctrl-attrib-inner #osd-foot'));
   await v.context.close();
 });
 
-test('foot line on a 393 px phone: the shop\'s attribution covers neither the outline switch nor Flat/Globe; (i) opens it with the line', async () => {
-  const v = await open('index.html', { phone: true });
-  await v.page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
-  const overlaps = () => v.page.evaluate(() => {
-    const a = document.querySelector('.maplibregl-ctrl-attrib'), r = a.getBoundingClientRect();
-    return [...document.querySelectorAll('.maplibregl-ctrl')].filter(o => o !== a).map(o => [o.className, o.getBoundingClientRect()])
-      .filter(([, o]) => o.width && o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom).map(([c]) => c);
+// E55 F: in the owner's 850 px Safari window the credits started open and wrapped into a column 230 px wide and
+// 1300 px tall over the map and Flat/Globe. Now shut at first view at every width; the (i) opens them, a few lines.
+for (const [label, ctx] of [['393 px phone', { phone: true }], ['850 px window', { viewport: { width: 850, height: 929 } }], ['1440 px laptop', { viewport: { width: 1440, height: 900 } }]]) {
+  test(`foot line, ${label}: the shop's credits are shut at first view and cover no control; the (i) opens them a few lines high, with the line and "What changed", off Flat/Globe`, async () => {
+    const v = await open('index.html', ctx);
+    await v.page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
+    await v.page.waitForTimeout(500);   // credits arriving late (the licences') do not open them again
+    const at = v.page.locator('.maplibregl-ctrl-attrib');
+    const overlaps = () => v.page.evaluate(() => {
+      const a = document.querySelector('.maplibregl-ctrl-attrib'), r = a.getBoundingClientRect();
+      // the controls as drawn: the zoom buttons and each switch (a wrapped switch's box is wider than what is drawn)
+      return [...document.querySelectorAll('.maplibregl-ctrl-group, .osd-ctrl .seg')].map(o => [o.getAttribute('aria-label') || o.className, o.getBoundingClientRect()])
+        .filter(([, o]) => o.width && o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom).map(([c]) => c);
+    });
+    const tag = label.split(' ')[0];
+    await v.page.screenshot({ path: join(OUT, `shop-${tag}-first-view.png`) });
+    assert.doesNotMatch(await at.getAttribute('class'), /maplibregl-compact-show/, 'shut at first view');
+    assert.equal(await v.page.locator('#osd-foot').isVisible(), false, 'the line is inside the shut credits');
+    assert.deepEqual(await overlaps(), [], 'the credits over no control at first view');
+    await v.page.locator('.maplibregl-ctrl-attrib-button').click();
+    assert.match(await at.getAttribute('class'), /maplibregl-compact-show/, 'the (i) opens them');
+    assert.ok(await v.page.locator('#osd-foot').isVisible(), 'the (i) shows the line');
+    assert.ok(await v.page.getByRole('link', { name: 'What changed' }).isVisible(), '"What changed" reachable');
+    const proj = await v.page.locator('.osd-ctrl .seg[aria-label="Projection"]').boundingBox(), box = await at.boundingBox();
+    const meet = !(box.x >= proj.x + proj.width || proj.x >= box.x + box.width || box.y >= proj.y + proj.height || proj.y >= box.y + box.height);
+    assert.equal(meet, false, `opened ${JSON.stringify(box)} covers Flat/Globe ${JSON.stringify(proj)}`);
+    assert.ok(box.height <= 150, `opened, a few lines high, not ${box.height} px`);
+    if (!ctx.phone) assert.deepEqual(await overlaps(), [], 'opened, over no control on a laptop');
+    await v.page.screenshot({ path: join(OUT, `shop-${tag}-credits-open.png`) });
+    assert.deepEqual(v.errors, []);
+    await v.context.close();
   });
-  assert.deepEqual(await overlaps(), [], 'the attribution over no control at first view');
-  await v.page.screenshot({ path: join(OUT, 'shop-phone-first-view.png') });
-  await v.page.locator('.maplibregl-ctrl-attrib-button').click();
-  assert.ok(await v.page.locator('#osd-foot').isVisible(), 'the (i) shows the line');
-  await v.page.screenshot({ path: join(OUT, 'shop-phone-attribution-open.png') });
-  assert.deepEqual(v.errors, []);
-  await v.context.close();
-});
+}
 
 // ---- Acceptance 4: /changes.html ----------------------------------------------------------------------
 
@@ -157,13 +176,13 @@ test('browser cache: one visit after a deploy, the foot line names the new build
   await page.goto(url); await frontReady(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
-  await page.locator('#osd-foot').waitFor({ timeout: 30000 });
+  await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
   await page.goto('about:blank'); await page.goto(url); await frontReady(page);   // a visit under the worker: it keeps build.json
-  await page.locator('#osd-foot').waitFor({ timeout: 30000 });
+  await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
   deployed = true;
   await page.goto('about:blank'); await page.goto(url); await frontReady(page);   // the first visit after the deploy
-  await page.locator('#osd-foot').waitFor({ timeout: 30000 });
-  const seen = await page.locator('#osd-foot').innerText();
+  await page.locator('#osd-foot').waitFor({ state: 'attached', timeout: 30000 });
+  const seen = await page.locator('#osd-foot').textContent();   // inside the shut credits (E55 F)
   console.log('one visit after the deploy the foot line says:', seen);
   await context.close();
   assert.match(seen, /Built 27 Nov 2026 from 1234567/);   // site/sw.js leaves build.json and changes.json to the network (E50, #111)
