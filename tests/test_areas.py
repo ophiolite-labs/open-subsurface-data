@@ -533,3 +533,98 @@ def test_real_country_boxes_cross_the_date_line_only_where_the_country_does():
     for k in ("US", "RU", "NZ"):
         w, _, e, _ = boxes[k]
         assert not (1.9 >= w or 1.9 <= e), f"{k}'s box leaves out the North Sea"
+
+
+# --- E58: the area of each point (wells/1 per well; charter E58 design 2, acceptance 2 and 4) ---------
+
+def _e58_sq(aid: str, w: float, s: float, e: float, n: float, holes=()) -> dict:
+    ring = [[w, s], [e, s], [e, n], [w, n], [w, s]]
+    return {"type": "Feature", "properties": {"area_id": aid, "name": aid},
+            "geometry": {"type": "Polygon", "coordinates": [ring, *holes]}}
+
+
+def _e58_hole(w, s, e, n):
+    return [[w, s], [w, n], [e, n], [e, s], [w, s]]
+
+
+def _e58_index(**kinds) -> dict:
+    return {k: areas.KindIndex(fs) for k, fs in kinds.items()}
+
+
+def test_point_areas_a_well_in_two_overlapping_licences_is_in_both():
+    ix = _e58_index(licence=[_e58_sq("XA:2", 0, 0, 2, 2), _e58_sq("XA:1", 1, 1, 3, 3)])
+    assert areas.point_areas(ix, 1.5, 1.5) == {"licence": ["XA:1", "XA:2"]}   # every match, sorted
+    assert areas.point_areas(ix, 0.5, 0.5) == {"licence": ["XA:2"]}
+    assert areas.point_areas(ix, 2.5, 0.5) == {"licence": []}   # inside both boxes' span, in neither shape
+
+
+def test_point_areas_a_well_in_a_hole_is_outside_and_in_the_box_corner_is_outside():
+    tri = {"type": "Feature", "properties": {"area_id": "XA:3"},
+           "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [4, 0], [0, 4], [0, 0]]]}}
+    ix = _e58_index(licence=[_e58_sq("XA:1", 0, 0, 10, 10, holes=[_e58_hole(4, 4, 6, 6)]), tri])
+    assert areas.point_areas(ix, 5, 5) == {"licence": []}            # the hole
+    assert areas.point_areas(ix, 3.5, 3.5) == {"licence": ["XA:1"]}  # in XA:3's box, not its triangle
+    assert areas.point_areas(ix, 1, 1) == {"licence": ["XA:1", "XA:3"]}
+
+
+def test_point_areas_edges_follow_the_half_open_rule_so_a_shared_edge_gives_one_area():
+    # Two squares sharing the edge y = 1 and the edge x = 1: a point on a shared edge falls in exactly one,
+    # the same one every time (half-open in y; on the west/east edge by the strict crossing test).
+    ix = _e58_index(basin=[_e58_sq("usgs-1", 0, 0, 1, 1), _e58_sq("usgs-2", 0, 1, 1, 2), _e58_sq("usgs-3", 1, 0, 2, 1)])
+    assert areas.point_areas(ix, 0.5, 1.0) == {"basin": ["usgs-2"]}
+    assert areas.point_areas(ix, 1.0, 0.5) == {"basin": ["usgs-3"]}
+    assert areas.point_areas(ix, 0.5, 0.0) == {"basin": ["usgs-1"]}
+    assert areas.point_areas(ix, 0.5, 2.0) == {"basin": []}           # the top edge of the top square: outside
+
+
+def test_point_areas_outside_every_area_and_across_the_antimeridian():
+    east = _e58_sq("XB", 170, -50, 180, -30)
+    west = _e58_sq("XB", -180, -50, -170, -30)
+    ix = _e58_index(country=[east, west], province=[])
+    assert areas.point_areas(ix, 175, -40) == {"country": ["XB"], "province": []}
+    assert areas.point_areas(ix, -175, -40) == {"country": ["XB"], "province": []}
+    assert areas.point_areas(ix, 0, 0) == {"country": [], "province": []}
+
+
+def _e58_areas(tmp_path: Path, licences: list[dict]) -> Path:
+    d = tmp_path / "areas"
+    (d / "licence").mkdir(parents=True, exist_ok=True)
+    (d / "country.geojson").write_text(json.dumps({"type": "FeatureCollection", "kind": "country",
+                                                   "features": [_e58_sq("XA", 0, 0, 10, 10)]}))
+    (d / "licence" / "xa.geojson").write_text(json.dumps({"type": "FeatureCollection", "kind": "licence",
+                                                          "features": licences}))
+    return d
+
+
+def test_place_points_every_kind_in_order_and_the_cache_looks_up_nothing_the_second_time(tmp_path):
+    d = _e58_areas(tmp_path, [_e58_sq("XA:1", 0, 0, 2, 2)])
+    pts = {"o1": [(1, 1), (5, 5)], "o2": [(20, 20)]}
+    cache = tmp_path / "cache"
+    got, n = areas.place_points(pts, d, cache)
+    assert n == 3 * len(areas.KINDS)
+    assert got["o1"] == {"country": [["XA"], ["XA"]], "province": [[], []], "basin": [[], []],
+                         "licence": [["XA:1"], []]}
+    assert got["o2"]["country"] == [[]]
+    again, n2 = areas.place_points(pts, d, cache)
+    assert (again, n2) == (got, 0)
+    assert areas.place_points(pts, d)[1] == n   # no cache dir: every point looked up
+
+
+def test_place_points_a_changed_licence_file_looks_up_the_licences_only(tmp_path):
+    d = _e58_areas(tmp_path, [_e58_sq("XA:1", 0, 0, 2, 2)])
+    pts = {"o1": [(1, 1), (5, 5)]}
+    cache = tmp_path / "cache"
+    areas.place_points(pts, d, cache)
+    _e58_areas(tmp_path, [_e58_sq("XA:1", 0, 0, 2, 2), _e58_sq("XA:2", 4, 4, 6, 6)])
+    got, n = areas.place_points(pts, d, cache)
+    assert n == 2 and got["o1"]["licence"] == [["XA:1"], ["XA:2"]]
+    assert sorted(p.name.split("-")[1] for p in cache.glob("wells-*.json")) == sorted(areas.KINDS)  # one file a kind
+
+
+def test_place_points_a_changed_outline_looks_up_its_own_points_only(tmp_path):
+    d = _e58_areas(tmp_path, [_e58_sq("XA:1", 0, 0, 2, 2)])
+    cache = tmp_path / "cache"
+    areas.place_points({"o1": [(1, 1)], "o2": [(5, 5)]}, d, cache)
+    got, n = areas.place_points({"o1": [(1, 1)], "o2-new": [(1.5, 1.5), (5, 5)]}, d, cache)
+    assert n == 2 * len(areas.KINDS)
+    assert got["o2-new"]["licence"] == [["XA:1"], []]
