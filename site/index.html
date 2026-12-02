@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 <!-- E53: ?v= names this version of the page's CSS and JS, so a browser holding the old front page's
      style.css or app.js never runs them under this HTML. Bump both when a change must not meet an older one. -->
-<link rel="stylesheet" href="style.css?v=e64c">
+<link rel="stylesheet" href="style.css?v=e64d">
 <!-- E50 (R-S7): the first load's files asked for while maplibre-gl.js downloads, not after it runs -->
 <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
 <link rel="preload" href="https://unpkg.com/pmtiles@4.5.0/dist/pmtiles.js" as="script">
@@ -59,7 +59,7 @@
 </main>
 
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-<script src="app.js?v=e64c"></script>
+<script src="app.js?v=e64d"></script>
 <script>addEventListener('load', () => { let t = 0, n = 0, o = new PerformanceObserver(() => t = 0); o.observe({ type: 'resource' }); const i = setInterval(() => { if (++t > 3 || ++n > 30) { clearInterval(i); o.disconnect(); document.body.append(Object.assign(document.createElement('script'), { src: 'foot.js' })); } }, 500); }) /* E54: the foot line, once the page is quiet */</script>
 </body>
 </html>

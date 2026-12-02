@@ -1554,3 +1554,32 @@ test('E64 (acceptance 3) each fixture dataset draws its mark: a dashed box, a ri
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// ---- E64 slice 4: numbers on the kind chips -------------------------------------------------------------
+test('E64 (acceptance 4) each kind chip says how many datasets of the view hold that kind, whatever kind is pressed; a bare number in a badge, unlike the strip\'s counts with their unit words', async () => {
+  const { context, page, errors } = await open(NORTH_SEA);
+  await settled(page);
+  const chips = () => page.locator('#bar #kinds .chip').evaluateAll(cs => cs.map(c => ({ k: c.dataset.value, n: c.dataset.n, text: c.innerText,
+    badge: getComputedStyle(c, '::after').content, pressed: c.getAttribute('aria-pressed') === 'true' })));
+  const expected = () => page.evaluate(() => { const ids = [...window.osdShop.listIds(), ...window.osdShop.noPlaceIds()], n = {};
+    for (const r of window.osdShop.records()) if (ids.includes(r.id)) for (const k of new Set(r.kinds)) n[k] = (n[k] || 0) + 1; return n; });
+  const before = await chips(), want = await expected();
+  assert.ok(before.length > 3);
+  for (const c of before) {
+    assert.equal(Number(c.n), want[c.k] || 0, c.k);
+    assert.equal(c.badge, `"${c.n}"`, `${c.k}: the number is a badge`);
+    assert.equal(c.text, c.text.replace(/\s*\d+$/, ''), `${c.k}: the chip's own text keeps no count`);
+  }
+  const strip = await page.locator('#strip .counts li[data-n]:not([data-n=""])').allInnerTexts();
+  assert.ok(strip.length && strip.every(t => /^(about )?[\d,]+ \D+$/.test(t)), 'the strip: number and unit word');
+  await page.locator('#bar').screenshot({ path: join(OUT, 'e64-chip-numbers.png') });
+  await page.locator('#bar #kinds .chip', { hasText: /^Well logs$/ }).click();
+  await settled(page);
+  const after = await chips(), logs = after.find(c => c.k === 'wellbore-logs');
+  assert.equal(Number(logs.n), (await page.evaluate(() => window.osdShop.listIds().length + window.osdShop.noPlaceIds().length)), 'pressed: its number is the list');
+  assert.deepEqual(after.map(c => c.n), before.map(c => c.n), 'pressing a kind does not change the chips\' numbers in the same view');
+  await page.evaluate(() => window.osdMap.jumpTo({ center: [-91, 27], zoom: 4 })); await settled(page);
+  assert.notDeepEqual((await chips()).map(c => c.n), before.map(c => c.n), 'they follow the view');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
