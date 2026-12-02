@@ -118,6 +118,11 @@ main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: gri
 
 /* The map's switches (E48): one kind of area at a time, Names, Flat | Globe; quiet, no colour for state but night */
 @media (min-width: 721px) { #map .maplibregl-ctrl-bottom-right { max-width: calc(100% - var(--left-w, 0px) - 12px); } }   /* E53: on a laptop the opened credits never cover the bottom-left switch (a phone: E54 rules) */
+@media (min-width: 721px) {   /* E55 F: opened, the credits are a few lines; with too little room beside the switch they open above it */
+  #map .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: 560px; }
+  #map.credits-lift .maplibregl-ctrl-bottom-right { max-width: calc(100% - 12px); }
+  #map.credits-lift .maplibregl-ctrl-attrib.maplibregl-compact-show { margin-bottom: calc(var(--left-h, 0px) + 14px); }
+}
 .osd-ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: none !important; box-shadow: none !important; }
 .osd-ctrl .seg { display: inline-flex; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); background: #fff; overflow: hidden; }
 .osd-ctrl button { height: 30px; padding: 0 10px; border: 0; background: #fff; color: var(--fg); font-size: 13px; font-weight: 500; }

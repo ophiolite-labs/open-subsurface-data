@@ -38,8 +38,10 @@ which runs <code>osd verify</code> from the
 <a href="https://github.com/ophiolite-labs/open-subsurface-data">repository</a><span id="tool"></span>.
 Click a column to sort.</p>
 <p class="known" id="known-miss"><b>Known miss.</b> On a laptop the page should be usable within
-2 seconds (target 2000 ms). Measured by hand on the maintainer's MacBook on 1 Dec 2026 it took
-3487 ms in Safari. In Chrome on the same MacBook (29 Nov 2026) four of five first visits were under
+2 seconds (target 2000 ms). Measured by hand in Safari on the maintainer's MacBook on 2 Dec 2026 (build e9ac80a,
+after the fixes of 1 Dec), a first visit in a new private window 850 px wide was usable after 890 ms, the list
+after 211 ms, at 59.9 frames a second while dragging and zooming. Earlier readings: on the same MacBook on
+1 Dec 2026 it took 3487 ms in Safari. In Chrome on the same MacBook (29 Nov 2026) four of five first visits were under
 2 seconds (median 1465 ms). In Chrome on the same MacBook (1 Dec 2026, a return visit) it took 10792 ms,
 at 60 of 60 frames a second once drawn: the map and the list waited for one map file's first bytes, which
 the page's own file cache gave late; the cause inside that cache is not yet verified. The map and the list

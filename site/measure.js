@@ -210,7 +210,7 @@
       row('countries', first(/\/data\/areas-country\.json/)), row('outlines', first(/\/data\/outlines\.pmtiles(?!\?net=1)/)),
       row('areas', first(/\/data\/areas\.pmtiles(?!\?net=1)/)),
       // A header asked again past the worker (app.js after 2 s; ?net=1, ruling 19; %73 before it): only when it was.
-      row('outl. net', first(/\/data\/outlines\.pmtile(s\?net=1|%73)/)), row('areas net', first(/\/data\/areas\.pmtile(s\?net=1|%73)/)), row('base style', first(/\/styles\//))].filter(Boolean);
+      row('outl. net', first(/\/data\/outlines\.pmtiles\?net=1/)), row('areas net', first(/\/data\/areas\.pmtiles\?net=1/)), row('base style', first(/\/styles\//))].filter(Boolean);
     const marks = {};
     for (const m of performance.getEntriesByType('mark')) if (m.name.startsWith('osd:')) marks[m.name.slice(4)] = Math.round(m.startTime);
     if (R.marks.load) marks.load = R.marks.load;
