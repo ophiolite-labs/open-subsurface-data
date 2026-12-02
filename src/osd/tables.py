@@ -34,6 +34,8 @@ ROW_IS = {
     "bcer/well-surface-holes-permitted": "a permitted well surface hole",
     "nlog/nlog": "a borehole of the register",
     "sgudds/register-geotermalnych-vrtov": "a borehole of the register",
+    "wa-dnr/oil-gas-wells": "an oil and gas test well site in Washington State",
+    "wa-dnr/geothermal-wells": "a known geothermal or heat flow well in Washington State",
 }
 ROW_IS_DEFAULT = "a well of the register"
 
