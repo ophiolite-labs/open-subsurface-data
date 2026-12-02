@@ -219,3 +219,31 @@ Still failing on 2 Dec, no fix found: dgh/national-data-repository (the verifier
 | mase-unmig/videpi-seismic, mase-unmig/videpi-wells | L1 | L1 | the publisher moved ViDEPI to videpi.mase.gov.it, a script portal; every old address redirects to its home page. `origin.url` is the new portal, `manifest_url` (the old list page, now no list) is removed, a known issue says so. At the publisher |
 | nzpam/parihaka | L1 | L1 | `access: registration`: every file reads "Login to download" (RealMe). After a step |
 
+
+### Batch 2 (e65-reader-hrefs #154, e65-gdr #155): GDR
+
+| Dataset | Before | After | What changed |
+|---|---|---|---|
+| doe-gdr/utah-forge-3d-gravity | L1 | L2 | `manifest_url` the submission page; its `<a>` links carry spaces, which the html reader now percent-encodes (#154) |
+| doe-gdr/utah-forge-well-58-32-logs | L1 | L2 | the same |
+| doe-gdr/utah-forge-seismic-reflection | L1 | L1 | not edited: its one data file is 885,987,763 bytes, over the 512 MiB sample budget; the other two files are a readme and a report |
+
+### Batch 3 (e65-fixes-3): the rest of the "to confirm" rows, read 2 Dec
+
+| Dataset | Before | After | Finding |
+|---|---|---|---|
+| ntgs/core-library | L1 | L2 | geoscience.nt.gov.au serves the files again; `manifest_url` the data.nt.gov.au entry, which links the CSV, SHP, TAB and KML zips; sample the CSV zip (125,781 bytes) |
+| tudelft/egg-model | L1 | L1 | data.4tu.nl answers now, and its robots.txt reads `User-agent: *` ... `Disallow: /`: stays (robots rule) |
+| usgs/namss | L1 | L1 | the DOI resolves to the NAMSS archive page, a script application with no file at dataset level (files are per survey): publisher publishes no file address |
+| tx-rrc/full-wellbore, tx-rrc/production-data-query-dump | L1 | L1 | mft.rrc.texas.gov/robots.txt timed out again (read as disallow): stays |
+| idaho-ogcc/well-files | L1 | L1 | the page's only legal link is idaho.gov "Legal Notices", which grants no reuse of the data: licence address missing, nothing to record |
+| nogcc/well-data | L1 | L1 | the site links only nebraska.gov privacy and security policies: licence address missing, nothing to record |
+
+Robots rules re-read once on 2 Dec (one request per host), all unchanged, so these stay: ecmc.state.co.us `Disallow: /documents/`; d28rz98at9flks.cloudfront.net (GA) `Disallow: /`; dataverse.geus.dk `Disallow: /`; zenodo.org `Disallow: /search`, `Disallow: /api` (iodp-jrso); ftp.maps.canada.ca `Disallow: /pub`; dggs.alaska.gov `Disallow: /webpubs/dggs/gmc/well_data/`; www.marine-geo.org (download form disallowed, E37). mlp.ldeo.columbia.edu answered with a self-signed certificate chain and www3.cpc.com.tw timed out: both stay.
+
+### Where it stands after batches 1 to 3 (lane runs; the catalogue follows with the next verify run on main)
+
+- Not listed to listed: 6 (gfz x4, soton at the publisher; lgt direct), no record edited.
+- At the publisher to direct: 10 (opm/norne, meei, sd-danr without edits; opm/spe9, equinor/drogon; two doe-gdr; ntgs/core-library), and lgt from not listed: 11 new direct in all.
+- Still not listed (18): the 13 that refuse our checker (OSD-D49 open question); dgh/national-data-repository (unverifiable certificate / DNS to the verifier), perupetro/banco-de-datos (connection refused), nrcan/canadian-airborne-geophysical-data-base (host answers 503), ar-energia/produccion-por-pozo and trayectorias-vaca-muerta (timeout at datos.gob.ar).
+- Still at the publisher, true reasons: no file address published (purchase, registration, request, order and POST forms, share pages, viewers, now also ViDEPI's portal and NAMSS); robots rules quoted above and in the table; no licence stated (ancap, anh-bo, jardfeingi, mem-gt, noc-ly, spe, idaho-ogcc, nogcc); file hosts that refuse our checker (gsmma x3, wogcc); the sample budget (bgr x2, dov x2, ga WFS x2, gsni, doe-gdr seismic). Kernel items with the planner: the fl-dep and nysdec terms on ArcGIS Online item pages; the GitHub API rate limit. E63's map-layer records wait for E63.

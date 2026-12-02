@@ -94,6 +94,7 @@ ns-energy/onshore-petroleum-well-log-database: ["*2017-09*Cape*Breton*region.zip
 ns-energy/onshore-petroleum-wells: ["*"]          # Socrata view: its rows.csv export, onshore wells to February 2016
 nsta/offshore-wellbores-top-holes: ["*"]   # ArcGIS layer 0: the whole layer, 13,385 features (maxRecordCount 2000; services-eu1.arcgis.com robots 403)
 nsta/production-data-by-field: ["*"]   # ArcGIS layer 0: the whole layer, 40 field polygons with zip URLs (services-eu1.arcgis.com robots 403)
+ntgs/core-library: ["*/CORE_SAMPLES_csv.zip"]   # the data.nt.gov.au entry links CSV, SHP, TAB and KML zips; the CSV zip, 125,781 bytes (E65)
 nysdec/oil-and-gas-annual-production: ["*"]   # Socrata view: its rows.csv export (generated; size not stated)
 nysdec/oil-gas-and-other-regulated-wells: ["*"]   # Socrata view: its rows.csv export (generated; size not stated)
 nzpam/petroleum-wells: ["*"]   # ArcGIS layer 4: one geojson export, all 1,302 features (maxRecordCount 2000), 977,308 bytes
