@@ -1,4 +1,5 @@
 import collections
+import itertools
 import json
 import os
 import shutil
@@ -449,3 +450,55 @@ def test_files_list_names_each_file_with_its_size_and_fingerprint(tmp_path):
     assert write_files_list(tmp_path).read_text().splitlines() == first
     (tmp_path / "records.json").write_text('{"a": 2}')
     assert write_files_list(tmp_path).read_text().splitlines()[1] != first[1]
+
+
+# E63: "Inside", what a dataset is made of, counted from its committed outline.
+
+FIELDS_OUTLINE = Path(__file__).parent / "fixtures" / "outlines" / "arcgis-fields.geojson"
+
+
+def test_inside_counts_the_outline_by_the_publishers_attribute(tmp_path, records_subset):
+    """The fixture layer (four fields: ALPHA and BRAVO "GAS", BRAVO K "Oil", CHARLIE without a type; BRAVO and
+    BRAVO K share one file, CHARLIE has none) gives thing, total, by, counts per value and distinct files;
+    a record whose outline has no `inside` member gets no key."""
+    recs_dir = records_subset(["equinor/volve", "nsta/production-data-by-field"])
+    odir = tmp_path / "outlines"
+    odir.mkdir()
+    shutil.copy(Path(__file__).parents[1] / "outlines" / "equinor__volve.geojson", odir)
+    shutil.copy(FIELDS_OUTLINE, odir / "nsta__production-data-by-field.geojson")
+    vdir = tmp_path / "verification"
+    vdir.mkdir()
+    build(tmp_path / "catalog", vdir, records_dir=recs_dir, outlines_dir=odir)
+    recs = {r["id"]: r for r in json.loads((tmp_path / "catalog" / "records.json").read_text())["records"]}
+    assert recs["nsta/production-data-by-field"]["inside"] == {
+        "thing": "fields", "total": 4, "by": "FIELDTYPE", "counts": {"GAS": 2, "Oil": 1}, "files": 2}
+    assert "inside" not in recs["equinor/volve"]
+
+
+def test_inside_counts_only_the_inputs_it_names():
+    from osd.build import inside
+
+    def f(inp, group, file=None):
+        return {"properties": {"input": inp, "group": group, **({"file": file} if file else {})}}
+
+    outline = {"inside": {"thing": "fields", "by": "T", "inputs": ["fields"]},
+               "features": [f("fields", "GAS", "https://x.test/a"), f("fields", "GAS", "https://x.test/a"),
+                            f("fields", "OIL"), f("hubs", "GAS", "https://x.test/h")]}
+    assert inside(outline) == {"thing": "fields", "total": 3, "by": "T", "counts": {"GAS": 2, "OIL": 1}, "files": 1}
+    outline["features"] = outline["features"][2:]
+    assert "files" not in inside(outline)   # no feature of the counted inputs has a file: nothing said
+
+
+def test_inside_only_where_the_committed_outline_says_what_its_features_are(full_build):
+    from osd import paths
+
+    def head(p):   # write_outline: the collection's members, one per line, before "features"
+        with p.open() as fh:
+            return "".join(itertools.islice(fh, 5))
+
+    said = {p.stem.replace("__", "/") for p in paths.OUTLINES_DIR.glob("*.geojson") if '\n"inside":' in head(p)}
+    recs = json.loads((full_build / "records.json").read_text())["records"]
+    assert {r["id"] for r in recs if "inside" in r} == said
+    for r in recs:
+        if "inside" in r:
+            assert r["inside"]["total"] >= sum(r["inside"]["counts"].values())

@@ -11,6 +11,8 @@ Outputs (build/catalog/):
                    the snapshot identity (E09): source_commit, verification_commit, built_at and
                    records_digest, the sha256 of the records array as canonical JSON (keys sorted,
                    separators "," ":", UTF-8), which manifest/3 and fidelity/1 carry back
+                   and, per record, `inside` (E63), only for a record whose committed outline has an `inside` member
+                   (outline/4): {thing, total, by, counts {publisher value: features}, files?} (build.inside)
   outlines.geojson one FeatureCollection, every feature joined with record title, kinds,
                    licence and level so the map needs no second lookup
   stac/            the static STAC catalogue (src/osd/stac.py)
@@ -46,6 +48,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -62,6 +65,22 @@ def latest_verification(rid: str, vdir: Path = paths.VERIFICATION_DIR) -> dict |
 
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 FROM_ENVIRONMENT = "from-environment"
+
+
+def inside(outline: dict) -> dict:
+    """What a dataset is made of (E63), counted from its committed outline: the publisher's word for a
+    feature (`thing`), the features of the inputs it names (`total`), the attribute counted by (`by`) and the features per
+    publisher value (`counts`, keys sorted; a feature without a value is in `total` only), and `files`,
+    the distinct addresses of the features' own files when any feature has one."""
+    counted = set(outline["inside"]["inputs"])
+    props = [p for f in outline.get("features") or [] if (p := f.get("properties") or {}).get("input") in counted]
+    counts = Counter(p["group"] for p in props if p.get("group"))
+    out = {"thing": outline["inside"]["thing"], "total": len(props), "by": outline["inside"]["by"],
+           "counts": dict(sorted(counts.items()))}
+    files = {p["file"] for p in props if p.get("file")}
+    if files:
+        out["files"] = len(files)
+    return out
 
 
 def records_digest(records: list[dict]) -> str:
@@ -109,7 +128,10 @@ def build(out_dir: Path = paths.CATALOG_DIR, vdir: Path = paths.VERIFICATION_DIR
         records_out.append(joined)
         op = paths.outline_path(rid, outlines_dir)
         if op.exists():
-            for f in load_outline(op)["features"]:
+            outline = load_outline(op)
+            if outline.get("inside"):
+                joined["inside"] = inside(outline)
+            for f in outline["features"]:
                 # E18: a feature's dates are its STAC Item's, not map attributes (tippecanoe 2.49
                 # wrote other features' values into three tiles with them: evidence/e18/registers.md)
                 props = {k: v for k, v in f["properties"].items() if not k.startswith("osd:period_")}
