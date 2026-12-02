@@ -6,6 +6,7 @@ import itertools
 import json
 import math
 import struct
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -1005,9 +1006,12 @@ FLD_RULES = {"fixture/arcgis-fields": {"min_features": 4, "inside": {"thing": "f
     "extractor": "register-arcgis", "kind": "field", "name": "FIELDNAME", "group": "FIELDTYPE", "file": "URL"}}}}
 
 
+FLD_READ = datetime(2026, 12, 2, 23, 59, tzinfo=UTC)
+
+
 def fields_derive(tmp_path, rules=FLD_RULES):
     calls = []
-    fetch_inputs(FLD_REC, rules, arcgis_server(calls, fix=FLD), tmp_path)
+    fetch_inputs(FLD_REC, rules, arcgis_server(calls, fix=FLD), tmp_path, now=FLD_READ)
     return derive(FLD_REC, rules, tmp_path), calls
 
 
@@ -1110,3 +1114,19 @@ def test_every_committed_outline_validates_under_the_frozen_outline_3_and_outlin
             assert not list(c3.iter_errors({k: x for k, x in fc.items() if k not in ("type", "features")})), p
             assert not [e for f in fc["features"] for e in p3.iter_errors(f["properties"])], p
         assert not validate_outline_3(fc), p
+
+
+def test_each_input_names_the_day_it_was_read(tmp_path):
+    """Answer 5 (E58): outline/4 inputs.<name>.read, the UTC day the bytes were fetched; outline/3 refuses it;
+    bytes stored by other means (no index entry, or an entry for other bytes) give no `read`."""
+    fc, _ = fields_derive(tmp_path)
+    assert fc["inputs"]["fields"]["read"] == "2026-12-02"
+    assert not validate_outline_3(fc)
+    v3 = json.loads((FIX / "schema" / "outline-3.schema.json").read_text())
+    assert list(Draft202012Validator(v3["$defs"]["collection"]).iter_errors({"inputs": fc["inputs"]}))
+    index = tmp_path / "fixture__arcgis-fields" / "inputs.json"
+    entries = json.loads(index.read_text())
+    index.write_text(json.dumps([{**e, "sha256": "0" * 64} for e in entries]))
+    assert "read" not in derive(FLD_REC, FLD_RULES, tmp_path)["inputs"]["fields"]
+    index.unlink()
+    assert "read" not in derive(FLD_REC, FLD_RULES, tmp_path)["inputs"]["fields"]

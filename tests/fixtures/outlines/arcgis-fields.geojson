@@ -1,5 +1,5 @@
 {"type":"FeatureCollection","licence":"Norwegian Licence for Open Government Data 2.0",
-"inputs":{"fields":{"url":"https://fixture.test/arcgis/rest/services/FIELDS_(ED50)/FeatureServer/0","sha256":"19cb4b21fd35e60a8edf4ec05cbcf63e8299eb8143499775bba351b149f5716b"}},
+"inputs":{"fields":{"url":"https://fixture.test/arcgis/rest/services/FIELDS_(ED50)/FeatureServer/0","sha256":"19cb4b21fd35e60a8edf4ec05cbcf63e8299eb8143499775bba351b149f5716b","read":"2026-12-02"}},
 "inside":{"thing":"fields","by":"FIELDTYPE","inputs":["fields"]},
 "features":[
 {"type":"Feature","properties":{"record_id":"fixture/arcgis-fields","kind":"field","name":"ALPHA","approximate":false,"source":"register-arcgis (fields), simplified 50 m, 5 decimals","publisher_id":"11","group":"GAS","file":"https://fixture.test/By_Field/Data/ALPHA_CoP_DATA.zip","rings_dropped":0,"simplified_m":50,"feature_id":"fixture/arcgis-fields#11","input":"fields"},"geometry":{"type":"Polygon","coordinates":[[[0.99859,52.99919],[1.09859,52.99919],[1.09859,53.0992],[0.99859,53.09919],[0.99859,52.99919]],[[1.03859,53.03919],[1.03859,53.05919],[1.05859,53.05919],[1.05859,53.03919],[1.03859,53.03919]]]}},

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://open-subsurface-data.org/schema/outline/4",
   "title": "Outline feature properties, version 4",
-  "description": "Properties every feature in outlines/<record-id>.geojson carries; $defs.collection is the file's own members. Geometry is WGS84 (EPSG:4326). A feature is one wellbore (Point), one survey or field (Polygon or MultiPolygon) or one line (LineString). Version 2: a derived feature (approximate: false) carries feature_id and the name of its input; the collection carries each input's identity once and the licence once (per feature only where it differs within a file). Version 3: a feature from a register whose rule names period_fields carries the dates the service states for it, raw and normalised, and the collection names those fields per input. Every version-1 placeholder and every version-2 file still validates. Version 4 (E63, additive): a feature from a layer whose rule names group or file carries the publisher's value of that attribute (group) and the address of the feature's own file (file); a collection whose rule names inside says what a feature is (thing), which attribute group was read from (by) and which inputs are counted (inputs). Every version-3 file still validates.",
+  "description": "Properties every feature in outlines/<record-id>.geojson carries; $defs.collection is the file's own members. Geometry is WGS84 (EPSG:4326). A feature is one wellbore (Point), one survey or field (Polygon or MultiPolygon) or one line (LineString). Version 2: a derived feature (approximate: false) carries feature_id and the name of its input; the collection carries each input's identity once and the licence once (per feature only where it differs within a file). Version 3: a feature from a register whose rule names period_fields carries the dates the service states for it, raw and normalised, and the collection names those fields per input. Every version-1 placeholder and every version-2 file still validates. Version 4 (E63, additive): a feature from a layer whose rule names group or file carries the publisher's value of that attribute (group) and the address of the feature's own file (file); a collection whose rule names inside says what a feature is (thing), which attribute group was read from (by) and which inputs are counted (inputs). An input may name the day it was read (read). Every version-3 file still validates.",
   "type": "object",
   "required": [
     "record_id",
@@ -166,6 +166,12 @@
                   }
                 },
                 "description": "The service properties the features' osd:period_start_raw and osd:period_end_raw were read from (src/osd/outlines/rules.yaml)"
+              },
+              "read": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "description": "outline/4: the UTC day the extractor read (fetched) the bytes of this input that the features were derived from"
               }
             }
           }

@@ -184,3 +184,11 @@ survey).
 | F10 | Noted. |
 
 None changes the charter's design; the lane continued on its default.
+
+## 9. Supervisor's answer 5 (2 Dec 13:15): `inputs.<name>.read` in outline/4
+
+`fetch_inputs` writes `read` (the UTC day of the fetch, injectable `now`) into each `inputs.json` entry;
+`derive` copies it into the collection's `inputs.<name>.read` when the entry's url and sha256 are the
+bytes derived from (otherwise no `read`). outline/4 states it optional (`format: date`); outline/3
+refuses it (closed input entries). Existing outlines stay byte-identical; slice 1b re-derives the nine
+register outlines so that each records it.

@@ -38,7 +38,7 @@ Input sha256 (of its SHA256SUMS) `3a7e9fb5…74cf59f`: layer `15340002…`, coun
 | files | 39 distinct `URL` addresses for 40 fields: MURDOCH and MURDOCH K share `MURDOCHK_P451_CONOCO_PHILLIPS_CoP_DATA.zip` |
 | `records.json` `inside` | `{"thing":"fields","total":40,"by":"FIELDTYPE","counts":{"GAS":33,"OIL":7},"files":39}` |
 | level, local verify | L3 ("Outline from the data") |
-| committed file | `outlines/nsta__production-data-by-field.geojson`, 56,441 bytes, sha256 `269c8ba6…df021d` (bound 2 MB) |
+| committed file | `outlines/nsta__production-data-by-field.geojson`, 56461 bytes, sha256 `33ad757b…` (bound 2 MB); its input names `"read":"2026-12-02"` (answer 5) |
 | other outlines | byte-identical: `git diff main -- outlines/` shows the one new file only |
 
 Licences and blocks the record names (local build; before: no licence, no block since H7, basin `usgs-4028` by
