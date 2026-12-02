@@ -348,15 +348,20 @@
   }
   syncMapControls();
 
-  // Box-only records: one dot at the middle of the box, its name beside it (not a rectangle).
-  let boxIds, boxes;
+  // Box-only records (no shapes of their own), E64 design 3 under its stop rule (inbox note 8): the catalogue
+  // cannot tell a single place from a region, so two marks: a national register is its box, dashed; the rest a
+  // ring at the box's middle, with the number of things inside where the catalogue counts them. Names beside.
+  const markOf = r => drawn.has(r.id) ? 'shape' : !(r.region && r.region.bbox) ? null : r.region.national ? 'box' : 'ring';
+  let boxIds, boxes, regions;
   const boxesOf = () => {
-    boxIds = records.filter(r => r.region && r.region.bbox && !drawn.has(r.id)).map(r => r.id);
-    boxes = { type: 'FeatureCollection', features: boxIds.map((id, i) => {
-      const [w, s, e, n] = byId[id].region.bbox;
-      return { type: 'Feature', id: i, properties: { record_id: id, name: byId[id].title },
-        geometry: { type: 'Point', coordinates: [w <= e ? (w + e) / 2 : ((w + e + 360) / 2 + 180) % 360 - 180, (s + n) / 2] } };
+    boxIds = records.filter(r => markOf(r) === 'box' || markOf(r) === 'ring').map(r => r.id);
+    const at = id => { const [w, s, e, n] = byId[id].region.bbox; return [w, s, e + (w > e ? 360 : 0), n]; };
+    boxes = { type: 'FeatureCollection', features: boxIds.map((id, i) => { const [w, s, e, n] = at(id), r = byId[id];
+      return { type: 'Feature', id: i, properties: { record_id: id, name: r.title, mark: markOf(r), ...(r.inside && r.inside.total ? { n: r.inside.total } : {}) },
+        geometry: { type: 'Point', coordinates: [((w + e) / 2 + 180) % 360 - 180, (s + n) / 2] } };
     }) };
+    regions = { type: 'FeatureCollection', features: boxIds.map((id, i) => { const [w, s, e, n] = at(id);
+      return markOf(byId[id]) === 'box' && { type: 'Feature', id: i, properties: { record_id: id }, geometry: { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] } }; }).filter(Boolean) };
   };
   boxesOf();
 
@@ -418,6 +423,7 @@
   }
 
   const HL = ['boolean', ['feature-state', 'hl'], false];
+  const IS_RING = ['==', ['get', 'mark'], 'ring'];
   const NIGHT = '#101824';
   const SURVEY = ['in', ['get', 'kind'], ['literal', ['survey-3d', 'survey-2d']]];
   const FIELD = ['in', ['get', 'kind'], ['literal', ['field', 'block']]];
@@ -432,7 +438,7 @@
   // Label layers (E55) take the same filters where the base map has glyphs to draw them.
   const LABEL_BASE = { 'outlines-name': ['all', ['in', ['get', 'kind'], ['literal', ['survey-3d', 'survey-2d', 'field', 'block']]], ['==', ['geometry-type'], 'Polygon']],
     ...(pmtilesMode ? { 'wells-tiles-name': WELL } : {}) };
-  const CLICKABLE = ['surveys-fill', 'fields-fill', 'wells', 'boxes', ...(pmtilesMode ? ['wells-tiles'] : [])];
+  const CLICKABLE = ['surveys-fill', 'fields-fill', 'wells', 'boxes', 'regions-hit', ...(pmtilesMode ? ['wells-tiles'] : [])];
 
   // ---- E56: with a kind pressed, the marks say whether the data can be got
   // Each mark takes its dataset's word's look, by shape as well as colour; known marks small, grey, faint.
@@ -456,7 +462,7 @@
     'line-width': ['case', HL, lit, by(L, { download: 1.4, step: 2.4, buy: 1.4 }, 0.9)],
     'line-opacity': byZoom(['case', HL, 1, by(L, { publisher: 0.55 }, 0.7)], ['case', HL, 1, by(L, { publisher: 0.75 }, 0.95)]) });
   const LOOK_PAINT = {
-    wells: L => dot(L, 4), 'wells-tiles': L => dot(L, 4), boxes: L => dot(L, 5.5),
+    wells: L => dot(L, 4), 'wells-tiles': L => dot(L, 4), boxes: L => dot(L, 5.5), regions: edge,
     'wells-cluster': L => ({ 'circle-color': dot(L, 0)['circle-color'], 'circle-opacity': by(L, { publisher: 0.55, step: 0.92 }, 0.85),
       'circle-stroke-color': ['case', HL, NIGHT, by(L, { step: LOOK_INK.step, buy: NIGHT }, '#ffffff')],
       'circle-stroke-width': ['case', HL, 3, by(L, { step: 3, buy: 2.5, publisher: 0 }, 1)] }),
@@ -482,7 +488,7 @@
     if (map.getLayer('known-wells-tiles')) map.setFilter('known-wells-tiles', k.wellbore ? ['all', WELL, ids] : NONE);
   }
 
-  // E64: one strip: what is in the view with its mark (wells and placed datasets counted from what the page
+  // E64: one strip: what is in the view with its mark (wells, rings and national boxes counted from what the page
   // holds; surveys and fields named, answer 8), then with a kind pressed the looks (E56). It folds.
   const stripEl = document.createElement('div'); stripEl.id = 'strip'; stripEl.className = 'maplibregl-ctrl osd-strip';
   stripEl.setAttribute('role', 'note'); stripEl.setAttribute('aria-label', 'What the marks say');
@@ -506,9 +512,10 @@
     if (!mapReady) return;
     const b = map.getBounds(), me = ++counting, [w, about] = await wellsIn(b);
     if (me !== counting) return;
-    const placed = boxes.features.filter(f => marks.look[f.properties.record_id] && b.contains(f.geometry.coordinates)).length;
+    const on = f => marks.look[f.properties.record_id], ring = boxes.features.filter(f => on(f) && f.properties.mark === 'ring' && b.contains(f.geometry.coordinates)).length;
+    const box = regions.features.filter(f => { const [[w, s], , [e, n]] = f.geometry.coordinates[0]; return on(f) && w < b.getEast() && e > b.getWest() && s < b.getNorth() && n > b.getSouth(); }).length;
     const n = (x, one, many) => `${about && one === 'well' ? 'about ' : ''}${x.toLocaleString('en')} ${x === 1 ? one : many}`;
-    const items = [w && ['wells', n(w, 'well', 'wells'), w], placed && ['placed', n(placed, 'dataset placed by a dot', 'datasets placed by a dot'), placed],
+    const items = [w && ['wells', n(w, 'well', 'wells'), w], ring && ['ring', n(ring, 'dataset with no shapes', 'datasets with no shapes'), ring], box && ['box', n(box, 'national register by its box', 'national registers by their box'), box],
       ...OUTLINED.filter(([, , ks]) => shown.ids.some(id => byId[id].kinds.some(k => ks.includes(k)))).map(([m, t]) => [m, t, ''])].filter(Boolean);
     const html = items.length ? `<ul>${items.map(([m, t, x]) => `<li data-thing="${m}" data-n="${x}">${sw(m)}${esc(t)}</li>`).join('')}</ul>` : '<p class="limit">Nothing drawn here</p>';
     if (html !== countsShown) countsEl.innerHTML = countsShown = html;
@@ -583,6 +590,7 @@
     if (!pmtilesMode) addOutlines(null);
     map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('boxes', { type: 'geojson', data: boxes });
+    map.addSource('regions', { type: 'geojson', data: regions });
     const glyphs = !!map.getStyle().glyphs;
     // E56: known wells (no matching dataset offers them) in a layer of their own, under the others, never clickable.
     map.addLayer({ id: 'known-wells', type: 'circle', source: 'wells', filter: IS_KNOWN, paint: { ...KNOWN_DOT,
@@ -598,10 +606,14 @@
       paint: { 'text-color': '#ffffff' } });
     map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['all', ['!', ['has', 'point_count']], NOT_KNOWN], paint: WELL_PAINT,
       ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) }); // from it the tiles draw the wells
-    map.addLayer({ id: 'boxes', type: 'circle', source: 'boxes',
-      paint: { 'circle-color': NIGHT, 'circle-radius': ['case', HL, 7, 4.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', HL, 2.5, 1.5] } });
+    map.addLayer({ id: 'regions', type: 'line', source: 'regions', paint: { 'line-color': NIGHT, 'line-width': ['case', HL, 2.5, 1.2], 'line-opacity': ['case', HL, 1, 0.6], 'line-dasharray': [3, 2.5] } });
+    map.addLayer({ id: 'regions-hit', type: 'line', source: 'regions', paint: { 'line-color': NIGHT, 'line-width': 10, 'line-opacity': 0.01 } });
+    map.addLayer({ id: 'boxes', type: 'circle', source: 'boxes', filter: IS_RING,
+      paint: { 'circle-color': '#ffffff', 'circle-radius': ['case', ['has', 'n'], 11, HL, 7, 5.5], 'circle-stroke-color': NIGHT, 'circle-stroke-width': ['case', HL, 3.5, 2.5] } });
+    if (glyphs) map.addLayer({ id: 'boxes-n', type: 'symbol', source: 'boxes', filter: ['all', IS_RING, ['has', 'n']],
+      layout: { 'text-field': ['to-string', ['get', 'n']], 'text-size': 10.5, 'text-font': ['Noto Sans Bold'], 'text-allow-overlap': true }, paint: { 'text-color': NIGHT } });
     if (glyphs) map.addLayer({ id: 'boxes-name', type: 'symbol', source: 'boxes',
-      layout: { 'text-field': ['get', 'name'], 'text-size': 10.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [0.8, 0],
+      layout: { 'text-field': ['get', 'name'], 'text-size': 10.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'left', 'text-offset': [1.1, 0],
         'text-optional': true, 'text-max-width': 12, 'text-padding': 6, visibility: state.dnames ? 'visible' : 'none' },
       paint: { 'text-color': '#3d4756', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 } });
     // E55 (point 8): an outlined dataset's parts by their names (a survey, a field) where one can be read;
@@ -626,7 +638,7 @@
         setArea(id === state.area ? null : id, true);
       });
     }
-    for (const l of CLICKABLE) map.on('click', l, e => l === 'wells' || !map.queryRenderedFeatures(e.point, { layers: ['wells-cluster'] }).length && openRow(e.features[0].properties.record_id));   // a circle's card wins (E64)
+    for (const l of CLICKABLE) map.on('click', l, e => l === 'wells' || !map.queryRenderedFeatures(e.point, { layers: l === 'regions-hit' ? ['wells-cluster', 'boxes'] : ['wells-cluster'] }).length && openRow(e.features[0].properties.record_id));   // a circle's card wins (E64), a ring over a box's edge
     map.on('click', 'wells-cluster', e => wellCard(e.features[0]));
     for (const l of [...CLICKABLE, 'wells-cluster', ...(KINDS.length ? ['areas-fill'] : [])]) {
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
@@ -657,13 +669,13 @@
   // E55 slice E: the tiles' outlines, and the area tiles, join the map when their headers have come.
   // An archive that refuses byte ranges, past the worker too, gives way to the GeoJSON as before (E15).
   if (pmtilesMode) Promise.all([tilesP, styleP]).then(async ([t]) => {
-    if (t) { addOutlines(t); drawn = new Set(await drawnOf(t)); boxesOf(); map.getSource('boxes').setData(boxes); applyFilters(); if (lit.id) highlight(lit.id); return; }
+    if (t) { addOutlines(t); drawn = new Set(await drawnOf(t)); boxesOf(); setBoxes(); applyFilters(); if (lit.id) highlight(lit.id); return; }
     if (!has('outlines.geojson')) return;
     outlines = await fetch('data/outlines.geojson').then(r => r.json()).catch(() => null);
     if (!outlines) return;
     pmtilesMode = false;
     wellPoints = outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point');
-    drawn = new Set(outlines.features.map(f => f.properties.record_id)); boxesOf(); map.getSource('boxes').setData(boxes);
+    drawn = new Set(outlines.features.map(f => f.properties.record_id)); boxesOf(); setBoxes();
     map.setLayerZoomRange('wells', 0, 24); map.setLayerZoomRange('known-wells', 0, 24);
     addOutlines(null, true);
   });
@@ -745,6 +757,7 @@
     if (b) map.fitBounds([[b[0], b[1]], [b[2] + (b[0] > b[2] ? 360 : 0), b[3]]], { padding: 40, maxZoom: 9, duration: 0 });
   }
 
+  const setBoxes = () => { map.getSource('boxes').setData(boxes); map.getSource('regions').setData(regions); };
   // A row hovered or opened lights its features by feature state; the style itself never changes.
   const lit = { id: null, targets: [] };
   function highlight(id) {
@@ -756,7 +769,7 @@
     if (drawn.has(id) && map.getSource('outlines')) for (const f of map.querySourceFeatures('outlines', { ...(pmtilesMode ? { sourceLayer: 'outlines' } : {}),
       filter: ['==', ['get', 'record_id'], id] })) if (f.id !== undefined) add({ ...o, id: f.id });
     const b = boxIds.indexOf(id);
-    if (b >= 0) add({ source: 'boxes', id: b });
+    if (b >= 0) { add({ source: 'boxes', id: b }); add({ source: 'regions', id: b }); }
     wellRecords.forEach((ids, i) => { if (ids.has(id)) add({ source: 'wells', id: i }); });
   }
 
@@ -774,8 +787,9 @@
     const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
     for (const [l, f] of Object.entries(LAYER_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
     for (const [l, f] of Object.entries(LABEL_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
-    map.setFilter('boxes', idFilter);
-    if (map.getLayer('boxes-name')) map.setFilter('boxes-name', idFilter);
+    map.setFilter('boxes', ['all', IS_RING, idFilter]);
+    for (const l of ['boxes-name', 'regions', 'regions-hit']) if (map.getLayer(l)) map.setFilter(l, idFilter);
+    if (map.getLayer('boxes-n')) map.setFilter('boxes-n', ['all', IS_RING, ['has', 'n'], idFilter]);
     drawWells(true);
   }
 
@@ -930,8 +944,8 @@
   function wellCard(f) {
     const at = f.geometry.coordinates, n = f.properties.point_count, by = Object.entries(wellBy[f.id] || {}).sort((a, b) => b[1] - a[1]);
     const p = map.project(at), r = n < 50 ? 10 : n < 500 ? 14 : n < 5000 ? 19 : 25, also = new Map(), WHAT = { 'survey-3d': '3D surveys', 'survey-2d': '2D surveys', field: 'fields', block: 'blocks' };
-    for (const g of map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['surveys-fill', 'surveys-line', 'fields-fill', 'boxes'].filter(l => map.getLayer(l)) })) {
-      const id = g.properties.record_id, w = g.layer.id === 'boxes' ? 'placed by a dot' : WHAT[g.properties.kind];
+    for (const g of map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['surveys-fill', 'surveys-line', 'fields-fill', 'boxes', 'regions-hit'].filter(l => map.getLayer(l)) })) {
+      const id = g.properties.record_id, w = g.layer.id === 'boxes' ? 'no shapes, a ring' : g.layer.id === 'regions-hit' ? 'national register, its box' : WHAT[g.properties.kind];
       if (byId[id] && w) also.set(id, [...new Set([...(also.get(id) || []), w])]);
     }
     const b = (id, t) => `<button type="button" class="to-row" data-id="${esc(id)}">${esc(byId[id].title)}</button>${t}`;
@@ -1237,7 +1251,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   });
 
   // For the site test and the console; not an API.
-  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, words: { ...GET, known: KNOWN } };
+  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, markOf, records: () => records, words: { ...GET, known: KNOWN } };
 
   syncControls(); renderGone();
   listOn = true;

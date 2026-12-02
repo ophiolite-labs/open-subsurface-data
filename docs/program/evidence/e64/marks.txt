@@ -1,0 +1,6 @@
+e64-3-marks-north-sea-laptop-1280x800.png | 10,425 wells 15 datasets with no shapes 10 national registers by their box 3D surveys 2D surveys fields and blocks
+e64-3-marks-north-sea-mid-850x929.png | 14,204 wells 12 datasets with no shapes 6 national registers by their box 3D surveys 2D surveys fields and blocks
+e64-3-marks-north-sea-phone-393x690.png | 2,454 wells 5 datasets with no shapes 5 national registers by their box 3D surveys 2D surveys fields and blocks
+e64-3-marks-europe-laptop-1280x800.png | 14,723 wells 44 datasets with no shapes 16 national registers by their box 3D surveys 2D surveys fields and blocks
+e64-3-marks-europe-mid-850x929.png | 14,791 wells 41 datasets with no shapes 14 national registers by their box 3D surveys 2D surveys fields and blocks
+e64-3-marks-europe-phone-393x690.png | 6,740 wells 23 datasets with no shapes 13 national registers by their box 3D surveys 2D surveys fields and blocks

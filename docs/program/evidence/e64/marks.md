@@ -1,0 +1,176 @@
+# E64 slice 3: the mark of each listed dataset (local build with the verification results, 218 listed of 237)
+
+Rule (stop rule, inbox note 8): shapes of its own -> its shapes; no bbox -> no mark (placed by its countries in the list); `region.national` -> dashed box; else ring, with `inside.total` as its number where the catalogue counts things inside.
+
+## box: 29
+
+- `ancap/bouguer-anomaly-map-of-uruguay` New Bouguer Anomaly map of Uruguay
+- `anp/bdep` Banco de Dados de Exploração e Produção (BDEP)
+- `bgs/co2-stored` CO2 Stored (the UK CO2 Storage Evaluation Database)
+- `cgs/vrtna-prozkoumanost` Vrtná prozkoumanost (boreholes and other documented objects of the Czech Republi
+- `cpc/onshore-well-locations` 探採研究所台灣陸域鑽井位置 (CPC onshore Taiwan well locations)
+- `eug/national-data-repository` National Data Repository - NDR (Egypt Upstream Gateway)
+- `geus/deep-subsurface-data` Danish Deep Subsurface Data Portal
+- `gsi/mineral-exploration-boreholes` Mineral Exploration Boreholes
+- `ie-pad/offshore-exploration-wells` Exploration Wells in the Irish Offshore
+- `inp-mz/actividade-de-pesquisa-e-producao` Actividade de Pesquisa e Produção (INP interactive map of wells and seismic surv
+- `ispra/boreholes` Boreholes - Dataset (ISPRA, deep hydrocarbon wells of Italy)
+- `lbeg/kw-fis` Hydrocarbons Information System (KW-FIS) on the NIBIS map server
+- `liag/geotis` GeotIS – Geothermisches Informationssystem für Deutschland
+- `miterd/sondeos-hidrocarburos` Dominio Minero de Hidrocarburos y Sondeos de España
+- `namcor/exploration-production-data` Technical Data (Namibian Exploration and Production data)
+- `nock/wells-drilled` Wells Drilled in Kenya
+- `nsta/ndr` UK National Data Repository
+- `pasa/national-petroleum-exploration-database` Petroleum Exploration Data (national hydrocarbon exploration database of South A
+- `pau/petroleum-data` Uganda petroleum data (Petroleum Authority of Uganda data management)
+- `petronas/myprodata` PETRONAS myPROdata (Malaysia E&P data portal)
+- `ppepdr/national-data-repository` PPEPDR: Pakistan Petroleum Exploration & Production Data Repository
+- `prime/national-oil-gas-database` PRIME: The National Oil and Natural Gas Database (Israel)
+- `sgu/borrhal` Borrkärnor och borrhål (Borrhål)
+- `sgu/tyngdkraft` Tyngdkraft (gravity data)
+- `swisstopo/deep-wells` Deep wells (Tiefbohrungen, ch.swisstopo.geologie-bohrungen_tiefer_500)
+- `swisstopo/reflection-seismic` 2D and 3D reflection seismic in Switzerland (ch.swisstopo.geologie-reflexionssei
+- `sztfh/seismic-and-well-log-databases` Seismic and borehole geophysics databases of the Hungarian State Geological, Geo
+- `ukogl/uk-onshore-geophysical-library` UK Onshore Geophysical Library (UKOGL)
+- `usgs/namss` National Archive of Marine Seismic Surveys (NAMSS)
+
+## ring: 133
+
+- `aer/st37-list-of-wells` ST37: List of Wells in Alberta
+- `ak-dggs/tax-credit-seismic-data` Alaska tax credit seismic data (Geologic Materials Center)
+- `ak-dggs/tax-credit-well-data` Alaska tax credit well data (free download, Geologic Materials Center)
+- `al-ogb/wells` OGB GIS Data (wells, bottomholes and directional boreholes)
+- `anh/produccion-fiscalizada-crudo` Produccion Fiscalizada Crudo Consolidada
+- `anpg/historico-de-producao` Histórico de Produção (annual crude oil production of Angola)
+- `azu/data-room` Data Room of the Croatian Hydrocarbon Agency
+- `beg/stratton-3d` 3-D Seismic and Well Log Data Set: Fluvial Reservoir Systems--Stratton Field
+- `bgr/vmod-3dgeo-eu-north-sea` Harmonized, cross-border seismic velocity model for the Dutch, German and Danish
+- `bgr/vmod-gpdn-entenschnabel` Seismisches Geschwindigkeitsmodell für den „Entenschnabel“ in der deutschen Nord
+- `bgs/single-onshore-borehole-index` Single Onshore Borehole Index (SOBI)
+- `boem/ogor-a-well-production` Oil and Gas Operations Reports - Part A (OGOR-A) Well Production 1996-Current
+- `boem/paleontologic-data` Paleontologic Information (Gulf of America releasable paleo reports)
+- `boem/well-data` Well Information (Gulf of America OCS borehole, directional survey and velocity 
+- `calgem/wellstar-oil-and-gas-wells` WellSTAR: Oil and Gas Wells
+- `cnloer/core-inventory` Core Inventory (Canada-Newfoundland and Labrador offshore area)
+- `cnloer/data-information-hub` C-NLOER Data and Information Hub (Newfoundland and Labrador offshore)
+- `cnloer/geoscience-program-inventories` Geological Program Inventory and Geoscientific Report Inventory (Canada-Newfound
+- `cnloer/production-statistics` Statistical Information (Resource Management, Exploration, Safety and Environmen
+- `cnloer/source-rock-inventory` Source Rock Inventory (Canada-Newfoundland and Labrador offshore area)
+- `cnsoer/data-management-centre` CNSOER Digital Data Management Centre (DMC)
+- `cnsoer/directory-of-offshore-wells` Directory of Offshore Wells (Nova Scotia offshore area)
+- `co2datashare/eos-31-5-7-rock-mechanics` Rock mechanics data for 31/5-7 Eos well core
+- `co2datashare/eos-31-5-7-thermo-mechanical` Rock mechanics data for 31/5-7 Eos well - thermo-mechanical response
+- `co2datashare/illinois-basin-decatur` Illinois Basin - Decatur Project Dataset
+- `co2datashare/sleipner-2019-benchmark-model` Sleipner 2019 Benchmark Model
+- `co2datashare/sleipner-4d-seismic` Sleipner 4D Seismic Dataset
+- `co2datashare/smeaheia` Smeaheia Dataset
+- `co2datashare/svelvik-cross-well-2019` Svelvik CO2 Field Lab cross-well data 2019
+- `dgeg/petroleum-technical-data` Petróleo: Dados / Informação Técnico-Científica (seismic, wells and reports of P
+- `doe-gdr/utah-forge-3d-gravity` Utah FORGE: 3D Gravity Data
+- `doe-gdr/utah-forge-seismic-reflection` Utah FORGE: Seismic Reflection Data
+- `doe-gdr/utah-forge-well-58-32-logs` Utah FORGE: Logs and Data from Deep Well 58-32 (MU-ESW1)
+- `dov/boringen` Boringen (DOV boreholes, WFS layer dov-pub:Boringen)
+- `dov/boringen-geothermie` Boringen geothermie (DOV geothermal boreholes, WFS layer geothermie:boringen_geo
+- `dov/formele-stratigrafie` Formele stratigrafie (DOV formal stratigraphy interpretations, WFS layer interpr
+- `dov/graviteit-data-punten` Bouguer graviteit-data punten (Brabant Massif gravity points, WFS layer gravimet
+- `drieat-idf/puits-de-geothermie` Puits de géothermie (DRIEAT Île-de-France)
+- `drieat-idf/puits-de-petrole` Puits de pétrole en Ile-de-France (DRIEAT)
+- `ecmc/oil-and-gas-active-and-plugged-wells` Oil and Gas Active and Plugged Wells
+- `egt/gea-geological-database` Geoloogiliste andmete teenus GEA API (Estonian geological database)
+- `esdm/migas-data-repository` MDR | Migas Data Repository (Indonesia)
+- `fig-dmr/offshore-data-release` Offshore data release (Falkland Islands Government, Department of Mineral Resour
+- `fl-dep/oil-gas-permit-database` Oil and Gas Permit Database
+- `fzzg/hydrocarbon-data-room` Soba sa podacima (Data Room for hydrocarbon exploration geodata)
+- `ga/brumbys-1-otway` Brumbys 1 logs, geochemistry and foram dataset
+- `ga/l016-rough-range-1-velocity-survey` L016 Seismic velocity survey in Rough Range No.1 well, WA, 1955
+- `ga/l072-bmr12-cockroach-velocity-survey` L072 BMR 12 (Cockroach) well seismic velocity survey, NT, 1964
+- `ga/l200-southern-carnarvon-seismic` L200 Southern Carnarvon Deep Crustal Seismic Survey, WA, 2011 (line 11GA-SC1)
+- `ga/resfacs-porosity-permeability` Collection of porosity and permeability data from petroleum wells (known as RESF
+- `ga/stratdat-biostratigraphy` Collection of biostratigraphic data from petroleum wells (known as STRATDAT data
+- `geosphere-at/aerogeophysics-northern-lower-austria` Aerogeophysical data - Northern Lower Austria (magnetic, radiometric and electro
+- `geosphere-at/molasse-basin-subsurface-model` Geological subsurface model of the Austrian Molasse Basin
+- `geozs/kataster-raziskovalnih-vrtin` Kataster raziskovalnih vrtin (Cadastre of research boreholes)
+- `geus/formation-tops-denmark` Formation tops for deep exploration wells drilled in Denmark
+- `geus/havnso-reservoir-model` 3D static reservoir model of the Havnsø structure (Petrel, v. 2020)
+- `gfz/cosc-1-zero-offset-vsp` Zero-offset vertical seismic profiling (VSP) data from the COSC-1 borehole, Swed
+- `gfz/dekorp-9n-reprocessed` Reprocessed deep seismic reflection profile DEKORP 1988-9N (Northern Upper Rhine
+- `gfz/ketzin-brine-injection` Dataset of the Brine Injection at the CO2 Storage Pilot Site Ketzin, Germany
+- `gfz/ktb-data` Data from the German Continental Deep Drilling Project (KTB)
+- `gsmma/hydrogeological-drilling-database` 水文地質鑽探資料庫 (Hydrogeological drilling database)
+- `gsnsw/coal-seam-gas-boreholes` NSW Coal Seam Gas Boreholes
+- `gsnsw/drillholes-core-library` NSW Drillholes Core Library
+- `gsnsw/drillholes-petroleum` NSW Drillholes Petroleum
+- `gsv/faults-latrobe-group-gippsland` Interpreted Faults, Latrobe Group, Gippsland Basin
+- `gsv/petroleum-wells` Petroleum Wells that are available to the public (from Geological Survey of Vict
+- `gy-mnr/well-activities` Well Activities (Guyana Petroleum Management Programme)
+- `helsinki-univ/outokumpu-deep-hole-vocs` Volatile organic compounds in deep bedrock groundwater at Outokumpu, Finland
+- `ibm-research/netherlands-f3-interpretation` Netherlands F3 Interpretation Dataset
+- `igme/sigeof` SIGEOF - Sistema de Información Geofísica
+- `jardfeingi/well-data` Boridátur (well data releases, Faroe Islands)
+- `kgs/oil-gas-wells` Kansas Geological Survey oil and gas well databases
+- `kigam/marine-geological-map-korea-strait` 수치해저지질도_25만 축척_한국해협 (Digital marine geological map 1:250,000, Korea Strait)
+- `lbeg/tunb-velo-2-0-ni` Geschwindigkeitsmodell des Norddeutschen Beckens für Niedersachsen und Bremen (T
+- `lbeg/tunb3d-ni` Tieferer Untergrund Norddeutsches Becken für Niedersachsen und Bremen (TUNB3D-NI
+- `manitoba-petroleum/technical-well-files` Petroleum Technical Well Files
+- `mase-unmig/videpi-seismic` ViDEPI seismic lines from expired mining titles, marine reconnaissance and CROP
+- `mase-unmig/videpi-wells` ViDEPI wells drilled in expired mining titles (final well profiles and LAS/LIS l
+- `meei/historical-oil-and-gas-production` Historical Oil and Gas Production Data (Trinidad and Tobago, 1908-2018)
+- `mgds/chicxulub-ew0501` Processed multichannel seismic data across the Chicxulub impact structure, Mexic
+- `mgds/costa-rica-margin-ew0104` Processed multichannel seismic data offshore the Costa Rica margin (R/V Maurice 
+- `mgds/gulf-of-corinth-ew0108` Processed multichannel seismic data in the Gulf of Corinth, acquired during the 
+- `ngu/grunnvannsborehull` Grunnvannsborehull (NGU, national groundwater and energy well database)
+- `ngu/seismiske-linjer-2d` Seismiske linjer, 2D (NGU)
+- `nogcc/well-data` Well Data including formation tops (NOGCC Data & Publications)
+- `nrcan/west-coast-marine-seismic-repository` West Coast Canadian National Marine Seismic Data Repository
+- `ns-energy/onshore-2d-seismic-navigation` Navigation data for 2D seismic lines, onshore Nova Scotia (NSDOE Open File Repor
+- `ns-energy/onshore-petroleum-well-log-database` Preliminary petroleum well log database, onshore Nova Scotia (NSDOE Open File Re
+- `ns-energy/onshore-petroleum-wells` Onshore Petroleum Wells (Nova Scotia)
+- `nsta/offshore-wellbores-top-holes` UKCS offshore wellbores top holes (ETRS89)
+- `ntgs/core-library` Northern Territory Core Library Catalogue
+- `nysdec/oil-and-gas-annual-production` Oil and Gas Annual Production: Beginning 2001
+- `nysdec/oil-gas-and-other-regulated-wells` Oil, Gas, & Other Regulated Wells: Beginning 1860
+- `ok-occ/oil-gas-data-files` Oklahoma Oil and Gas Data Files
+- `on-mnr/petroleum-wells` Petroleum wells (Ontario)
+- `opm/norne` Norne field simulation case (OPM data)
+- `pangaea/oman-drilling-cm1a-cm2b-geochemistry` Lithology, volatile, major and trace element composition of Holes CM1A and CM2B 
+- `petroci/virtual-data-room` PETROCI Virtual Data Room (Côte d'Ivoire open blocks)
+- `petrocom-gh/fields-production-data` Fields Production Data (Production Volume)
+- `pgi/cbdg-boreholes` Centralna Baza Danych Geologicznych – podsystem Otwory wiertnicze
+- `sgu/magnetfalt-detaljerad` Geofysiska flygmätningar, magnetfält (detaljerad)
+- `sintef/johansen` The Johansen Data Set
+- `sk-mer/drill-core` Drill Core (Saskatchewan PETROLEUM schema, GeoAtlas)
+- `sk-mer/drill-cuttings` Drill Cuttings (Saskatchewan PETROLEUM schema, GeoAtlas)
+- `sk-mer/non-vertical-wells` Non Vertical Wells (Saskatchewan PETROLEUM schema, GeoAtlas)
+- `sk-mer/vertical-wells` Vertical Wells (Saskatchewan PETROLEUM schema, GeoAtlas)
+- `sodir/faults-and-boundaries` Faults and boundaries (Norwegian Offshore Directorate)
+- `spw/donnees-geologiques-de-base` Données géologiques de base (sondages et affleurements)
+- `staatsolie/open-door-data-offering` Staatsolie GeoPortal Special Open-Door Data Offering (Suriname offshore)
+- `terranubis/blake-ridge-hydrates-3d` Blake Ridge Hydrates 3D (offshore South Carolina)
+- `terranubis/delft` Delft (onshore Netherlands)
+- `terranubis/force-ml-2020-ichthys-3d` FORCE ML Competition 2020, Ichthys 3D (prediction set)
+- `terranubis/laurentian-basin` Laurentian Basin, complete (North Atlantic, Canada)
+- `terranubis/nw-shelf-australia-poseidon-3d` NW Shelf Australia, Poseidon 3D (Browse Basin)
+- `terranubis/oga-mnsh` OGA Mid North Sea High
+- `terranubis/oga-rockall-trough` OGA Rockall Trough
+- `terranubis/penobscot` Penobscot (Scotian Shelf, offshore Nova Scotia)
+- `terranubis/usgs-beaufort-sea-2023` USGS Beaufort Sea, Arctic Alaska (2023 version)
+- `terranubis/usgs-central-alaska-2023` USGS Central Alaska (2023 version)
+- `tno/bro-geological-boreholes` BRO Geologisch booronderzoek (BHR-G)
+- `tx-rrc/full-wellbore` Full Wellbore (Railroad Commission of Texas)
+- `tx-rrc/production-data-query-dump` Production Data Query Dump (Railroad Commission of Texas)
+- `va-energy/gas-oil-wells` Gas & Oil Wells (Virginia Division of Gas and Oil)
+- `wa-demirs/2d-seismic-surveys` 2D Seismic surveys (DMIRS-034)
+- `wa-demirs/3d-seismic-survey-polygons` 3D Seismic survey polygons (DMIRS-035)
+- `wa-demirs/core-library-drill-holes` DMIRS Core Library Drill Holes (DMIRS-004)
+- `wa-dnr/geophysics-database` Geophysics Database (Washington Geological Survey, Digital Data Series 28)
+- `wa-dnr/geothermal-wells` Geothermal Wells (Washington State geothermal well database)
+- `wa-dnr/groundwater-chemistry` Groundwater Chemistry (Washington Geological Survey, Digital Data Series 32)
+- `wa-dnr/oil-gas-wells` Oil and Gas Wells (Washington Geological Survey, Digital Data Series 21)
+- `wa-dnr/shear-wave-database` Shear Wave Database (Washington Geological Survey, Digital Data Series 17)
+- `wogcc/wyde-wells` WOGCC Data Explorer (WYDE)
+- `wvges/pipeline-oil-and-gas-well-data` WVGES Oil and Gas Well Data ("Pipeline", scanned and digitized logs)
+
+## shape: 14
+
+## no place (listed without a mark): 42
+
