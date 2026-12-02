@@ -196,6 +196,19 @@ def cmd_ask(a: argparse.Namespace, opener=None) -> int:
     return 1 if ans["refused"] else 0
 
 
+def cmd_mcp(a: argparse.Namespace) -> int:
+    """E60: the ask engine as an MCP server over stdin and stdout, started by the person's MCP client. Network
+    only as `osd ask` (the tables' headers and the files they name, when --tables is a URL root)."""
+    import io
+
+    from . import mcp
+
+    stdin = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", newline="\n")
+    stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", newline="\n", write_through=True)
+    print(f"osd mcp: MCP {mcp.REVISION} over stdio, tables {a.tables}", file=sys.stderr)
+    return mcp.serve(stdin, stdout, a.tables)
+
+
 def cmd_tops_read(a: argparse.Namespace, get=None, today: str | None = None) -> int:
     """Network (E59): the named regulators' public stratigraphy tables, nothing else. Exit 1 when any read was
     refused; the committed reading of that country stays as it was."""
@@ -556,6 +569,11 @@ def main(argv: list[str] | None = None) -> int:
                     "published tables)")
     pa.add_argument("--json", action="store_true", help="the canonical ask/1 answer (or the candidates)")
     pa.set_defaults(fn=cmd_ask)
+    pmcp = sub.add_parser("mcp", help="network unless --tables is a directory: the ask tools as an MCP server over "
+                          "stdin/stdout, for an assistant on this machine (E60)")
+    pmcp.add_argument("--tables", default="https://opensubsurfacedata.org/data/tables/",
+                      help="a directory or a URL root holding wells.json, tops.json, units.json")
+    pmcp.set_defaults(fn=cmd_mcp)
     pt = sub.add_parser("tops", help="the committed stratigraphy readings (E59)")
     tsub = pt.add_subparsers(dest="tops_cmd", required=True)
     ptr = tsub.add_parser("read", help="network: read a country's public stratigraphy tables from its regulator "

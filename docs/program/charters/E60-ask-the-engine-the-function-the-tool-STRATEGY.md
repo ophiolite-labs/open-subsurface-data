@@ -306,3 +306,9 @@ Measured in slice 1 (`evidence/e60/timing.txt`): the test case cold from a local
 whole-country answer (US, 85,707 rows) is 1.6 s with answer validation. Validation runs the schema on the
 first 500 rows, and a later row runs it only when its shape is new (`check_answer`). Validating all 85,707
 rows through the schema took about 6 s.
+
+Measured in slice 2 (`evidence/e60/`): the server is 238 lines of standard library. The SDK's own client
+(2.3.0) connects over stdio, negotiates 2025-11-25, lists the six tools and gets 17 of 114 from the live
+tables (`mcp-sdk-client-live.txt`, with the wire session pasted). The mutations are 16 of 16 killed. Answer 4
+(the country sentence) is in inbox note 4: the engine is unchanged, and the `wells_in_area` tool description
+says that a country is its land outline.
