@@ -93,6 +93,20 @@ def period_instant(raw: str, bound: str, form: str = "iso") -> str | None:
     return when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _attrs(rule: dict, props: dict) -> dict:
+    """E63: the publisher's value of the rule's `group` attribute (what the catalogue counts by) and
+    the address of the feature's own file from its `file` attribute, verbatim; an empty value, or a
+    file address that is not http(s), is left out, never repaired."""
+    out = {}
+    g = props.get(rule.get("group") or "")
+    if g not in (None, ""):
+        out["group"] = str(g)
+    u = props.get(rule.get("file") or "")
+    if isinstance(u, str) and re.match(r"https?://", u):
+        out["file"] = u
+    return out
+
+
 def _period(rule: dict, props: dict) -> dict:
     """The feature's own start and end as the service states them (osd:period_*_raw, verbatim)
     and normalised (osd:period_*), from the rule's period_fields; a value the rule lists in
@@ -133,12 +147,12 @@ def _features(rec_input: dict, rule: dict, collections: list[dict]) -> list[dict
                 continue
             g = feat.get("geometry") or {}
             if not g.get("coordinates") and rule.get("unplaced") == "report":
-                out.append({"kind": _kind(rule, props), **_ident(rule, props), **_period(rule, props),
+                out.append({"kind": _kind(rule, props), **_ident(rule, props), **_attrs(rule, props), **_period(rule, props),
                             "geometry": None})
                 continue
             if g.get("type") not in GEOMETRY_TYPES or not g.get("coordinates"):
                 raise Refused(f"{rec_input['name']}: a feature has geometry {g.get('type')!r}")
-            out.append({"kind": _kind(rule, props), **_ident(rule, props), **_period(rule, props),
+            out.append({"kind": _kind(rule, props), **_ident(rule, props), **_attrs(rule, props), **_period(rule, props),
                         "geometry": split_antimeridian({"type": g["type"], "coordinates": map_positions(g["coordinates"], f)})})
     return out
 
@@ -245,7 +259,7 @@ def arcgis_out_fields(rule: dict, oid: str) -> str:
     """The fields a page asks for: the object id and every field the rule reads, in that order."""
     kind = rule.get("kind")
     names = [oid, rule.get("uwi"), rule.get("name"), kind.get("field") if isinstance(kind, dict) else None,
-             *(rule.get("period_fields") or {}).values(), *(rule.get("keep") or {})]
+             rule.get("group"), rule.get("file"), *(rule.get("period_fields") or {}).values(), *(rule.get("keep") or {})]
     return ",".join(dict.fromkeys(n for n in names if n))
 
 

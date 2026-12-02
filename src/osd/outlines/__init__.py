@@ -256,6 +256,15 @@ def derive(rec: dict, rules: dict, inputs_dir: Path = INPUTS_DIR) -> dict:
         raise Refused(f"{len(dup)} feature_id collisions, e.g. {dup[0]}")
     feats.sort(key=lambda f: f["properties"]["feature_id"])
     fc = {"type": "FeatureCollection", "licence": rec["licence"]["name"], "inputs": used, "features": feats}
+    if rules[rid].get("inside"):   # E63 (outline/4): what a feature is, the attribute and inputs counted
+        ins = rules[rid]["inside"]
+        counted = sorted(ins.get("inputs") or used)
+        if not set(counted) <= set(used):
+            raise Refused(f"inside counts inputs {counted}, the derivation used {sorted(used)}")
+        by = {rules[rid]["inputs"][n].get("group") for n in counted}
+        if len(by) != 1 or None in by:
+            raise Refused(f"inside needs one group attribute across the inputs, the rules name {sorted(map(str, by))}")
+        fc["inside"] = {"thing": str(ins["thing"]), "by": by.pop(), "inputs": counted}
     if unplaced:
         fc["unplaced"] = sorted(unplaced)  # GeoJSON foreign member: listed, no position to draw
     return fc
@@ -265,7 +274,7 @@ def write_outline(fc: dict, path: Path) -> None:
     """One feature per line: a rerun is a reviewable diff (OSD-D12)."""
     lines = [json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in fc["features"]]
     head = '{"type":"FeatureCollection",'
-    for k in ("licence", "inputs"):
+    for k in ("licence", "inputs", "inside"):
         if k in fc:
             head += json.dumps(k) + ":" + json.dumps(fc[k], ensure_ascii=False, separators=(",", ":")) + ",\n"
     if fc.get("unplaced"):
