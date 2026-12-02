@@ -1110,8 +1110,11 @@ def test_every_committed_outline_validates_under_the_frozen_outline_3_and_outlin
         fc = json.loads(p.read_text())
         if p.stat().st_size > 1_000_000:
             fc["features"] = fc["features"][:200]
-        if "inside" not in fc:   # written before E63: outline/3 as it was
-            assert not list(c3.iter_errors({k: x for k, x in fc.items() if k not in ("type", "features")})), p
+        if "inside" not in fc:   # outline/3 as it was, but for the day each input was read (outline/4)
+            members = {k: x for k, x in fc.items() if k not in ("type", "features")}
+            if "inputs" in members:
+                members["inputs"] = {n: {k: x for k, x in i.items() if k != "read"} for n, i in members["inputs"].items()}
+            assert not list(c3.iter_errors(members)), p
             assert not [e for f in fc["features"] for e in p3.iter_errors(f["properties"])], p
         assert not validate_outline_3(fc), p
 

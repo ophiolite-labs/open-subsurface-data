@@ -1,5 +1,5 @@
 {"type":"FeatureCollection","licence":"Creative Commons Reconocimiento 4.0 Internacional",
-"inputs":{"wells":{"url":"https://services1.arcgis.com/Og2nrTKe5bptW02d/arcgis/rest/services/Banco_de_Informaci%C3%B3n_Petrolera_Pozos/FeatureServer/0","sha256":"56215ed10190c06be57b7cd7029f22aee6bcfcd49f119c6eedfd4886d65ce560"}},
+"inputs":{"wells":{"url":"https://services1.arcgis.com/Og2nrTKe5bptW02d/arcgis/rest/services/Banco_de_Informaci%C3%B3n_Petrolera_Pozos/FeatureServer/0","sha256":"56215ed10190c06be57b7cd7029f22aee6bcfcd49f119c6eedfd4886d65ce560","read":"2026-12-02"}},
 "features":[
 {"type":"Feature","properties":{"record_id":"sgc/banco-informacion-petrolera-pozos","kind":"wellbore","name":"PALAGUA-289","approximate":false,"source":"register-arcgis (wells)","publisher_id":"1","uwi":"PALA0289","feature_id":"sgc/banco-informacion-petrolera-pozos#1","input":"wells"},"geometry":{"type":"Point","coordinates":[-74.514999,6.102098]}},
 {"type":"Feature","properties":{"record_id":"sgc/banco-informacion-petrolera-pozos","kind":"wellbore","name":"AURORA-2","approximate":false,"source":"register-arcgis (wells)","publisher_id":"10","uwi":"AURO0002","feature_id":"sgc/banco-informacion-petrolera-pozos#10","input":"wells"},"geometry":{"type":"Point","coordinates":[-75.310481,3.033963]}},
