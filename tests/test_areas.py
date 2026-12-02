@@ -181,6 +181,41 @@ def test_bbox_middle_only_without_an_outline():
     assert areas.bbox_middle([170, 0, -170, 2]) == (180, 1)
 
 
+def _with_licences(tmp_path: Path) -> Path:
+    """The fixture areas and one licence file: P1 holds the register's well (5, 7); P3 holds only the
+    middle (6, 7) of fixture/boxed's bbox [4, 6, 8, 8], a record with no outline."""
+    d = tmp_path / "areas"
+    shutil.copytree(FIX / "areas", d)
+    (d / "licence").mkdir()
+    doc = json.loads((FIX / "licence" / "xa.geojson").read_text())
+    doc["features"].append({"type": "Feature", "properties": {"area_id": "XA:P3", "name": "P3", "country": "XA",
+                            "blocks": ["9/1"]}, "geometry": {"type": "Polygon", "coordinates": [
+                            [[5.8, 6.8], [6.2, 6.8], [6.2, 7.2], [5.8, 7.2], [5.8, 6.8]]]}})
+    (d / "licence" / "xa.geojson").write_text(json.dumps(doc))
+    return d
+
+
+def test_box_middle_names_no_licence_and_no_block_but_still_its_country(tmp_path):
+    """H7: a licence or a block is named only from a shape of the record's own, never from its box middle."""
+    recs = {r["id"]: r for r in json.loads((_build(tmp_path, _with_licences(tmp_path)) / "records.json").read_text())["records"]}
+    assert recs["fixture/boxed"]["areas"] == {"country": ["XA"], "province": ["XA-N"], "basin": ["usgs-1001"], "licence": []}
+    assert "blocks" not in recs["fixture/boxed"]
+
+
+def test_outline_feature_inside_a_licence_still_names_it(tmp_path):
+    recs = {r["id"]: r for r in json.loads((_build(tmp_path, _with_licences(tmp_path)) / "records.json").read_text())["records"]}
+    assert recs["fixture/register"]["areas"]["licence"] == ["XA:P1"]
+    assert recs["fixture/register"]["blocks"] == ["7/9", "7/12"]
+
+
+def test_the_count_rule_is_in_the_cache_name():
+    """A cache written under the old rule (licences from a box middle) is never read again (H7)."""
+    assert areas.COUNT_RULE == "e46-count-2"
+    assert areas.record_shapes({"region": {"bbox": [16, 5, 18, 9]}}, None).boxed
+    assert not areas.record_shapes({"region": {"bbox": [16, 5, 18, 9]}},
+                                   {"features": [{"geometry": {"type": "Point", "coordinates": [1, 1]}}]}).boxed
+
+
 def _area_dir(tmp_path: Path, mutate) -> Path:
     d = tmp_path / "areas"
     shutil.copytree(FIX / "areas", d)
