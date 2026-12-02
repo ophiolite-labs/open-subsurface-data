@@ -80,3 +80,18 @@ controller, write the numbers and continue on the default "faint marks drawn aft
 `tests/site/**` (not `speed.test.mjs` beyond an address), `tools/shot.mjs` (selectors it moves),
 `docs/program/evidence/e56/**`, `changes/**` (new files). E55 is closed by this charter's opening;
 the owner's corrections to E55's wording come to this lane while it is open.
+
+## Amendment, 2 Dec 2026 (afternoon; owner's Paper comments and the Dots boards)
+
+- *Slice 0, before slice 1, its own pull request* (owner, Paper threads c-9y3bqe and c-wan843, in
+  `~/.local/share/osd-program/inbox/findings-2026-12-02-owner-paper-afternoon.md`): (a) the highlight
+  of an opened dataset's shapes is thinner: survey outlines about 1.5 (from 3.5), other highlighted
+  lines at most 2.5, the colour and fill carry the highlight; before and after screenshots of the
+  NLOG row opened at the same view. (b) The Names switch (Datasets / Wells / Licences) leaves the
+  map: the outline thumbnails are enough; names show by default where they fit (areas with their
+  outline kind, datasets, wells at their zooms). `n=`, `nd=`, `nw=` in old addresses are accepted
+  without error and change nothing a visitor would miss (stated per switch in the pull request).
+- *Design 4's key is the first form of one strip.* E64 (Dots) makes it the strip that also counts
+  the view: build the key as a strip element that E64 extends, not as a separate box.
+- After slice 2 the lane continues with E64 in the same files.
+
