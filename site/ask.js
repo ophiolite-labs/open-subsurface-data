@@ -301,4 +301,122 @@
     return answer(q, await load(root, NEEDS[q.ask], onFile), withhold);
   }
   window.osdAskEngine = { ask, answer, load, parseAddress, address, canonical, AskError, QuestionError, TablesError };
+
+  // ---- the panel: the answer in the list's place, its wells marked on the map ----
+  const host = window.osdAskHost;
+  if (!host) return;
+  const TABLES_AT = 'data/tables/', SITE_LINK = location.origin + location.pathname;
+  const esc = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const size = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' kB' : n + ' bytes';
+  const shell = v => /^[A-Za-z0-9_:/.@%+=-]+$/.test(v) ? v : `'${v.replace(/'/g, `'\\''`)}'`;
+  const CSS = `#side.asking > #list, #side.asking > #detail, #side.asking > #filters, #side.asking > #area-chip { display: none !important; }
+#side.asking #count, #side.asking #filters-btn-sheet { visibility: hidden; }
+#ask { flex: 1; overflow: auto; min-height: 0; padding: 14px 24px 32px; }
+#ask .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ask h2 { font: 700 20px/1.3 var(--title); margin: 4px 0; }
+#ask .close { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; cursor: pointer; }
+#ask .q { color: var(--muted); margin: 4px 0 12px; }
+#ask .state { padding: 10px 12px; background: var(--soft); border-radius: 8px; font-size: 14px; }
+#ask .state.bad { background: #fdecec; color: #8a1f1f; }
+#ask .sentence { font-size: 16px; font-weight: 500; margin: 8px 0; }
+#ask .depth { color: var(--muted); font-size: 13px; }
+#ask table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0 4px; }
+#ask th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; position: sticky; top: -14px; background: var(--bg); }
+#ask th, #ask td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+#ask td.tops { color: var(--muted); } #ask td:first-child, #ask td:last-child { white-space: nowrap; } #ask td.src { overflow-wrap: normal; }
+@media (min-width: 721px) and (hover: hover) { #side.asking #sheet-head { display: none; } }
+#ask section { padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--line); font-size: 13px; }
+#ask h3 { margin: 0 0 6px; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+#ask ul { margin: 0; padding-left: 18px; } #ask .link { display: flex; gap: 6px; }
+#ask .link input { flex: 1; min-width: 0; font: 12px ui-monospace, monospace; padding: 6px; border: 1px solid var(--line); border-radius: 6px; }
+#ask .link button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 10px; font: inherit; cursor: pointer; }
+#ask pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--soft); padding: 8px; border-radius: 6px; margin: 0; font-size: 12px; }`;
+  let shown = '', panel = null, run = 0;
+  const side = document.getElementById('side');
+  function close() {
+    run++; shown = '';
+    if (panel) { panel.remove(); panel = null; }
+    side.classList.remove('asking');
+    host.map.then(m => { if (m.getLayer('ask-wells')) m.removeLayer('ask-wells'); if (m.getSource('ask')) m.removeSource('ask'); });
+  }
+  // The question in words, with the tables' names once they are read (the ids before).
+  function words(q, s) {
+    const area = () => { const n = s && (s.areaNames()[q.area_kind] || {})[q.area]; return `${q.area_kind} ${n ? `${n} (${q.area})` : q.area}`; };
+    const unit = () => { const u = s && s.units().get(q.publisher + '\0' + q.unit), p = s && s.publishers().get(q.publisher);
+      return u ? `${u[s.t.units.at.name]} (${p ? p.name : q.publisher}, unit ${q.unit})` : `unit ${q.unit} of ${q.publisher}`; };
+    const which = q.count_only ? 'How many wells' : 'Which wells';
+    if (q.ask === 'wells_in_area') return `${which} lie in ${area()}?`;
+    if (q.ask === 'wells_reached_unit') return `${which} have a published top of ${unit()}?`;
+    if (q.ask === 'wells_in_area_reached_unit') return `${which} in ${area()} have a published top of ${unit()}?`;
+    const w = s && s.wells().get(q.well), nm = w ? (w[1] || w[2]) + ` (${q.well})` : q.well;
+    return q.count_only ? `How many published tops has ${nm}?` : `Which units did ${nm} meet, by its published tops?`;
+  }
+  const cli = q => ['osd ask', q.ask, ...ORDER[q.ask].filter(a => a !== 'count_only').map(a => `--${a.replace('_', '-')} ${shell(q[a])}`), ...(q.count_only ? ['--count-only'] : [])].join(' ');
+  function sourceLink(id) {
+    const listed = window.osdShop && window.osdShop.records().some(r => r.id === id);
+    if (!listed) return esc(id).replace(/\//g, '/<wbr>');
+    const p = new URLSearchParams(host.split().page); p.set('sel', id);
+    return `<a href="#${esc(p.toString().replace(/%2F/g, '/'))}">${esc(id).replace(/\//g, '/<wbr>')}</a>`;
+  }
+  const dep = (v, u) => v === null ? 'not stated' : `${pyNum(v)} ${u === 'not stated' ? '' : u}`.trim();
+  const pyNum = v => v instanceof PyFloat ? pyFloat(v.v) : String(v);
+  function rowsHtml(a) {
+    if (!a.rows.length) return '';
+    if (a.question.ask === 'units_met_by_well')
+      return `<table><thead><tr><th>Unit</th><th>Level</th><th>Top</th><th>Bottom</th><th>Source</th><th>Licence</th><th>Read</th></tr></thead><tbody>${a.rows.map(r =>
+        `<tr><td>${esc(r.unit_name)} <span class="id">(${esc(r.publisher)} ${esc(r.unit)})</span></td><td>${esc(r.level)}</td><td>${esc(dep(r.top, r.length_unit))}</td><td>${esc(dep(r.bottom, r.length_unit))}</td><td class="src">${sourceLink(r.source)}</td><td>${esc(r.licence)}</td><td>${esc(r.read)}</td></tr>`).join('')}</tbody></table>`;
+    const tops = a.rows.some(r => r.tops.length);
+    return `<table><thead><tr><th>Well</th><th title="The publisher's identifier">Id</th>${tops ? '<th>Top</th>' : ''}<th>Source</th><th>Licence</th><th>Read</th></tr></thead><tbody>${a.rows.map(r =>
+      `<tr data-well="${esc(r.well)}"><td>${esc(r.name)}</td><td>${esc(r.publisher_id)}</td>${tops ? `<td class="tops">${r.tops.map(t => esc(`${t.unit_name} ${dep(t.top, t.length_unit)}`)).join('<br>')}</td>` : ''}<td class="src">${sourceLink(r.source)}</td><td>${esc(r.licence)}</td><td>${esc(r.read)}</td></tr>`).join('')}</tbody></table>`;
+  }
+  async function mark(points, fit) {
+    const m = await host.map;
+    const data = { type: 'FeatureCollection', features: points.map(([lon, lat, well]) => ({ type: 'Feature', properties: { well }, geometry: { type: 'Point', coordinates: [lon, lat] } })) };
+    if (m.getSource('ask')) m.getSource('ask').setData(data);
+    else {
+      m.addSource('ask', { type: 'geojson', data });
+      m.addLayer({ id: 'ask-wells', type: 'circle', source: 'ask', paint: { 'circle-radius': 6, 'circle-color': '#d1006f', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
+    }
+    if (fit && points.length) {
+      const b = points.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
+      m.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 60, maxZoom: 10, duration: 0 });
+    }
+  }
+  async function show(addr, fit) {
+    if (!addr) { close(); return; }
+    if (addr === shown) return;
+    const me = ++run; shown = addr;
+    if (!document.getElementById('ask-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'ask-css', textContent: CSS }));
+    if (!panel) { panel = Object.assign(document.createElement('section'), { id: 'ask' }); panel.setAttribute('aria-label', 'Answer'); side.insertBefore(panel, document.getElementById('list')); }
+    side.classList.add('asking');
+    panel.innerHTML = `<div class="head"><h2>Answer</h2><button type="button" class="close">Close</button></div><p class="q"></p><p class="state" aria-live="polite">Reading the question…</p><div class="out"></div>`;
+    panel.querySelector('.close').onclick = () => { location.hash = host.split().page; };
+    const stateEl = panel.querySelector('.state'), say = (t, bad) => { stateEl.textContent = t; stateEl.classList.toggle('bad', !!bad); };
+    let q, s;
+    try { q = parseAddress(addr); } catch (e) { say(e.message, true); panel.querySelector('.q').textContent = 'The address does not name an ask/1 question.'; return; }
+    panel.querySelector('.q').textContent = words(q);
+    try {
+      s = await load(TABLES_AT, NEEDS[q.ask], (file, total, got) => {
+        if (me !== run) return;
+        if (file) say(`Fetching ${file}${total ? ` (${size(total)})` : ''}…`);
+        else say(`Fetching the tables: ${size(got)} of ${size(total)}…`);
+      });
+    } catch (e) { if (me === run) say(e instanceof TablesError ? `The tables could not be used: ${e.message}. Nothing is shown from them.` : `The tables could not be read: ${e.message}`, true); return; }
+    if (me !== run) return;
+    const a = answer(q, s);
+    panel.querySelector('.q').textContent = words(q, s);
+    stateEl.remove();
+    const all = q.count_only && !a.refused ? answer({ ...q, count_only: false }, s) : a;
+    const points = q.ask === 'units_met_by_well' ? (a.refused ? [] : [[+s.wells().get(q.well)[3], +s.wells().get(q.well)[4], q.well]]) : all.rows.map(r => [+r.lon, +r.lat, r.well]);
+    const link = SITE_LINK + '#' + a.address;
+    panel.querySelector('.out').innerHTML = `<p class="sentence">${esc(a.sentence)}</p>${a.depth ? `<p class="depth">${esc(a.depth)}</p>` : ''}
+      <div class="rows">${rowsHtml(a)}</div>
+      <section class="from"><h3>Answered from</h3><ul>${a.tables.map(t => `<li>${esc(t.table)}, built ${esc(t.built)}; sources read: ${t.sources.map(x => `${esc(x.source)} (${esc(x.read)})`).join(', ')}</li>`).join('')}</ul></section>
+      <section><h3>This answer's link</h3><div class="link"><input readonly value="${esc(link)}" aria-label="This answer's link"><button type="button" class="copy">Copy</button></div></section>
+      <section class="self"><h3>Ask it yourself</h3><pre><code>${esc(cli(q))}</code></pre></section>`;
+    panel.querySelector('.copy').onclick = e => { navigator.clipboard && navigator.clipboard.writeText(link).then(() => { e.target.textContent = 'Copied'; }, () => {}); panel.querySelector('.link input').select(); };
+    mark(points, fit);
+    try { performance.mark('osd:ask'); } catch (e) { /* an old browser: no mark */ }
+  }
+  window.osdAsk = { show, close };
 })();

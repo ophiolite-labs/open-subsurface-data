@@ -22,9 +22,20 @@
   // E50: records.json and the countries' area index are asked for at once, beside files.txt and the tile
   // headers, not one after the other (index.html preloads them while maplibre-gl.js downloads). E51 J13:
   // the index of the kind the hash draws is asked for with them; other kinds' when chosen.
+  // E61: an ask/1 question in the address is the run from ask= to its count_only= (every ask/1 order ends
+  // there); the page's own keys are the rest. With one, ask.js (a module of its own) shows the answer.
+  const splitHash = () => { const h = location.hash.slice(1), p = h.split('&'), i = p.findIndex(x => x.startsWith('ask='));
+    if (i < 0) return { ask: '', page: h };
+    let j = p.findIndex((x, k) => k > i && x.startsWith('count_only=')); if (j < 0) j = p.length - 1;
+    return { ask: p.slice(i, j + 1).join('&'), page: [...p.slice(0, i), ...p.slice(j + 1)].join('&') }; };
+  const pageHash = () => new URLSearchParams(splitHash().page);
+  let mapIs; window.osdAskHost = { split: splitHash, map: new Promise(r => mapIs = r) };
+  const askNow = () => { const a = splitHash().ask, fit = !pageHash().has('map');
+    if (window.osdAsk) window.osdAsk.show(a, fit);
+    else if (a) document.body.append(Object.assign(document.createElement('script'), { src: 'ask.js?v=e61a', onload: () => window.osdAsk.show(splitHash().ask, fit) })); };
   const builtP = fetch('data/records.json').then(r => r.json()).then(j => { mark('records'); return j; });
   const indexOf = k => fetch(`data/areas-${k}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
-  const firstKinds = [...new Set(['country', new URLSearchParams(location.hash.slice(1)).get('o') || 'country'])]
+  const firstKinds = [...new Set(['country', pageHash().get('o') || 'country'])]
     .filter(k => /^(country|province|basin|licence)$/.test(k));
   const indexP = Object.fromEntries(firstKinds.map(k => [k, indexOf(k)]));
   builtP.catch(() => {}); // awaited below, where a failure still stops the page
@@ -33,7 +44,7 @@
   // E55 (points 6, 7): licences are drawn when the address names no outline, so their index is asked for
   // as soon as files.txt says the build has it (countries' index is read to place the datasets that
   // state only a country; countries are never drawn).
-  if (!new URLSearchParams(location.hash.slice(1)).get('o') && has('areas-licence.json')) indexP.licence = indexOf('licence');
+  if (!pageHash().get('o') && has('areas-licence.json')) indexP.licence = indexOf('licence');
   const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
   // E50: a return visit can hold a stale byte range whose ETag the host no longer gives (GitHub
   // Pages' ETag for one file differs between its servers); the range then comes back as the whole
@@ -120,7 +131,7 @@
   const OUTLINES = ['licence', 'basin', 'province'].filter(k => KINDS.includes(k));
   const DEFAULT_KIND = OUTLINES[0] || null;
   const kindOf = o => OUTLINES.includes(o) ? o : o === 'country' || o === 'none' ? null : DEFAULT_KIND;
-  const hashKind = () => kindOf(new URLSearchParams(location.hash.slice(1)).get('o'));
+  const hashKind = () => kindOf(pageHash().get('o'));
   await Promise.all([...new Set(['country', hashKind()])].filter(k => KINDS.includes(k)).map(loadKind));
   const areasOf = k => (index.kinds[k] || { areas: [] }).areas;
   // The credits of the sources whose areas are drawn; licences also name the regulator and the date of the
@@ -222,7 +233,7 @@
   const state = { q: '', kinds: new Set(), words: new Set(), gone: null, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
     kind: DEFAULT_KIND, area: null, names: true, dnames: true, wnames: true, globe: false };
   function readHash() {
-    const h = new URLSearchParams(location.hash.slice(1));
+    const h = pageHash();
     state.q = (h.get('q') || '').trim().toLowerCase();
     state.kinds = new Set((h.get('k') || '').split(',').filter(Boolean));
     // E56: the word chips (g); an old l=L2 (or 2, or higher) presses Download, l=L0 and l=L1 are read past.
@@ -263,7 +274,7 @@
       const c = map.getCenter();
       h.set('map', `${map.getZoom().toFixed(2)}/${c.lat.toFixed(4)}/${c.lng.toFixed(4)}`);
     }
-    const s = h.toString().replace(/%2F/g, '/').replace(/%2C/g, ',');
+    const s = [splitHash().ask, h.toString().replace(/%2F/g, '/').replace(/%2C/g, ',')].filter(Boolean).join('&');
     if (s !== location.hash.slice(1)) history.replaceState(null, '', s ? '#' + s : location.pathname + location.search);
   }
 
@@ -297,6 +308,7 @@
 
   // ---- The map
   const view = readHash();
+  askNow();
   let map = null, mapReady = false, listOn = false;   // E55 slice E: the list is drawn before the map's style is read
   map = new maplibregl.Map({ container: 'map', style: BASEMAP, center: view ? view.center : [6, 56], zoom: view ? view.zoom : 3.3,
     attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0,
@@ -663,7 +675,7 @@
       at.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button')) asked = true; }, true);
       fold(); new MutationObserver(fold).observe(at, { attributes: true, attributeFilter: ['class'] });
     }
-    mapReady = true;
+    mapReady = true; mapIs(map);
     applyFilters();
     if (state.area) { selectArea(); if (!view) fitArea(); }
     if (state.sel) highlight(state.sel);
@@ -1266,6 +1278,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
 
   // A pasted or edited hash in the same tab applies too.
   window.addEventListener('hashchange', async () => {
+    askNow();
     await loadKind(hashKind());
     const was = { kind: state.kind, globe: state.globe };
     const v = readHash(); syncControls(); syncMapControls(); renderGone();
