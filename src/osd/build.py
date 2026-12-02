@@ -36,7 +36,7 @@ Outputs (build/catalog/):
                    shop reads the countries' at its first load and another kind's when it is chosen (E51 J13)
   areas-<kind>.geojson the geometry of those areas only (area/1 #/$defs/drawn); areas.pmtiles the same,
                    one layer per kind, z0-8, when tippecanoe is installed
-  tables/         wells.csv.gz and wells.json, the wells table (wells/1, osd.tables, E58): not read by the page
+  tables/         wells, tops and units: .csv.gz and .json each (wells/1, tops/1, units/1, osd.tables, E58, E59): not read by the page
   starters/       each published pack document and its fidelity record, byte for byte (the pack
                    manifest's two documents, osd manifest --starter)
 """
@@ -111,10 +111,13 @@ def build(out_dir: Path = paths.CATALOG_DIR, vdir: Path = paths.VERIFICATION_DIR
           now: datetime | None = None, mirror_dir: Path = mirror.MIRROR_DIR,
           records_dir: Path = paths.RECORDS_DIR, source_commit: str | None = FROM_ENVIRONMENT,
           verification_commit: str | None = FROM_ENVIRONMENT, starters_dir: Path = starters.STARTERS_DIR,
-          areas_dir: Path | None = None, outlines_dir: Path = paths.OUTLINES_DIR) -> dict:
+          areas_dir: Path | None = None, outlines_dir: Path = paths.OUTLINES_DIR,
+          tops_dir: Path | None = None) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     if areas_dir is None:   # E46: the committed areas go with the committed records; another record set has none
         areas_dir = paths.AREAS_DIR if Path(records_dir) == paths.RECORDS_DIR else out_dir / "no-areas"
+    if tops_dir is None:    # E59: the same for the committed stratigraphy readings
+        tops_dir = paths.ROOT / "tops" if Path(records_dir) == paths.RECORDS_DIR else out_dir / "no-tops"
     recs = load_records(records_dir)
     records_out = []
     reasons = {}
@@ -157,7 +160,8 @@ def build(out_dir: Path = paths.CATALOG_DIR, vdir: Path = paths.VERIFICATION_DIR
         "built_at": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "records_digest": records_digest(records_out),
     }
-    tables.write_wells(out_dir, recs, catalog["built_at"][:10], outlines_dir, areas_dir, cache_dir=paths.BUILD_DIR / "areas-cache" if areas_dir == paths.AREAS_DIR else None)   # E58: tables/wells.*, when every well outline records its day read
+    wells = tables.write_wells(out_dir, recs, catalog["built_at"][:10], outlines_dir, areas_dir, cache_dir=paths.BUILD_DIR / "areas-cache" if areas_dir == paths.AREAS_DIR else None)   # E58: tables/wells.*, when every well outline records its day read
+    tables.write_tops(out_dir, recs, catalog["built_at"][:10], tops_dir, outlines_dir, wells_written=wells is not None)   # E59: tables/tops.*, units.* from the committed readings
     (out_dir / "records.json").write_text(json.dumps(
         {"tool_version": __version__, "count": len(records_out), "catalog": catalog, "records": records_out,
          "reasons": reasons},

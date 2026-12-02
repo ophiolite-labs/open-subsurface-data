@@ -60,7 +60,7 @@ Charter `E59-norways-tops-on-a-schedule.md`; contracts `schema/tops.schema.json`
   bottom: m, not stated, not stated; quoted with address and day) and `row_is`. Nothing Sodir-specific sits
   elsewhere (charter design 8).
 - **`read_to_file(cc, get, today, tops_dir) -> summary`.** It fetches the two tables with `get` (injected in
-  tests; in the product `areas.http_get` with the generic client name, robots obeyed, one request at a time) and
+  tests; in the product `tops.http_get`, the areas client with the generic client name, robots obeyed and recorded, one request at a time: F3) and
   parses them with `csv` from text (`utf-8-sig`, never executed). Then it applies the guards (charter design 4),
   each refusing with a sentence that names the file:
   - an empty body or no data row;
@@ -196,17 +196,45 @@ Evidence in `docs/program/evidence/e59/`:
 
 ## 6. Pull requests (squash each)
 
-1. **The reader, tables and build line**, with the first real reading committed and its evidence: strategy,
-   review, `tops.py`, `tables.py`, `cli.py`, `build.py`, `tops/no/**`, tests, fixtures, evidence, and the
-   `changes/` file (the tables are published at the next build).
-2. **The workflow and the network sentence**: `tops.yml`, AGENTS.md and CLAUDE.md, and the workflow tests. The
-   title names the sentence. This is a second pull request, so that the one network sentence is reviewed on its
-   own.
-
-The CLI command already reaches the network in PR 1, so PR 1 also carries the sentence. PR 1 thus carries the
-sentence and the CLI; PR 2 carries only the workflow and its tests. The title of PR 1 names the network
-sentence.
+1. **PR 1, the reader, the tables, the build line and the network sentence.** Strategy and review, `tops.py`,
+   `tables.py`, `cli.py`, `build.py`, `tops/no/**` (the first real reading), tests, fixtures, evidence, the
+   `changes/` file, and the AGENTS.md / CLAUDE.md sentence. `osd tops read` reaches the network from this pull
+   request on, so the sentence comes with it, and the title names it.
+2. **PR 2, the workflow.** `.github/workflows/tops.yml` and its tests, nothing else.
 
 ## 7. Codex round (one), dispositions
 
-(after the round)
+Review `E59-norways-tops-on-a-schedule-CODEX-REVIEW.log`, verdict REWORK, six findings.
+
+- **F1 (the count "in the header" vs tops/1): taken as a decision for the supervisor.** Inbox note 1 names it.
+  The default I continue on: the row is not written; the count is in the build's notice, the evidence and the
+  summary. The schema stays as it is (brief). If the count belongs in the header, that is a tops/2 for a later
+  lane.
+- **F2 (transport failures): taken.** Every failure of the read becomes a refusal with its sentence. That covers
+  no answer, a final 5xx, a 4xx, robots refusing (`layers.Incomplete` from the client), text that is not UTF-8
+  and CSV that does not parse. A refusal writes nothing and the CLI writes the issue text. There is a test per
+  failure.
+- **F3 (robots as found): taken.** `tops.http_get()` is the areas client, built with an opener that records each
+  robots.txt answer: the address and the status (200 with its sha256, or the HTTP status, or no answer). The
+  `get` it returns carries that record, and `read_to_file` writes it to `reading.json` `robots`. Only
+  `osd tops read` builds it. The client name stays the generic `areas-reader/1` (robots rules are evaluated for
+  that token). The first real reading is taken once with this code; the trial read before it is replaced.
+- **F4 (cycles in the hierarchy): taken.** `references()` refuses a parent cycle per publisher, both a self
+  parent and a longer ring, and there are tests for both. `hierarchy` is true only when the overview names a
+  parent column, and is written only after the check.
+- **F5 (header mapping): taken.** Both headers get every member from three places:
+
+  | header member | taken from |
+  |---|---|
+  | `source`, `publisher` | `reading.json` |
+  | `publisher_name`, `licence` | the catalogue record (`publisher.name`; spdx, else name) |
+  | `licences{}` | the record's licence: name, url or null, statement or null |
+  | `row_is` | the reader's rules |
+  | `inputs[]` | `reading.json` (url, sha256 of the bytes served, `read`): the wellbore table for tops, the overview for units |
+  | `rows` | the rows written |
+  | `depth_words` (tops) | the rules, Sodir's quoted words with address and day |
+  | `hierarchy` (units) | section 2 above |
+
+  The golden test validates both headers whole and compares them with the goldens.
+- **F6 (the split contradicted itself): taken.** Section 6 is rewritten: the sentence goes in PR 1, and PR 2 is
+  the workflow only.
