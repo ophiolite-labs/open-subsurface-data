@@ -641,7 +641,8 @@
         setArea(id === state.area ? null : id, true);
       });
     }
-    for (const l of CLICKABLE) map.on('click', l, e => l === 'wells' || !map.queryRenderedFeatures(e.point, { layers: l === 'regions-hit' ? ['wells-cluster', 'boxes'] : ['wells-cluster'] }).length && openRow(e.features[0].properties.record_id));   // a circle's card wins (E64), a ring over a box's edge
+    for (const l of CLICKABLE) map.on('click', l, e => { if (l === 'wells' || map.queryRenderedFeatures(e.point, { layers: l === 'regions-hit' ? ['wells-cluster', 'boxes'] : ['wells-cluster'] }).length) return;
+      openRow(e.features[0].properties.record_id); shapeCard(e.features[0], e.lngLat); });   // a circle's card wins (E64), a ring over a box's edge
     map.on('click', 'wells-cluster', e => wellCard(e.features[0]));
     for (const l of [...CLICKABLE, 'wells-cluster', ...(KINDS.length ? ['areas-fill'] : [])]) {
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
@@ -973,6 +974,21 @@
     el.querySelector('.zoom').onclick = () => { card.remove(); map.easeTo({ center: at, zoom: Math.min(Math.floor(map.getZoom()) + 2, CLUSTER_BELOW_ZOOM) }); };
   }
 
+  // E64 slice 5: a shape whose catalogue entry reads the publisher's attributes (E63: group, file) is named in
+  // the publisher's words, and its own file linked, in a card where it was clicked; its row opens as before.
+  function shapeCard(f, at) {
+    const p = f.properties, r = byId[p.record_id], by = r && r.inside && r.inside.by;
+    if (!r || !p.name || !(p.group || p.file)) return;
+    if (card) card.remove();
+    card = new maplibregl.Popup({ className: 'osd-card shape', maxWidth: '300px' }).setLngLat(at).setHTML(`<h3>${esc(p.name)}</h3>
+      ${p.group ? `<p class="group">${by ? `${esc(by)}: ` : ''}${esc(p.group)}</p>` : ''}
+      ${p.file ? `<p class="file"><a href="${esc(p.file)}" target="_blank" rel="noopener">Its file, at the publisher ↗</a></p>` : ''}
+      <p class="of">${esc(r.title)}</p>`).addTo(map);
+  }
+  // "Inside" (E63, records.json inside): what the dataset's shapes are, counted, in the publisher's groups.
+  const insideOf = n => `${n.total.toLocaleString('en')} ${esc(n.thing)}` + Object.entries(n.counts || {}).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .map(([g, k]) => `, ${k.toLocaleString('en')} ${esc(g.toLowerCase())}`).join('');
+
   // ---- The detail: today's panel as plain sections
   const day = s => new Date(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   function openRow(id) {
@@ -1005,6 +1021,7 @@
         <tr class="when"><th scope="row">When</th><td>${when}</td></tr>
         <tr class="get"><th scope="row">Get it</th><td>${getLink(r, true)}${wordOf(r) === 'download' ? `<span class="also">or at <a href="${esc(r.origin.url)}" target="_blank" rel="noopener" title="${esc(acc.line)}">the publisher's page</a></span>` : ''}</td></tr>
         <tr class="licence"><th scope="row">Licence</th><td>${esc(l.name)}${l.spdx && l.spdx !== l.name ? ` (${esc(l.spdx)})` : ''}<span class="terms">attribution ${esc(l.attribution)}, redistribution ${esc(l.redistribution)}</span></td></tr>
+        ${r.inside ? `<tr class="inside"><th scope="row">Inside</th><td>${insideOf(r.inside)}</td></tr>` : ''}
         <tr class="holds"><th scope="row">Holds</th><td><ul>${r.kinds.map(k => `<li data-kind="${esc(k)}">${esc(kindName(k))}</li>`).join('')}</ul>${region ? `<span class="where">${esc(region)}</span>` : ''}</td></tr>
       </tbody></table>
       ${hasStarter(r) ? '<section class="starter"><h3>Starter project</h3><p class="hint">…</p></section>' : ''}
@@ -1265,7 +1282,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   });
 
   // For the site test and the console; not an API.
-  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, markOf, records: () => records, words: { ...GET, known: KNOWN } };
+  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, markOf, open: openRow, records: () => records, words: { ...GET, known: KNOWN } };
 
   syncControls(); renderGone();
   listOn = true;
