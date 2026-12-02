@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-subsurface-data.org/schema/tops/1",
+  "title": "Open Subsurface Data formation tops table row, version 1",
+  "description": "One published top of one unit in one well, as the publisher gives it. A (well, unit) pair may repeat: a publisher may give several tops of one unit in one well (Sodir: intercalation; a unit drilled from below). Depth measure and reference are carried per depth as the publisher's words state them, or 'not stated'. Table file and header: `tops.json` ($defs/header).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "well",
+    "publisher",
+    "unit",
+    "unit_name",
+    "level",
+    "top",
+    "bottom",
+    "length_unit",
+    "top_measure",
+    "top_reference",
+    "bottom_measure",
+    "bottom_reference",
+    "source",
+    "licence",
+    "read"
+  ],
+  "properties": {
+    "well": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*#.+$",
+      "description": "wells/1 `well`."
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "The publisher whose unit names the row uses (units/1 `publisher`)."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The publisher's unit identifier, verbatim (Sodir: lsuNpdidLithoStrat)."
+    },
+    "unit_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The publisher's unit name, verbatim (Sodir: lsuName)."
+    },
+    "level": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The publisher's rank word, verbatim (Sodir: GROUP, SUBGROUP, FORMATION, MEMBER)."
+    },
+    "top": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "bottom": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "length_unit": {
+      "enum": [
+        "m",
+        "ft",
+        "not stated"
+      ]
+    },
+    "top_measure": {
+      "enum": [
+        "measured depth",
+        "true vertical depth",
+        "true vertical depth subsea",
+        "not stated"
+      ],
+      "description": "As the publisher's words state it, else 'not stated'. Never inferred from the numbers."
+    },
+    "top_reference": {
+      "enum": [
+        "kelly bushing",
+        "rotary table",
+        "drill floor",
+        "mean sea level",
+        "ground level",
+        "sea floor",
+        "not stated"
+      ],
+      "description": "As the publisher's words state it, else 'not stated'."
+    },
+    "bottom_measure": {
+      "enum": [
+        "measured depth",
+        "true vertical depth",
+        "true vertical depth subsea",
+        "not stated"
+      ],
+      "description": "As the publisher's words state it, else 'not stated'. Never inferred from the numbers."
+    },
+    "bottom_reference": {
+      "enum": [
+        "kelly bushing",
+        "rotary table",
+        "drill floor",
+        "mean sea level",
+        "ground level",
+        "sea floor",
+        "not stated"
+      ],
+      "description": "As the publisher's words state it, else 'not stated'."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "The dataset (catalogue record id) the row was read from."
+    },
+    "licence": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The terms of the row as the record names them: its SPDX id, else its licence name verbatim. A hosted service leaves out rows by this value (OSD-D47); the header's `licences` explains each value."
+    },
+    "read": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "The day the publisher's file the row comes from was read."
+    }
+  },
+  "x-osd-references": {
+    "well": {
+      "table": "wells/1",
+      "columns": [
+        "well"
+      ]
+    },
+    "publisher unit": {
+      "table": "units/1",
+      "columns": [
+        "publisher",
+        "unit"
+      ]
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "built",
+        "rows",
+        "files",
+        "sources",
+        "licences"
+      ],
+      "description": "The table's header document, published as <table>.json beside the table files at the location the caller passes (a directory or a URL root). It names its files relative to itself, never a local path, so the same header serves either (OSD-D47). A reader fetches <table>.json, then only files it names, and checks each file's sha256 (of the bytes as served, compressed bytes for csv-gzip) before answering; it reads nothing else.",
+      "properties": {
+        "version": {
+          "const": "tops/1"
+        },
+        "built": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The rows in every file listed (each file holds the same rows)."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "enum": [
+                  "csv",
+                  "csv-gzip"
+                ]
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "format",
+              "bytes",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]*$",
+                "description": "A file name, resolved against the location of this header."
+              },
+              "format": {
+                "enum": [
+                  "csv",
+                  "csv-gzip",
+                  "parquet"
+                ],
+                "description": "csv: RFC 4180, UTF-8 without BOM, CRLF line ends, one header row of the row schema's property names in schema order; a list cell is its items joined by one space (area ids hold no space), empty for an empty list; a number cell is a JSON number literal; an empty cell is null where the column allows null, else the empty string. csv-gzip: the same bytes, gzip. parquet: one column per row property, lists as list<string>, null as null (E57 names it; no table is written in it yet)."
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "description": "One or more encodings of the same rows; at least one a CSV every reader can read without a dependency."
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "publisher",
+              "publisher_name",
+              "row_is",
+              "inputs",
+              "licence",
+              "rows",
+              "depth_words"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "publisher": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "publisher_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "row_is": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What one row of this source is, in the publisher's terms (e.g. 'a wellbore; each sidetrack its own row')."
+              },
+              "inputs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "url",
+                    "read",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "read": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "licence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "depth_words": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "words",
+                    "url",
+                    "read"
+                  ],
+                  "properties": {
+                    "words": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "read": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                },
+                "description": "The publisher's own words on the depth measure and reference, quoted with address and day read."
+              }
+            }
+          }
+        },
+        "licences": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "url",
+              "statement"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "statement": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The publisher's attribution line, verbatim, or null where none is asked."
+              }
+            }
+          },
+          "description": "Every `licence` value the rows use, explained once."
+        }
+      }
+    }
+  }
+}

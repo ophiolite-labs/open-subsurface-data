@@ -1,0 +1,524 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-subsurface-data.org/schema/ask/1",
+  "title": "Open Subsurface Data questions and answers, version 1",
+  "description": "The closed list of questions the tables answer and the shape of every answer (E57). Free text is not a question: an assistant turns words into one named question. Canonical form of a question or an answer: JSON, keys sorted, separators ',' and ':', UTF-8 without ASCII escapes (an answer file ends with one newline). Address form of a question (the fragment E61 reads): 'ask=<name>' then '&<arg>=<value>' for each argument in the question's x-osd-address-order, values percent-encoded leaving only RFC 3986 unreserved characters and ':' '/' as they are, booleans 'true'/'false'. 'Reached' a unit: a tops row of the unit's publisher whose unit is that unit or has it among its ancestors by units/1 `parent`, when the publisher's units header says hierarchy: true; else exactly that unit, and the answer says so. No published top is never 'did not reach'. The tables' location is an argument of the engine, never echoed in an answer (OSD-D47).",
+  "$ref": "#/$defs/answer",
+  "$defs": {
+    "args": {
+      "area_kind": {
+        "enum": [
+          "country",
+          "province",
+          "basin",
+          "licence"
+        ]
+      },
+      "area": {
+        "type": "string",
+        "minLength": 1
+      },
+      "publisher": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "unit": {
+        "type": "string",
+        "minLength": 1
+      },
+      "well": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*#.+$"
+      },
+      "count_only": {
+        "type": "boolean"
+      }
+    },
+    "question": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/wells_in_area"
+        },
+        {
+          "$ref": "#/$defs/wells_reached_unit"
+        },
+        {
+          "$ref": "#/$defs/wells_in_area_reached_unit"
+        },
+        {
+          "$ref": "#/$defs/units_met_by_well"
+        }
+      ]
+    },
+    "wells_in_area": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ask",
+        "area_kind",
+        "area",
+        "count_only"
+      ],
+      "properties": {
+        "ask": {
+          "const": "wells_in_area"
+        },
+        "area_kind": {
+          "$ref": "#/$defs/args/area_kind"
+        },
+        "area": {
+          "$ref": "#/$defs/args/area"
+        },
+        "count_only": {
+          "$ref": "#/$defs/args/count_only"
+        }
+      },
+      "x-osd-address-order": [
+        "area_kind",
+        "area",
+        "count_only"
+      ]
+    },
+    "wells_reached_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ask",
+        "publisher",
+        "unit",
+        "count_only"
+      ],
+      "properties": {
+        "ask": {
+          "const": "wells_reached_unit"
+        },
+        "publisher": {
+          "$ref": "#/$defs/args/publisher"
+        },
+        "unit": {
+          "$ref": "#/$defs/args/unit"
+        },
+        "count_only": {
+          "$ref": "#/$defs/args/count_only"
+        }
+      },
+      "x-osd-address-order": [
+        "publisher",
+        "unit",
+        "count_only"
+      ]
+    },
+    "wells_in_area_reached_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ask",
+        "area_kind",
+        "area",
+        "publisher",
+        "unit",
+        "count_only"
+      ],
+      "properties": {
+        "ask": {
+          "const": "wells_in_area_reached_unit"
+        },
+        "area_kind": {
+          "$ref": "#/$defs/args/area_kind"
+        },
+        "area": {
+          "$ref": "#/$defs/args/area"
+        },
+        "publisher": {
+          "$ref": "#/$defs/args/publisher"
+        },
+        "unit": {
+          "$ref": "#/$defs/args/unit"
+        },
+        "count_only": {
+          "$ref": "#/$defs/args/count_only"
+        }
+      },
+      "x-osd-address-order": [
+        "area_kind",
+        "area",
+        "publisher",
+        "unit",
+        "count_only"
+      ]
+    },
+    "units_met_by_well": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ask",
+        "well",
+        "count_only"
+      ],
+      "properties": {
+        "ask": {
+          "const": "units_met_by_well"
+        },
+        "well": {
+          "$ref": "#/$defs/args/well"
+        },
+        "count_only": {
+          "$ref": "#/$defs/args/count_only"
+        }
+      },
+      "x-osd-address-order": [
+        "well",
+        "count_only"
+      ]
+    },
+    "top_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "publisher",
+        "unit",
+        "unit_name",
+        "level",
+        "top",
+        "bottom",
+        "length_unit",
+        "top_measure",
+        "top_reference",
+        "bottom_measure",
+        "bottom_reference",
+        "source",
+        "licence",
+        "read"
+      ],
+      "properties": {
+        "publisher": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The publisher whose unit names the row uses (units/1 `publisher`)."
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's unit identifier, verbatim (Sodir: lsuNpdidLithoStrat)."
+        },
+        "unit_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's unit name, verbatim (Sodir: lsuName)."
+        },
+        "level": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's rank word, verbatim (Sodir: GROUP, SUBGROUP, FORMATION, MEMBER)."
+        },
+        "top": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "bottom": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "length_unit": {
+          "enum": [
+            "m",
+            "ft",
+            "not stated"
+          ]
+        },
+        "top_measure": {
+          "enum": [
+            "measured depth",
+            "true vertical depth",
+            "true vertical depth subsea",
+            "not stated"
+          ],
+          "description": "As the publisher's words state it, else 'not stated'. Never inferred from the numbers."
+        },
+        "top_reference": {
+          "enum": [
+            "kelly bushing",
+            "rotary table",
+            "drill floor",
+            "mean sea level",
+            "ground level",
+            "sea floor",
+            "not stated"
+          ],
+          "description": "As the publisher's words state it, else 'not stated'."
+        },
+        "bottom_measure": {
+          "enum": [
+            "measured depth",
+            "true vertical depth",
+            "true vertical depth subsea",
+            "not stated"
+          ],
+          "description": "As the publisher's words state it, else 'not stated'. Never inferred from the numbers."
+        },
+        "bottom_reference": {
+          "enum": [
+            "kelly bushing",
+            "rotary table",
+            "drill floor",
+            "mean sea level",
+            "ground level",
+            "sea floor",
+            "not stated"
+          ],
+          "description": "As the publisher's words state it, else 'not stated'."
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The dataset (catalogue record id) the row was read from."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The terms of the row as the record names them: its SPDX id, else its licence name verbatim. A hosted service leaves out rows by this value (OSD-D47); the header's `licences` explains each value."
+        },
+        "read": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The day the publisher's file the row comes from was read."
+        }
+      }
+    },
+    "well_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "well",
+        "name",
+        "publisher_id",
+        "source",
+        "licence",
+        "read",
+        "lon",
+        "lat",
+        "tops"
+      ],
+      "properties": {
+        "well": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*#.+$",
+          "description": "The outline feature_id: <record-id>#[<scope>/]<publisher id>. Unique in the table."
+        },
+        "name": {
+          "type": "string",
+          "description": "The publisher's name for the well, verbatim; empty when it gives none."
+        },
+        "publisher_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The publisher's identifier, verbatim (Sodir: wlbNpdidWellbore)."
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$",
+          "description": "The dataset (catalogue record id) the row was read from."
+        },
+        "licence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The terms of the row as the record names them: its SPDX id, else its licence name verbatim. A hosted service leaves out rows by this value (OSD-D47); the header's `licences` explains each value."
+        },
+        "read": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "The day the publisher's file the row comes from was read."
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "tops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/top_row"
+          },
+          "description": "The well's tops that matched the question, each with its own source, licence and day read; empty for wells_in_area."
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "question",
+        "address",
+        "refused",
+        "rule",
+        "counts",
+        "sentence",
+        "depth",
+        "rows",
+        "tables"
+      ],
+      "properties": {
+        "version": {
+          "const": "ask/1"
+        },
+        "question": {
+          "$ref": "#/$defs/question"
+        },
+        "address": {
+          "type": "string",
+          "pattern": "^ask=[a-z_]+(&[a-z_]+=[A-Za-z0-9._~:/%-]*)+$"
+        },
+        "refused": {
+          "enum": [
+            null,
+            "unknown area",
+            "unknown unit",
+            "unknown well",
+            "withheld by terms"
+          ],
+          "description": "Unknown: not in the tables at all. Withheld by terms: in the tables, but the caller's terms filter removes what the question names."
+        },
+        "rule": {
+          "enum": [
+            null,
+            "unit or below",
+            "exactly the unit"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "in_scope",
+            "matched",
+            "with_publisher_tops",
+            "without_publisher_tops",
+            "left_out_by_terms"
+          ],
+          "properties": {
+            "in_scope": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "matched": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "with_publisher_tops": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "without_publisher_tops": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "left_out_by_terms": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "description": "wells_in_area: in_scope = matched = wells in the area. wells_reached_unit: in_scope = wells with any top of the publisher, matched = reached, with_publisher_tops = in_scope. wells_in_area_reached_unit: in_scope = wells in the area, matched = reached, with_publisher_tops = in the area with a top of the publisher but not reached, without_publisher_tops = in the area with no top of the publisher. units_met_by_well: in_scope = 1, matched = the well's tops rows. Not applicable: null. left_out_by_terms: rows the answer lists without the caller's terms filter and not with it: top-level rows, plus tops inside a well row that stays; when the filter withholds what the question names, every row the unfiltered answer lists. 0 without a filter."
+        },
+        "sentence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "depth": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What each publisher states of the depth measure, reference and unit of the matched tops (the tops the rows list, also when count_only empties them), per publisher, top then bottom; null when no top matched. Never inferred from the numbers."
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/well_row"
+              },
+              {
+                "$ref": "#/$defs/top_row"
+              }
+            ]
+          },
+          "description": "Well questions: well rows sorted by `well`; units_met_by_well: top rows sorted by (top, publisher, unit). Empty when count_only or refused."
+        },
+        "tables": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "table",
+              "built",
+              "sources"
+            ],
+            "properties": {
+              "table": {
+                "enum": [
+                  "wells/1",
+                  "tops/1",
+                  "units/1"
+                ]
+              },
+              "built": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "sources": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "source",
+                    "read"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "read": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "The tables the answer read, with their build day and each source's day read."
+        }
+      }
+    }
+  }
+}
