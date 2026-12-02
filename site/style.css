@@ -196,6 +196,8 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
 #selection .h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 #selection .x { border: 0; background: none; padding: 4px 0; color: var(--muted); text-decoration: underline; font-size: 13px; white-space: nowrap; }
 #selection .lic, #selection .acc-line { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+#selection .say { margin: 0 0 10px; font-size: 15px; }   /* E56: how the selection is got, in one sentence */
+#selection .acc-line .getlink { margin-left: 4px; vertical-align: 1px; }
 #selection .acc-line { display: flex; gap: 6px; align-items: center; }
 #selection .acc-line .acc, #selection .acc-line .acc svg { width: 18px; height: 18px; }
 .amber { display: block; width: 100%; margin: 18px 0 8px; height: 48px; border: 0; border-radius: 4px; background: var(--amber); color: var(--night);
