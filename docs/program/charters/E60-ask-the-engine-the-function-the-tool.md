@@ -27,7 +27,8 @@ code and no MCP dependency. E57 measured gzipped CSV read by the standard librar
    and the answer exactly as ask/1 says, validated both ways. `tables` is a directory or a URL
    root; the default is the published catalogue's `data/tables/`. It reads the three header
    documents and the files they name, checks each file against the header's sha256 before use,
-   reads nothing else and writes nothing. Standard library only for the engine.
+   reads nothing else and writes nothing. No new dependency for the engine (validation uses the
+   `jsonschema` the package already depends on, imported at the first call; corrected 2 Dec, note 1).
 2. *The same answers as the contract's.* For every golden answer of the E57 fixtures the engine's
    canonical answer is byte-equal; the reference answerer stays the tests' second opinion, not the
    product.
@@ -45,7 +46,8 @@ code and no MCP dependency. E57 measured gzipped CSV read by the standard librar
    the rows carry their licence). A result is the ask/1 answer and the site link. Whether it uses
    the MCP SDK as an optional extra (`osd[mcp]`, never a dependency of the catalogue tools) or
    speaks the protocol with the standard library is chosen in the strategy on a measurement
-   (installed size, lines we own, a real client connecting); the default is the extra.
+   (installed size, lines we own, a real client connecting); the default is the extra. (Measured 2 Dec, lane note 3: the SDK is 33 MB in 30 packages; chosen:
+   the standard library, the revision named in one place, a real SDK client session in the evidence.)
 6. *The command line:* `osd ask <question> --<arg> …` prints the answer; `--json` the canonical
    form.
 7. *Network,* stated once: with a URL root (the default), `osd.ask`, `osd ask` and `osd mcp` read
