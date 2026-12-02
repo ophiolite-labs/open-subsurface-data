@@ -1583,3 +1583,45 @@ test('E64 (acceptance 4) each kind chip says how many datasets of the view hold 
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// ---- E64 slice 5: "Inside" and the shape's name ----------------------------------------------------------
+test('E64 (acceptance 5) a fixture entry with "Inside" shows the row, one without shows none', async () => {
+  const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(THREE) });
+  await page.evaluate(() => window.osdShop.open('e64/counted'));
+  await page.locator('#detail h2.title').waitFor();
+  assert.equal(await page.locator('#detail tr.inside th').textContent(), 'Inside');
+  assert.equal(await page.locator('#detail tr.inside td').innerText(), '40 fields, 33 gas, 7 oil');
+  assert.deepEqual(await page.locator('#detail .facts th').allTextContents(), ['When', 'Get it', 'Licence', 'Inside', 'Holds'], 'one row of the short table');
+  await page.evaluate(() => window.osdShop.open('e64/ring'));
+  await page.locator('#detail h2.title', { hasText: 'E64 ring' }).waitFor();
+  assert.equal(await page.locator('#detail tr.inside').count(), 0);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E64 (acceptance 5) a click on one of a counted dataset\'s shapes names it in the publisher\'s words and links its file; its row opens as before', async () => {
+  const ID = 'nsta/production-data-by-field';
+  const { context, page, errors } = await open(NORTH_SEA);
+  assert.ok(await page.evaluate(id => window.osdShop.records().some(r => r.id === id && r.inside), ID), 'the catalogue counts this dataset\'s fields (E63)');
+  await page.evaluate(id => { const [w, s, e, n] = window.osdShop.records().find(r => r.id === id).region.bbox; window.osdMap.fitBounds([[w, s], [e, n]], { duration: 0, padding: 40 }); }, ID);
+  await settled(page);
+  const hit = await page.evaluate(id => { const m = window.osdMap, c = m.getCanvas(), r = c.getBoundingClientRect(), W = c.clientWidth, H = c.clientHeight;
+    const clickable = ['surveys-fill', 'fields-fill', 'wells', 'wells-tiles', 'wells-cluster', 'boxes', 'regions-hit'].filter(l => m.getLayer(l));
+    for (let y = 20; y < H - 20; y += 6) for (let x = 20; x < W - 20; x += 6) {
+      const fs = m.queryRenderedFeatures([x, y], { layers: clickable });
+      if (fs.length && fs.every(f => f.properties.record_id === id && f.layer.id === 'fields-fill') && fs[0].properties.file)
+        return { x: r.left + x, y: r.top + y, name: fs[0].properties.name, group: fs[0].properties.group, file: fs[0].properties.file };
+    } return null; }, ID);
+  assert.ok(hit, 'a shape of the dataset alone under the pointer');
+  await page.mouse.click(hit.x, hit.y);
+  const card = page.locator('.osd-card.shape');
+  await card.waitFor();
+  assert.equal(await card.locator('h3').innerText(), hit.name, 'named in the publisher\'s words');
+  assert.equal(await card.locator('.group').innerText(), `FIELDTYPE: ${hit.group}`);
+  assert.equal(await card.locator('.file a').getAttribute('href'), hit.file, 'its own file');
+  await page.locator('#detail h2.title').waitFor();
+  assert.match(await page.locator('#detail tr.inside td').innerText(), /^40 fields, 33 gas, 7 oil$/);
+  await page.screenshot({ path: join(OUT, 'e64-shape-card.png') });
+  assert.deepEqual(errors, []);
+  await context.close();
+});

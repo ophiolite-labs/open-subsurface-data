@@ -280,3 +280,4 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
 #kinds .chip[data-n]::after { content: attr(data-n); margin-left: 6px; padding: 0 5px; border-radius: 8px; background: var(--soft); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 #kinds .chip[data-n="0"] { color: var(--muted); }
 #kinds .chip[aria-pressed="true"]::after { background: #ffffff33; color: #fff; }
+.osd-card p { margin: 2px 0; } .osd-card .of, .osd-card .group { color: var(--muted); }
