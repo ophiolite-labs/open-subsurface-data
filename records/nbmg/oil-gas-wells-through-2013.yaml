@@ -26,10 +26,4 @@ known_issues:
   - "A newer item 'Oil and Gas Wells' points to https://gisweb.unr.edu/nbmg/rest/services/MineralsAndEnergy/OilGasWells/MapServer/0, which answered 'Service not found' on 23 Oct 2026."
   - "bbox is the open data item's extent."
 notes: "No period: the layer is 'through 2013' and states no start."
-inputs:
-  - name: wells
-    url: "https://gisweb.unr.edu/nbmg/rest/services/MineralsAndEnergy/OilAndGas/MapServer/1"
-    format: arcgis
-    crs: "EPSG:3857"
-    stated: "Layer description (?f=json): spatialReference wkid 102100, latestWkid 3857 (WGS 84 / Pseudo-Mercator); query pages state the same"
 added: 2026-10-23
