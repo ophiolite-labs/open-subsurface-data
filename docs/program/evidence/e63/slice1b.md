@@ -1,7 +1,7 @@
 # E63 slice 1b: the nine ArcGIS register outlines record the day they were read
 
 2 Dec 2026 (supervisor answer 6). `uv run osd verify --outlines <id>`, one publisher at a time, on branch
-`e63-register-read` (stacked on #153, which adds outline/4 `inputs.<name>.read`). Every rewritten file names
+`e63-register-read` from main after #153 (which added outline/4 `inputs.<name>.read`). Every rewritten file names
 `"read":"2026-12-02"`.
 
 | record | before (23 Oct / 27 Oct) | after (2 Dec) | bytes before → after | outline-derived | file |
