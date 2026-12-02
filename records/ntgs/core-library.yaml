@@ -6,6 +6,7 @@ publisher: {name: Northern Territory Geological Survey, url: https://nt.gov.au, 
 origin:
   url: https://data.nt.gov.au/dataset/water-bore-cuttings
   access: anonymous
+  manifest_url: https://data.nt.gov.au/dataset/water-bore-cuttings
   notes: "Downloads (CSV, SHP, TAB, KML) listed on the data.nt.gov.au entry, e.g. https://geoscience.nt.gov.au/contents/prod/Downloads/Drilling/CORE_SAMPLES_csv.zip. Metadata: https://www.ntlis.nt.gov.au/metadata/export_data?type=html&metadata_id=FBAE8EE369B0E2A0E040CD9B21441A85"
 licence:
   name: Creative Commons Attribution 4.0 International
@@ -18,7 +19,7 @@ kinds: [core]
 region: {country: AU, basin: Northern Territory, bbox: [129.0, -26.0, 138.0, -10.0]}
 listed_by: [publisher]
 known_issues:
-  - "geoscience.nt.gov.au (GEMIS and the download files) served a 'website temporarily unavailable' maintenance page on 23 Oct 2026; the catalogue and NTLIS metadata answer."
+  - "geoscience.nt.gov.au (GEMIS and the download files) served a 'website temporarily unavailable' maintenance page on 23 Oct 2026; on 2 Dec 2026 it served the files again."
   - "The catalogue slug is water-bore-cuttings though the title is Northern Territory Core Library."
 notes: "No period stated: the metadata leaves its data currency start and end dates empty."
 added: 2026-10-23
