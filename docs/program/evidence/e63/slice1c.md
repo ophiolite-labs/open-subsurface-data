@@ -47,3 +47,11 @@ CI (merge with main, tippecanoe 2.79): 1,026,879 under main's line, now 1,030,00
 on CI. Slice 2's batches state their own additions against it.
 
 Gate: `make test-rest` 874 passed; `make test-real-build` only the known tile test on tippecanoe 2.49.0.
+
+## Containment (answer 10)
+
+`stac.containment_problems(site/data/stac)` on a local build of this branch merged with main `57848bb`: 16
+Items outside their Collection's interval, every one a feature this read added or re-dated: nlog/nlog 1
+(HHW-GT-01, ends 2026-11-04) and sodir/factpages 15 (latest wellbore/10605, ends 2026-11-24), each Collection
+ending 2026-10-23. Both records' `period.end` set to the day read, 2026-12-02 (and their `stated` lines say so;
+NLOG's also names today's 6,740 boreholes, latest drilling start 2026-10-28). After: 0 problems.
