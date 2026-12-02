@@ -45,7 +45,7 @@ dov/formele-stratigrafie: {sort: Interpretatiefiche}   # WFS 2.0.0 interpretatie
 dov/graviteit-data-punten: {sort: id}   # WFS 2.0.0 gravimetrie:graviteit_data_punten read whole (E38): 16,915 features on 24 Oct, 4 pages sorted by id
 drieat-idf/puits-de-geothermie: ["https://atom.geo-ide.developpement-durable.gouv.fr/atomArchive/GetResource?id=e0d88ccf-*"]   # data.gouv.fr dataset API (json walk, robots 200, /api/1/datasets/r/ disallowed): the internet Atom shapefile zip, 23,897 bytes (atom host robots 404)
 drieat-idf/puits-de-petrole: ["https://atom.geo-ide.developpement-durable.gouv.fr/atomArchive/GetResource?id=81471c16-*"]   # data.gouv.fr dataset API (json walk): the internet Atom shapefile zip; HEAD 200 with no length (atom host robots 404)
-equinor/drogon: ["DROGON_HIST.DATA"]   # GitHub contents API of eclipse/model: the history deck, 6,010 bytes
+equinor/drogon: ["*/DROGON_HIST.DATA"]   # GitHub contents API of eclipse/model: the history deck, 6,010 bytes
 fl-dep/oil-gas-permit-database: ["*.xlsx"]   # page links one spreadsheet: OG_WELLS_WEBSITE_4.xlsx, 703,015 bytes
 force/ml-competition-2020-well-logs: ["*/files/LAS_files_Force_2020_all_wells_train_test_blind_hidden_final.zip?download=1"]   # Zenodo record page: the LAS zip, 169,785,172 bytes
 ga/resfacs-porosity-permeability: {sort: SAMPLE_ID}   # WFS 2.0.0 resfacs:PorosityPermeability (E38): 164,799 features on 24 Oct, above the cap, a partial export
@@ -77,8 +77,6 @@ kigam/coastal-marine-geological-map-gangneung-samcheok: "the listing is a search
 kigam/marine-geological-map-korea-strait: "the listing is a search result with no file addresses"
 lgt/geologiniai-tyrimai: ["*/GeologinisTyrimas/csv/download/"]   # data.gov.lt dataset page (66 links): the CSV export of the report catalogue (302 to get.data.gov.lt, text/csv, no length stated)
 manitoba-petroleum/technical-well-files: ["*/uwi_weekly.xlsx"]   # page links the weekly well list, 1,233,013 bytes
-mase-unmig/videpi-seismic: ["*/sgy/1.sgy"]   # page links 171 SEG-Y lines; 1.sgy, 82,208,512 bytes (application/SEG-Y)
-mase-unmig/videpi-wells: ["*/las/55.las"]   # LAS/LIS list page (44 LAS, 4 LIS); 55.las, 577,512 bytes
 meei/historical-oil-and-gas-production: ["*Annual-Crude-Oil-and-Condensate-Production-1908-2018-1.xlsx"]   # page links two spreadsheets; crude, 95,552 bytes
 mem-gt/produccion-de-hidrocarburos: ["*/PRODUCCION-DE-HIDROCARBUROS-2025.xlsx"]   # production page links 14 yearly workbooks; the 2025 one, 53,687 bytes (robots 200: User-agent: * Allow: /, Content-Signal use=reference)
 miterd/sondeos-hidrocarburos: {sort: id}   # WFS 2.0.0 ms:sondeos: 810 features on 24 Oct; the capabilities offer GML only, so the reader keeps it partial
@@ -101,7 +99,7 @@ nzpam/seismic-surveys-2d: ["*"]   # ArcGIS layer 6: one geojson export, all 990 
 ok-occ/oil-gas-data-files: ["*/esri/files/RBDMS_WELLS.zip"]   # page links many files; the RBDMS wells zip, 45,897,943 bytes
 on-mnr/petroleum-wells: ["*"]   # ArcGIS layer 22: the whole layer, 27,639 features (maxRecordCount 2000; ws.lioservices.lrc.gov.on.ca robots 404)
 opm/norne: ["*.DATA"]                             # the simulation deck
-opm/spe9: ["SPE9.DATA"]   # GitHub contents API: the SPE9 deck, 15,927 bytes
+opm/spe9: ["*/SPE9.DATA"]   # GitHub contents API: the SPE9 deck, 15,927 bytes
 pangaea/andrill-and-2a-downhole-log-lithostratigraphy: ["*?format=zip"]   # landing page (49 links): the ZIP of all 4 datasets as tab-delimited text, 1,276,403 bytes (doi.pangaea.de robots 200, empty Disallow)
 pangaea/kola-superdeep-melt-inclusions-zircon: ["*?format=zip"]   # landing page: the ZIP of both datasets as tab-delimited text, 5,347 bytes (doi.pangaea.de robots 200, empty Disallow)
 pangaea/oman-drilling-cm1a-cm2b-geochemistry: ["*?format=zip"]   # landing page: the ZIP of all 6 datasets as tab-delimited text, 37,851 bytes (doi.pangaea.de robots 200, empty Disallow)

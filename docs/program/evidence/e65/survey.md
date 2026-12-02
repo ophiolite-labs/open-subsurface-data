@@ -194,3 +194,28 @@ Possibly direct: cpc/onshore-well-locations, doe-gdr/utah-forge-3d-gravity, doe-
 ## What does not move (updated per batch)
 
 Before the first batch: everything above. This section lists, after each batch, the datasets still not listed with why, and those still at the publisher with why.
+
+### Lane verify runs of 2 Dec, no record changed (the next `verify` run on main lifts them)
+
+`osd verify <ids>` run by the lane on 2 Dec (12:37 to 13:20 UTC) for the "to confirm" rows. Each was a passing state of the publisher's own addresses, so the one-day failure was a timeout or an outage, not a record fault:
+
+| Dataset | Catalogue (1 Dec run) | Lane run (2 Dec) |
+|---|---|---|
+| gfz/cosc-1-zero-offset-vsp, gfz/dekorp-9n-reprocessed, gfz/ketzin-brine-injection, gfz/ktb-data | L0 (timeout) | L1 (HTTP 200; no file address published) |
+| lgt/geologiniai-tyrimai | L0 (HTTP 500) | L2 (1 file hashed, 26,128,436 bytes) |
+| soton/scanner-pockmark-velocity-models | L0 (HTTP 401 on the page) | L1 (page 200; the file answers HTTP 401) |
+| opm/norne | L1 (GitHub API 403) | L2 |
+| meei/historical-oil-and-gas-production | L1 (names no files) | L2 |
+| sd-danr/oil-gas-production-injection | L1 (HTTP 503) | L2 |
+
+Still failing on 2 Dec, no fix found: dgh/national-data-repository (the verifier reads DNS; curl reads an unverifiable certificate chain at www.ndrdgh.gov.in), perupetro/banco-de-datos (connection refused, as is www.perupetro.com.pe), nrcan/canadian-airborne-geophysical-data-base (the whole host answers HTTP 503), ar-energia/produccion-por-pozo and trayectorias-vaca-muerta (timeout at datos.gob.ar), cpc/onshore-well-locations (robots.txt timeout), fl-dep and nysdec (the terms page is an ArcGIS Online item page with no text without script).
+
+### Batch 1 (e65-fixes-1): moved and mistyped
+
+| Dataset | Before | After | What changed |
+|---|---|---|---|
+| opm/spe9 | L1 | L2 | `samples.yaml`: the GitHub contents reader names entries by path (`spe9/SPE9.DATA`), so the glob is `*/SPE9.DATA` |
+| equinor/drogon | L1 | L2 | the same: `*/DROGON_HIST.DATA` |
+| mase-unmig/videpi-seismic, mase-unmig/videpi-wells | L1 | L1 | the publisher moved ViDEPI to videpi.mase.gov.it, a script portal; every old address redirects to its home page. `origin.url` is the new portal, `manifest_url` (the old list page, now no list) is removed, a known issue says so. At the publisher |
+| nzpam/parihaka | L1 | L1 | `access: registration`: every file reads "Login to download" (RealMe). After a step |
+

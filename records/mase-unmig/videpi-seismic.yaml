@@ -4,10 +4,9 @@ summary: >-
   Seismic sections published by ViDEPI: 2,489 lines acquired in expired hydrocarbon titles (PDF), 171 lines as digital SEG-Y, 578 lines of the marine reconnaissance survey (Zone marine) and 70 lines of the CROP Atlas deep crustal profiles, documents of titles expired up to 31 December 2021.
 publisher: {name: "Ministero dell'ambiente e della sicurezza energetica (UNMIG), ViDEPI project", url: https://www.mase.gov.it, country: IT}
 origin:
-  url: https://www.videpi.com/videpi/cessati/sgy.asp
+  url: https://videpi.mase.gov.it/
   access: anonymous
-  manifest_url: https://www.videpi.com/videpi/cessati/sgy.asp
-  notes: PDF lines at https://www.videpi.com/videpi/cessati/sismica_titoli.asp, marine reconnaissance at /videpi/sismica/sismica.asp, CROP at /videpi/crop/crop.asp. SEG-Y files download directly (e.g. /deposito/videpi/sgy/1.sgy).
+  notes: "As read on 23 Oct 2026, before the move: PDF lines at https://www.videpi.com/videpi/cessati/sismica_titoli.asp, marine reconnaissance at /videpi/sismica/sismica.asp, CROP at /videpi/crop/crop.asp. SEG-Y files download directly (e.g. /deposito/videpi/sgy/1.sgy)."
 licence:
   name: Creative Commons Attribuzione 4.0 Internazionale
   spdx: CC-BY-4.0
@@ -18,6 +17,7 @@ kinds: [seismic-2d]
 region: {country: IT, basin: Italian onshore and offshore basins, bbox: [6.6, 35.5, 18.6, 47.1]}
 listed_by: [publisher]
 known_issues:
+  - "On 2 Dec 2026 every www.videpi.com address, the list pages and the file addresses such as /deposito/videpi/sgy/1.sgy, redirects to the home page of the new ViDEPI portal at videpi.mase.gov.it, a script application that reads its lists from its own interface; the portal's pages name no file address."
   - "bbox is the extent of Italy and its offshore, approximate; the list pages state no extent."
   - "Most lines are scanned sections (PDF); only 171 are SEG-Y."
 period:
