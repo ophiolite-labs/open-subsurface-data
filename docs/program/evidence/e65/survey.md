@@ -241,9 +241,49 @@ Still failing on 2 Dec, no fix found: dgh/national-data-repository (the verifier
 
 Robots rules re-read once on 2 Dec (one request per host), all unchanged, so these stay: ecmc.state.co.us `Disallow: /documents/`; d28rz98at9flks.cloudfront.net (GA) `Disallow: /`; dataverse.geus.dk `Disallow: /`; zenodo.org `Disallow: /search`, `Disallow: /api` (iodp-jrso); ftp.maps.canada.ca `Disallow: /pub`; dggs.alaska.gov `Disallow: /webpubs/dggs/gmc/well_data/`; www.marine-geo.org (download form disallowed, E37). mlp.ldeo.columbia.edu answered with a self-signed certificate chain and www3.cpc.com.tw timed out: both stay.
 
-### Where it stands after batches 1 to 3 (lane runs; the catalogue follows with the next verify run on main)
+### Where it stands after batches 1 to 3 (lane runs; the live counts are in "Acceptance 3" below)
 
 - Not listed to listed: 6 (gfz x4, soton at the publisher; lgt direct), no record edited.
 - At the publisher to direct: 10 (opm/norne, meei, sd-danr without edits; opm/spe9, equinor/drogon; two doe-gdr; ntgs/core-library), and lgt from not listed: 11 new direct in all.
 - Still not listed (18): the 13 that refuse our checker (OSD-D49 open question); dgh/national-data-repository (unverifiable certificate / DNS to the verifier), perupetro/banco-de-datos (connection refused), nrcan/canadian-airborne-geophysical-data-base (host answers 503), ar-energia/produccion-por-pozo and trayectorias-vaca-muerta (timeout at datos.gob.ar).
 - Still at the publisher, true reasons: no file address published (purchase, registration, request, order and POST forms, share pages, viewers, now also ViDEPI's portal and NAMSS); robots rules quoted above and in the table; no licence stated (ancap, anh-bo, jardfeingi, mem-gt, noc-ly, spe, idaho-ogcc, nogcc); file hosts that refuse our checker (gsmma x3, wogcc); the sample budget (bgr x2, dov x2, ga WFS x2, gsni, doe-gdr seismic). Kernel items with the planner: the fl-dep and nysdec terms on ArcGIS Online item pages; the GitHub API rate limit. E63's map-layer records wait for E63.
+
+## Acceptance 3: live counts after the last batch
+
+From the live catalogue https://opensubsurfacedata.org/data/records.json, built 2026-12-02T12:43:50Z (source 0db4f03, verification d7b088c), after the `verify` runs on main for the lane's ids (dispatched by the supervisor on 2 Dec). Levels as OSD-D49 reads them: direct = L2 or higher, at the publisher = L1, not listed = L0.
+
+| | 2 Dec (survey) | Now | Change |
+|---|---:|---:|---:|
+| Direct (L2 and above) | 89 | 97 | +8 |
+| At the publisher (L1) | 124 | 121 | -3 |
+| Not listed (L0) | 24 | 19 | -5 |
+| All | 237 | 237 | |
+
+Moved in the live catalogue: to direct, opm/norne, meei/historical-oil-and-gas-production, sd-danr/oil-gas-production-injection (no record edited; the 1 Dec failures were one-day outages), opm/spe9, equinor/drogon (#152), doe-gdr/utah-forge-3d-gravity, doe-gdr/utah-forge-well-58-32-logs (#154, #155), ntgs/core-library (#157); listed again at the publisher, gfz/cosc-1-zero-offset-vsp, gfz/dekorp-9n-reprocessed, gfz/ketzin-brine-injection, gfz/ktb-data, soton/scanner-pockmark-velocity-models (no record edited).
+Not as the lane's run said: lgt/geologiniai-tyrimai reached L2 in the lane's run of 2 Dec but data.gov.lt answered HTTP 500 again to the verify run on main, so it is still not listed; no record fault was found.
+
+### The 19 datasets still not listed, with the catalogue's reason
+
+| Dataset | Access | Reason (catalogue, verbatim) | Why it stays |
+|---|---|---|---|
+| `ar-energia/fractura-adjunto-iv` | anonymous | origin-reachable: blocked from this runner (challenge page, HTTP 500 from https://datos.gob.ar/dataset/datos-de-fractura-de-pozos-adjunto-iv); blocked since 2026-11-29 | refuses our checker: waits for OSD-D49's open question |
+| `gsq/qped` | anonymous | origin-reachable: blocked from this runner (HTTP 403, HTTP 403 from https://geoscience.data.qld.gov.au/dataset/ds000005); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `nbmg/oil-gas-wells-through-2013` | anonymous | origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `nm-ocd/oil-and-gas-wells` | anonymous | origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `nzpam/petroleum-wells` | api | origin-reachable: blocked from this runner (HTTP 403, HTTP 403 from https://gis.nzpam.govt.nz/server/rest/services/Public/GeodataCatalogue_Layers/MapServer/4); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `nzpam/seismic-surveys-2d` | api | origin-reachable: blocked from this runner (HTTP 403, HTTP 403 from https://gis.nzpam.govt.nz/server/rest/services/Public/GeodataCatalogue_Layers/MapServer/6); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `odnr/oil-and-gas-well-database` | anonymous | origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `orogo/geoscience-programs` | anonymous | origin-reachable: answers a browser, not the verifier (HTTP 504 to osd-verifier, HTTP 200 to a browser agent); blocked since 2026-12-01 | refuses our checker: waits for OSD-D49's open question |
+| `pa-dep/oil-and-gas-well-locations` | anonymous | origin-reachable: answers a browser, not the verifier (HTTP 404 to osd-verifier, HTTP 200 to a browser agent); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `sa-dem/moorari-3d-2005-reprocessing` | anonymous | origin-reachable: blocked from this runner (HTTP 403, HTTP 403 from https://catalog.sarig.sa.gov.au/dataset/mesac35918); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `seg/open-data-wiki` | anonymous | origin-reachable: blocked from this runner (challenge page, HTTP 403 from https://wiki.seg.org/wiki/Open_data); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `sgudds/register-geotermalnych-vrtov` | anonymous | origin-reachable: blocked from this runner (HTTP 403, HTTP 403 from https://www.geology.sk/geoinfoportal/mapovy-portal/registre-geofondu/vrty/); blocked since 2026-10-23 | refuses our checker: waits for OSD-D49's open question |
+| `usgs/ofr-2009-1021-las-gamma-ray-logs` | anonymous | origin-reachable: blocked from this runner (challenge page, HTTP 200 from https://pubs.usgs.gov/of/2009/1021/); blocked since 2026-11-29 | refuses our checker: waits for OSD-D49's open question |
+| `ar-energia/produccion-por-pozo` | anonymous | origin-reachable: timeout at https://datos.gob.ar/dataset/produccion-de-petroleo-y-gas-por-pozo | datos.gob.ar times out (and challenged a sibling record): the publisher's host |
+| `ar-energia/trayectorias-vaca-muerta` | anonymous | origin-reachable: timeout at https://datos.gob.ar/dataset/trayectoria-de-pozos | datos.gob.ar times out (and challenged a sibling record): the publisher's host |
+| `dgh/national-data-repository` | purchase | origin-reachable: dns at https://www.ndrdgh.gov.in/NDR/ | the publisher's host fails for the verifier (DNS) and serves a certificate chain curl cannot verify (2 Dec); no other address published |
+| `lgt/geologiniai-tyrimai` | anonymous | origin-reachable: HTTP 500 from https://data.gov.lt/datasets/1325/ | the portal answers HTTP 500 to the run on main and 200 to the lane's run: intermittent at the publisher, no record fault |
+| `nrcan/canadian-airborne-geophysical-data-base` | anonymous | origin-reachable: HTTP 503 from https://geophysical-data.canada.ca/Portal/Search | the whole host answers HTTP 503 (2 Dec); its robots.txt disallows all files in any case |
+| `perupetro/banco-de-datos` | request | origin-reachable: connection at https://bancodedatos.perupetro.com.pe/ | the publisher's hosts refuse connections (2 Dec); no other address published |
+
+Still at the publisher, true reasons, unchanged from the batch 3 section above. What could still move is outside this lane and with the planner: the per-record sample budget (bgr x2, dov x2, ga WFS x2, gsni, doe-gdr seismic), a licence reader for ArcGIS Online item terms (fl-dep, nysdec), a GitHub token for the verify workflow (opm x2, equinor/drogon depend on the unauthenticated API), OSD-D49's rule (the 13 above), and E63's map-layer records once E63 closes.
