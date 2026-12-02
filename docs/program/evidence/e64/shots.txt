@@ -1,0 +1,7 @@
+e64-strip-no-kind-laptop-1280x800.png | 10,405 wells 19 datasets placed by a dot 3D surveys 2D surveys fields and blocks Fold
+e64-strip-no-kind-mid-850x929.png | 14,180 wells 12 datasets placed by a dot 3D surveys 2D surveys fields and blocks Fold
+e64-strip-no-kind-phone-393x690.png | 2,454 wells 5 datasets placed by a dot 3D surveys 2D surveys fields and blocks Fold
+e64-strip-well-logs-laptop-1280x800.png | 4,610 wells 6 datasets placed by a dot 3D surveys 2D surveys fields and blocks Download At the publisher After a step Known, no matching dataset by dataset, not by well Fold
+e64-strip-well-logs-mid-850x929.png | 6,400 wells 3 datasets placed by a dot 3D surveys 2D surveys fields and blocks Download At the publisher After a step Known, no matching dataset by dataset, not by well Fold
+e64-strip-well-logs-phone-393x690.png | 2 datasets placed by a dot 3D surveys 2D surveys fields and blocks Download At the publisher After a step Known, no matching dataset by dataset, not by well Fold
+counting the view, phone profile (CPU x4), ms per count: [{"ms":0.2650000095367432,"wells":456,"boxes":158,"z":5},{"ms":0.06999998092651367,"wells":204,"boxes":158,"z":4},{"ms":0.3599999904632568,"wells":1037,"boxes":158,"z":6},{"ms":0.11999998092651368,"wells":90,"boxes":158,"z":3},{"ms":0.25999999046325684,"wells":456,"boxes":158,"z":5},{"ms":0.075,"wells":0,"boxes":158,"z":8}]

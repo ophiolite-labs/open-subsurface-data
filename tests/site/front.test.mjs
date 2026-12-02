@@ -155,7 +155,7 @@ const withStarters = (edit = r => r) => async c => {
 // The page's one checks of the owner's rules (R-S2, R-S6), on any view.
 async function assertOwnerRules(page) {
   assert.equal(await page.locator('legend, .legend, [class*="legend"], [id*="legend"]').count(), 0, 'no legend');
-  if (!/[#&]k=/.test(await page.evaluate(() => location.hash))) assert.equal(await page.locator('#strip').isHidden(), true, 'E56: no key with no kind pressed');
+  if (!/[#&]k=/.test(await page.evaluate(() => location.hash))) assert.equal(await page.locator('#strip .looks').isHidden(), true, 'E56: no looks with no kind pressed');
   const top = await page.locator('#top a').evaluateAll(as => as.map(a => a.getAttribute('href')));
   assert.deepEqual(top.filter(h => /how|status|starters/.test(h)), [], 'no link to how, status or starters in the top bar');
   assert.equal(await page.getByText(/Open in Ophiolite/i).count(), 0, 'no "Open in Ophiolite" (R-S6)');
@@ -1342,7 +1342,7 @@ test('E56 (acceptance 1, 7) with "Well logs" pressed each word draws its own loo
   assert.equal(Object.keys(before).length, 4);
   assert.equal(new Set(Object.values(before).map(p => JSON.stringify(p))).size, 1, 'no kind pressed: one look, as today');
   await page.locator('#bar #kinds .chip', { hasText: /^Well logs$/ }).click();
-  await page.waitForFunction(() => !document.getElementById('strip').hidden);
+  await page.waitForFunction(() => !document.querySelector('#strip .looks').hidden);
   const on = await dotsOf(page);
   const ink = { download: '#2f9e63', publisher: '#c2861b', step: '#ffffff', buy: '#8a3ffc' };
   for (const [, , w] of [[0, 0, 'download'], [0, 0, 'publisher'], [0, 0, 'step'], [0, 0, 'buy']]) assert.equal(hex(on[`e56/${w}`]['circle-color']), ink[w], w);
@@ -1358,20 +1358,20 @@ test('E56 (acceptance 1, 7) with "Well logs" pressed each word draws its own loo
   await old.context.close();
 });
 
-test('E56 (acceptance 3) the strip names exactly the looks in the view and says "by dataset, not by well"; none with no kind pressed; it covers no control at 393, 850 and 1440 px', async () => {
+test('E56 (acceptance 3) the strip names exactly the looks in the view and says "by dataset, not by well"; no looks with no kind pressed; it covers no control at 393, 850 and 1440 px', async () => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 850, height: 929 }, { width: 393, height: 690 }]) {
     const { context, page, errors } = await open(`k=wellbore-logs&map=6.00/56.5000/3.2000`, { viewport, routes: withRecords(FOUR) });
-    await page.waitForFunction(() => !document.getElementById('strip').hidden && document.querySelector('#strip li'));
+    await page.waitForFunction(() => !document.querySelector('#strip .looks').hidden && document.querySelector('#strip .looks li'));
     const inView = Object.keys(await dotsOf(page)).map(id => id.split('/')[1]);
     assert.ok(inView.length >= 1, 'some in view');
-    assert.deepEqual(await page.locator('#strip li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['download', 'publisher', 'step', 'buy'].filter(w => inView.includes(w)), `${viewport.width}: the looks in view, in order`);
+    assert.deepEqual(await page.locator('#strip .looks li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['download', 'publisher', 'step', 'buy'].filter(w => inView.includes(w)), `${viewport.width}: the looks in view, in order`);
     assert.equal(await page.locator('#strip .limit').innerText(), 'by dataset, not by well');
     const strip = await page.locator('#strip').boundingBox();
     const controls = await page.locator('.maplibregl-ctrl:not(#strip), #bar, #sheet-handle, #list').evaluateAll(es => es.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { c: e.className || e.id, x: r.x, y: r.y, w: r.width, h: r.height }; }));
     const hit = controls.filter(c => c.w && c.h && strip.x < c.x + c.w && c.x < strip.x + strip.width && strip.y < c.y + c.h && c.y < strip.y + strip.height);
     assert.deepEqual(hit, [], `${viewport.width}: the strip covers nothing`);
     await page.locator('#bar #kinds .chip', { hasText: /^Well logs$/ }).click();
-    await page.waitForFunction(() => document.getElementById('strip').hidden);
+    await page.waitForFunction(() => document.querySelector('#strip .looks').hidden);
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -1379,13 +1379,13 @@ test('E56 (acceptance 3) the strip names exactly the looks in the view and says 
 
 test('E56 (acceptance 2) with "Well logs" pressed a register\'s wells that no matching dataset offers stay drawn, faint, named in the strip; a click on one opens and selects nothing', async () => {
   const { context, page, errors } = await openFx('k=wellbore-logs&map=8.00/7.0000/5.0000');
-  await page.waitForFunction(() => !document.getElementById('strip').hidden);
+  await page.waitForFunction(() => !document.querySelector('#strip .looks').hidden);
   const known = await page.evaluate(() => window.osdMap.queryRenderedFeatures({ layers: ['known-wells', 'known-wells-tiles'].filter(l => window.osdMap.getLayer(l)) })
     .map(f => ({ id: f.properties.record_id, opacity: f.layer.paint['circle-opacity'], r: f.layer.paint['circle-radius'], at: f.geometry.coordinates })));
   assert.ok(known.length > 0 && known.every(k => k.id === 'fixture/register'), 'the register\'s wells are drawn');
   assert.ok(known.every(k => k.opacity <= 0.5 && k.r <= 3), 'faint and small');
-  assert.deepEqual(await page.locator('#strip li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['known']);
-  assert.equal(await page.locator('#strip li').innerText(), 'Known, no matching dataset');
+  assert.deepEqual(await page.locator('#strip .looks li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['known']);
+  assert.equal(await page.locator('#strip .looks li').innerText(), 'Known, no matching dataset');
   const xy = await page.evaluate(at => { const p = window.osdMap.project(at), r = window.osdMap.getCanvas().getBoundingClientRect(); return { x: r.x + p.x, y: r.y + p.y }; }, known[0].at);
   await page.mouse.click(xy.x, xy.y);
   await page.waitForTimeout(300);
@@ -1406,9 +1406,73 @@ test('E56 (acceptance 5) the Selection counts its datasets by word in one senten
   assert.equal(await say.innerText(), '2 to download, 1 at the publisher, 1 after a step and 1 to buy.');
   const links = await page.locator('#selection .items li').evaluateAll(ls => ls.map(l => [l.dataset.id, l.dataset.word, (l.querySelector('.getlink') || {}).href || null]));
   for (const [id, w, href] of links) assert.equal(href, w === 'download' ? null : set.find(r => r.id === id).origin.url, id);
+  assert.equal(await page.locator('#selection li[data-id="e56/publisher"] .acc-line').innerText(), 'Open to anyone at the publisher\'s page, no account.\nAt the publisher', 'answer 7: what is true there');
   await page.screenshot({ path: join(OUT, 'e56-selection-sentence.png') });
   for (const id of ['e56/download', 'e56/download-2', 'e56/publisher', 'e56/step']) await page.locator(`#selection li[data-id="${id}"] .x`).click();
   assert.equal(await say.innerText(), '1 to buy.', 'it follows a removal');
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+// ---- E64 slice 1: the strip says what is in the view ---------------------------------------------------
+// What the map draws, counted by the test from the map itself (circle centres in the view, each circle once).
+const drawnCounts = page => page.evaluate(() => {
+  const m = window.osdMap, b = m.getBounds(), seen = new Set(), n = { wells: 0, placed: 0 };
+  for (const f of m.queryRenderedFeatures({ layers: ['wells-cluster', 'wells', 'boxes'].filter(l => m.getLayer(l)) })) {
+    const k = `${f.layer.id === 'boxes' ? 'b' : 'w'}${f.id}`;
+    if (seen.has(k) || !b.contains(f.geometry.coordinates)) continue;
+    seen.add(k);
+    if (f.layer.id === 'boxes') n.placed++; else n.wells += f.properties.point_count || 1;
+  }
+  return n;
+});
+const stripCounts = page => page.locator('#strip .counts li').evaluateAll(ls => Object.fromEntries(ls.map(l => [l.dataset.thing, { n: l.dataset.n, text: l.innerText, mark: l.querySelector('.sw').dataset.m }])));
+const settled = async (page, hash) => {
+  if (hash) await page.evaluate(h => { const [z, lat, lon] = h.split('=')[1].split('/').map(Number); window.osdMap.jumpTo({ zoom: z, center: [lon, lat] }); }, hash);
+  await page.evaluate(() => new Promise(r => { window.osdMap.once('idle', r); window.osdMap.triggerRepaint(); }));
+  await page.waitForTimeout(150);
+};
+
+test('E64 (acceptance 1) the strip counts the wells and placed datasets the map draws in the view, each beside its mark, and follows a move; surveys and fields are named, not counted', async () => {
+  const { context, page, errors } = await open(NORTH_SEA);
+  await page.waitForSelector('#strip .counts li[data-thing="wells"]');
+  const views = [];
+  for (const hash of ['', 'map=4.00/27.0000/-91.0000']) {
+    if (hash) await settled(page, hash); else await settled(page);
+    const got = await stripCounts(page), want = await drawnCounts(page);
+    assert.ok(want.wells > 0, `${hash || NORTH_SEA}: wells drawn`);
+    assert.equal(Number(got.wells.n), want.wells, `${hash || NORTH_SEA}: wells`);
+    assert.equal(Number(got.placed?.n || 0), want.placed, `${hash || NORTH_SEA}: placed datasets`);
+    assert.match(got.wells.text, /^[\d,]+ wells?$/, 'the unit word on the count');
+    for (const [thing, v] of Object.entries(got)) assert.equal(v.mark, thing, `${thing} shows its own mark`);
+    for (const t of ['s3', 's2', 'field']) if (got[t]) assert.equal(got[t].n, '', `${t} named, not counted`);
+    views.push(got.wells.n);
+    console.log(`# strip at ${hash || NORTH_SEA}: ${Object.values(got).map(v => v.text).join(' · ')} (drawn: ${want.wells} wells, ${want.placed} placed)`);
+  }
+  assert.notEqual(views[0], views[1], 'the count changed with the move');
+  await settled(page, 'map=8.00/53.0000/6.0000');
+  assert.match((await stripCounts(page)).wells.text, /^about [\d,]+ wells?$/, 'where the tiles draw each well, counted by cell and said so');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('E64 (acceptance 1) the strip is there with no kind pressed, covers no control at 393, 850 and 1440 px, and stays folded for the visit', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 850, height: 929 }, { width: 393, height: 690 }]) {
+    const { context, page, errors } = await open(NORTH_SEA, { viewport });
+    await page.waitForSelector('#strip .counts li');
+    assert.equal(await page.locator('#strip .looks').isHidden(), true, 'no looks with no kind pressed');
+    const strip = await page.locator('#strip').boundingBox();
+    const controls = await page.locator('.maplibregl-ctrl:not(#strip), #bar, #sheet-handle, #list').evaluateAll(es => es.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { c: e.className || e.id, x: r.x, y: r.y, w: r.width, h: r.height }; }));
+    assert.deepEqual(controls.filter(c => c.w && c.h && strip.x < c.x + c.w && c.x < strip.x + strip.width && strip.y < c.y + c.h && c.y < strip.y + strip.height), [], `${viewport.width}: the strip covers nothing`);
+    await page.screenshot({ path: join(OUT, `e64-strip-${viewport.width}.png`) });
+    await page.locator('#strip .fold').click();
+    assert.equal(await page.locator('#strip .counts').isHidden(), true, 'folded');
+    assert.equal(await page.locator('#strip .fold').getAttribute('aria-expanded'), 'false');
+    await page.reload(); await page.waitForSelector('#strip .fold');
+    assert.equal(await page.locator('#strip .counts').isHidden(), true, 'still folded after a reload in the same visit');
+    await page.locator('#strip .fold').click();
+    await page.locator('#strip .counts li').first().waitFor();   // unfolds
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
 });
