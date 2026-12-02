@@ -1,4 +1,4 @@
 date: 2026-12-02
 title: "Ask which wells in a licence reached a formation, from Python or the command line, each row with its source and licence."
 link: "/data/tables/wells.json"
-pr: 0
+pr: 175
