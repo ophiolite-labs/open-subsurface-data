@@ -1,0 +1,30 @@
+$ osd ask areas PL 046
+licence	NO:21156	PL 046
+licence	NO:25611579	PL 046 E
+licence	NO:27159953	PL 046 F
+
+$ osd ask units Hugin
+sodir	69	HUGIN FM	FORMATION	Norwegian Offshore Directorate (Sodir)
+
+$ osd ask wells_in_area_reached_unit --area NO:21156 --publisher sodir --unit 69
+Wells in licence PL 046 (NO:21156) with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)'s hierarchy: 17 of 114. With published tops from Norwegian Offshore Directorate (Sodir) that do not include it: 6. With no published tops from Norwegian Offshore Directorate (Sodir), so not known: 91.
+Top depths from Norwegian Offshore Directorate (Sodir): measure measured depth, reference kelly bushing, unit m. Bottom depths from Norwegian Offshore Directorate (Sodir): measure not stated, reference not stated, unit m.
+  15/9-19 SR	sodir/factpages#wellbore/2105	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-7	sodir/factpages#wellbore/218	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-6	sodir/factpages#wellbore/231	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-19 A	sodir/factpages#wellbore/3145	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-19 SR2	sodir/factpages#wellbore/3180	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-1	sodir/factpages#wellbore/322	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-2	sodir/factpages#wellbore/323	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-3	sodir/factpages#wellbore/324	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-4	sodir/factpages#wellbore/325	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-19 B	sodir/factpages#wellbore/3251	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-5	sodir/factpages#wellbore/326	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-8	sodir/factpages#wellbore/327	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-11	sodir/factpages#wellbore/329	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-12	sodir/factpages#wellbore/330	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-21 S	sodir/factpages#wellbore/3334	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-18	sodir/factpages#wellbore/36	sodir/factpages	NLOD-2.0	read 2026-12-02
+  15/9-13	sodir/factpages#wellbore/45	sodir/factpages	NLOD-2.0	read 2026-12-02
+Link: https://opensubsurfacedata.org/#ask=wells_in_area_reached_unit&area_kind=licence&area=NO:21156&publisher=sodir&unit=69&count_only=false
+(exit 0)

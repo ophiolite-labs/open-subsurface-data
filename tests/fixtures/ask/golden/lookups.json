@@ -1,0 +1,17 @@
+{
+ "areas": [
+  {"words": "PL 9046", "kind": null, "candidates": [{"kind": "licence", "area": "ZZ:9046", "name": "PL 9046"}]},
+  {"words": "pl", "kind": null, "candidates": [{"kind": "licence", "area": "ZZ:9046", "name": "PL 9046"}, {"kind": "licence", "area": "ZZ:9047", "name": "PL 9047"}, {"kind": "licence", "area": "ZZ:9048", "name": "PL 9048"}]},
+  {"words": "zz:9047", "kind": null, "candidates": [{"kind": "licence", "area": "ZZ:9047", "name": "PL 9047"}]},
+  {"words": "Fixture", "kind": null, "candidates": [{"kind": "country", "area": "ZZ", "name": "Fixture land"}, {"kind": "basin", "area": "usgs-9999", "name": "Fixture basin"}]},
+  {"words": "Fixture", "kind": "basin", "candidates": [{"kind": "basin", "area": "usgs-9999", "name": "Fixture basin"}]},
+  {"words": "nothing", "kind": null, "candidates": []}
+ ],
+ "units": [
+  {"words": "hugin", "publisher": null, "candidates": [{"publisher": "fixa", "publisher_name": "Fixture A", "unit": "F1", "name": "HUGIN FM", "level": "FORMATION"}, {"publisher": "fixa", "publisher_name": "Fixture A", "unit": "M1", "name": "HUGIN UPPER MBR", "level": "MEMBER"}, {"publisher": "fixb", "publisher_name": "Fixture B", "unit": "B1", "name": "Hugin Formation", "level": "FORMATION"}]},
+  {"words": "Nordland", "publisher": null, "candidates": [{"publisher": "fixa", "publisher_name": "Fixture A", "unit": "G3", "name": "NORDLAND GP", "level": "GROUP"}, {"publisher": "fixb", "publisher_name": "Fixture B", "unit": "B2", "name": "Nordland Group", "level": "GROUP"}]},
+  {"words": "hugin fm", "publisher": null, "candidates": [{"publisher": "fixa", "publisher_name": "Fixture A", "unit": "F1", "name": "HUGIN FM", "level": "FORMATION"}]},
+  {"words": "hugin", "publisher": "fixb", "candidates": [{"publisher": "fixb", "publisher_name": "Fixture B", "unit": "B1", "name": "Hugin Formation", "level": "FORMATION"}]},
+  {"words": "nothing", "publisher": null, "candidates": []}
+ ]
+}

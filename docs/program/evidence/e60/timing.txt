@@ -1,0 +1,8 @@
+build/catalog/tables: Wells in licence PL 046 (NO:21156) with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)'s hierarchy: 17 of 114. With published tops from Norwegian Offshore Directorate (Sodir) that do not include it: 6. With no published tops from Norwegian Offshore Directorate (Sodir), so not known: 91.
+  counts {'in_scope': 114, 'matched': 17, 'with_publisher_tops': 6, 'without_publisher_tops': 91, 'left_out_by_terms': 0}
+  cold  median 1.09 s, worst 1.11 s  (5 fresh processes)
+  warm  median 0.091 s, worst 0.094 s  (a second and third question)
+https://opensubsurfacedata.org/data/tables/: Wells in licence PL 046 (NO:21156) with a published top of HUGIN FM or of a unit below it in Norwegian Offshore Directorate (Sodir)'s hierarchy: 17 of 114. With published tops from Norwegian Offshore Directorate (Sodir) that do not include it: 6. With no published tops from Norwegian Offshore Directorate (Sodir), so not known: 91.
+  counts {'in_scope': 114, 'matched': 17, 'with_publisher_tops': 6, 'without_publisher_tops': 91, 'left_out_by_terms': 0}
+  cold  median 2.06 s, worst 2.07 s  (2 fresh processes)
+  warm  median 0.180 s, worst 0.181 s  (a second and third question)

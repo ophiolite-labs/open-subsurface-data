@@ -146,6 +146,56 @@ def cmd_areas_read(a: argparse.Namespace, get=None, today: str | None = None) ->
     return 1 if any(s["status"] == "refused" for s in summaries) else 0
 
 
+ASK_QUESTIONS = ("wells_in_area", "wells_reached_unit", "wells_in_area_reached_unit", "units_met_by_well")
+
+
+def cmd_ask(a: argparse.Namespace, opener=None) -> int:
+    """E60: one ask/1 question answered from the tables at --tables (network when that is a URL root, the
+    default: only the header documents and the files they name). Exit 0 answered, 1 refused by the tables
+    (unknown area, unit or well), 2 not an ask/1 question or tables that cannot be read."""
+    from . import ask as ask_mod
+
+    loc = a.tables
+    try:
+        if a.what in ("areas", "units"):
+            words = " ".join(a.words)
+            if a.what == "areas":
+                found = ask_mod.areas(words, loc, kind=a.area_kind_filter, opener=opener)
+                lines = [f"{c['kind']}\t{c['area']}\t{c['name']}" for c in found]
+            else:
+                found = ask_mod.units(words, loc, publisher=a.publisher, opener=opener)
+                lines = [f"{c['publisher']}\t{c['unit']}\t{c['name']}\t{c['level']}\t{c['publisher_name']}"
+                         for c in found]
+            if a.json:
+                print(ask_mod.canonical(found))
+            else:
+                print("\n".join(lines) if found else f"No {a.what[:-1]} matches '{words}'.")
+            return 0
+        if a.address:
+            q = a.address
+        elif a.what in ASK_QUESTIONS:
+            if a.words:
+                raise ask_mod.QuestionError(f"{a.what} takes its arguments as options, not words: "
+                                            f"{' '.join(a.words)}")
+            q = {"ask": a.what, "count_only": a.count_only}
+            given = {"area_kind": a.area_kind, "area": a.area, "publisher": a.publisher, "unit": a.unit,
+                     "well": a.well}
+            q.update({k: v for k, v in given.items() if v is not None and k in ask_mod.order(a.what)})
+            if "area" in q:
+                q.setdefault("area_kind", "licence")
+            if extra := [k for k, v in given.items() if v is not None and k not in ask_mod.order(a.what)]:
+                raise ask_mod.QuestionError(f"{a.what} does not take --{extra[0].replace('_', '-')}")
+        else:
+            raise ask_mod.QuestionError(f"Name a question ({', '.join(ASK_QUESTIONS)}), 'areas' or 'units', "
+                                        "or give --address.")
+        ans = ask_mod.ask(q, loc, opener=opener)
+    except ask_mod.AskError as e:
+        print(f"osd ask: {e}", file=sys.stderr)
+        return 2
+    print(ans.canonical() if a.json else str(ans))
+    return 1 if ans["refused"] else 0
+
+
 def cmd_tops_read(a: argparse.Namespace, get=None, today: str | None = None) -> int:
     """Network (E59): the named regulators' public stratigraphy tables, nothing else. Exit 1 when any read was
     refused; the committed reading of that country stays as it was."""
@@ -486,6 +536,26 @@ def main(argv: list[str] | None = None) -> int:
     par.add_argument("--summary", metavar="DIR", help="write <cc>.json per country, pr-title.txt, pr-body.md "
                      "and issue-<cc>.md for each refused read (the areas workflow)")
     par.set_defaults(fn=cmd_areas_read)
+    pa = sub.add_parser("ask", help="network unless --tables is a directory: answer an ask/1 question from the "
+                        "published tables (E60)")
+    pa.add_argument("what", nargs="?", help="wells_in_area, wells_reached_unit, wells_in_area_reached_unit, "
+                    "units_met_by_well; or 'areas' / 'units' and words to find an argument")
+    pa.add_argument("words", nargs="*", help="for 'areas' and 'units': the words to look for")
+    pa.add_argument("--area-kind", choices=["country", "province", "basin", "licence"], default=None,
+                    help="the kind of --area (default licence)")
+    pa.add_argument("--area", help="an area id, e.g. NO:21156 (find it with: osd ask areas PL 046)")
+    pa.add_argument("--publisher", help="the publisher of --unit, e.g. sodir")
+    pa.add_argument("--unit", help="the publisher's unit id, e.g. 69 (find it with: osd ask units Hugin)")
+    pa.add_argument("--well", help="a well id from the wells table, e.g. sodir/factpages#wellbore/1234")
+    pa.add_argument("--count-only", action="store_true", help="the counts and the sentence, no rows")
+    pa.add_argument("--address", help="the question in its address form, 'ask=...&...'")
+    pa.add_argument("--kind", dest="area_kind_filter", choices=["country", "province", "basin", "licence"],
+                    help="for 'areas': only this kind")
+    pa.add_argument("--tables", default="https://opensubsurfacedata.org/data/tables/",
+                    help="a directory or a URL root holding wells.json, tops.json, units.json (default: the "
+                    "published tables)")
+    pa.add_argument("--json", action="store_true", help="the canonical ask/1 answer (or the candidates)")
+    pa.set_defaults(fn=cmd_ask)
     pt = sub.add_parser("tops", help="the committed stratigraphy readings (E59)")
     tsub = pt.add_subparsers(dest="tops_cmd", required=True)
     ptr = tsub.add_parser("read", help="network: read a country's public stratigraphy tables from its regulator "

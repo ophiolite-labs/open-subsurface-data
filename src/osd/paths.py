@@ -3,7 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_DIR = ROOT / "schema"
+# a checkout's schema/, else the copies an installed wheel carries (E60: pyproject force-include)
+SCHEMA_DIR = ROOT / "schema" if (ROOT / "schema").is_dir() else Path(__file__).resolve().parent / "schema"
 RECORDS_DIR = ROOT / "records"
 OUTLINES_DIR = ROOT / "outlines"
 AREAS_DIR = ROOT / "areas"   # committed area files, area/1 (E46)

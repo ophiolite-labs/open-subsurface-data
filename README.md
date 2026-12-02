@@ -69,6 +69,44 @@ A dataset behind a sign-in returns no files and a `todo` line naming where to si
 bytes do not match the recorded sha256 raises. `python -m osd.script opm/norne nlog/nlog -o get.py`
 writes the same kind of file for several datasets from a built catalogue.
 
+## Ask
+
+Questions about wells, answered from the tables the catalogue publishes (`data/tables/wells`, `tops`,
+`units`), on your own machine. The questions and the answer are fixed by `schema/ask.schema.json`
+(ask/1): wells in an area, wells that reached a unit, both together, and the units a well met. Each
+row names its source, licence and day read, and the sentence says what the count is out of. A well
+with no published top is never counted as "did not reach".
+
+From Python:
+
+```python
+import osd
+
+osd.ask.areas("PL 046")          # candidates: [{'kind': 'licence', 'area': 'NO:21156', 'name': 'PL 046'}, ...]
+osd.ask.units("Hugin")           # candidates, per publisher: [{'publisher': 'sodir', 'unit': '69', ...}]
+a = osd.ask.wells_in_area_reached_unit("NO:21156", "sodir", "69")
+print(a)                         # "... 17 of 114 ...", the rows, the link that shows it on the site
+a.rows                           # plain dicts; a.table() is a pandas DataFrame when pandas is there
+```
+
+From the command line:
+
+```
+osd ask areas PL 046
+osd ask units Hugin
+osd ask wells_in_area_reached_unit --area NO:21156 --publisher sodir --unit 69
+osd ask wells_in_area_reached_unit --area NO:21156 --publisher sodir --unit 69 --json   # the ask/1 answer
+```
+
+From an assistant: `osd mcp` is an MCP server over standard input and output, which your MCP
+client starts. It offers the four questions and the two lookups as tools, and arrives with the
+second pull request of E60.
+
+`tables=` (or `--tables`) is a directory or a URL root. The default is the published
+`https://opensubsurfacedata.org/data/tables/`. The engine reads the three header documents and the
+files they name, checks each file's sha256, and keeps them for the life of the process. It reads
+nothing else and writes nothing.
+
 ## Contribute a dataset
 
 Copy `records/_template.yaml` to `records/<publisher>/<dataset>.yaml`, fill in what the

@@ -1,0 +1,12 @@
+killed  M1 sha256 check removed  FAILED tests/test_ask.py::test_a_file_whose_bytes_differ_from_its_header_is_refused_with_both_digests
+killed  M2 version check removed  FAILED tests/test_ask.py::test_a_header_of_another_version_or_malformed_is_refused_before_use[version]
+killed  M3 count_only ignored  FAILED tests/test_ask.py::test_golden_answers_from_a_directory_and_a_url[02-wells-in-area-count.json]
+killed  M4 the hierarchy ignored  FAILED tests/test_ask.py::test_golden_answers_from_a_directory_and_a_url[04-wells-reached-unit.json]
+killed  M5 withhold ignored  FAILED tests/test_ask.py::test_golden_answers_from_a_directory_and_a_url[14-test-case-terms.json]
+killed  M6 no-tops wells counted as not reached  FAILED tests/test_ask.py::test_golden_answers_from_a_directory_and_a_url[06-test-case.json]
+killed  M7 the opener asked for a file no header names  FAILED tests/test_ask.py::test_golden_answers_from_a_directory_and_a_url[01-wells-in-area.json]
+killed  M8 the cache keyed by location only  FAILED tests/test_ask.py::test_a_changed_header_makes_its_table_read_anew - F...
+killed  M9 the lookups choose the first candidate  FAILED tests/test_ask.py::test_area_lookup[pl-None] - AssertionError: assert ...
+killed  M10 import osd imports the engine eagerly  FAILED tests/test_ask.py::test_import_osd_imports_neither_the_engine_nor_the_tool
+killed  M13 header validation removed  FAILED tests/test_ask.py::test_a_header_of_another_version_or_malformed_is_refused_before_use[sources]
+killed  M14 answer validation removed  FAILED tests/test_ask.py::test_ask_never_returns_an_answer_that_is_not_ask1
