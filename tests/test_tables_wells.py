@@ -234,3 +234,42 @@ def test_a_day_not_recorded_writes_no_table_and_removes_an_older_one(tmp_path, c
 
 def test_row_is_names_real_sources_only():
     assert set(tables.ROW_IS) <= set(load_records(paths.RECORDS_DIR))
+
+
+# --- in osd build (the call line): the two files, files.txt, every other output unchanged ---------------
+
+def _fixture_build(out: Path, tmp: Path) -> None:
+    from datetime import UTC, datetime
+
+    from osd.build import build
+    (tmp / "noverif").mkdir(exist_ok=True)
+    build(out, tmp / "noverif", now=datetime(2026, 12, 2, 9, tzinfo=UTC), mirror_dir=tmp / "nomirror",
+          records_dir=FIX / "records", source_commit=None, verification_commit=None, starters_dir=tmp / "nostarters",
+          areas_dir=FIX / "areas", outlines_dir=FIX / "outlines")
+
+
+def _tree(d: Path) -> dict[str, bytes]:
+    return {p.relative_to(d).as_posix(): p.read_bytes() for p in sorted(d.rglob("*")) if p.is_file()}
+
+
+def test_osd_build_writes_the_table_and_leaves_every_other_output_byte_identical(tmp_path, monkeypatch, built):
+    _fixture_build(tmp_path / "with", tmp_path)
+    monkeypatch.setattr(tables, "write_wells", lambda *a, **k: None)
+    _fixture_build(tmp_path / "without", tmp_path)
+    with_, without = _tree(tmp_path / "with"), _tree(tmp_path / "without")
+    assert set(with_) - set(without) == {"tables/wells.csv.gz", "tables/wells.json"}
+    assert {k: v for k, v in with_.items() if not k.startswith("tables/")} == without
+    assert with_["tables/wells.csv.gz"] == (built / "wells.csv.gz").read_bytes()   # built 2026-12-02, as the golden
+    assert with_["tables/wells.json"] == (built / "wells.json").read_bytes()
+
+
+def test_files_txt_names_the_table_files_with_size_and_fingerprint(tmp_path):
+    import hashlib
+
+    from osd.build import write_files_list
+    _fixture_build(tmp_path / "data", tmp_path)
+    lines = write_files_list(tmp_path / "data").read_text().splitlines()
+    for name in ("wells.csv.gz", "wells.json"):
+        b = (tmp_path / "data" / "tables" / name).read_bytes()
+        assert f"tables/{name}\t{len(b)}\t{hashlib.sha256(b).hexdigest()[:16]}" in lines
+    assert "tables" in lines and not [ln for ln in lines if ln.startswith("stac/")]
