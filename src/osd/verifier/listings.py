@@ -282,6 +282,16 @@ class _Links(HTMLParser):
                 self.hrefs.append(href)
 
 
+HREF_SAFE = ":/?#[]@!$&'()*+,;=%~"
+
+
+def _href_url(base: str, href: str) -> str:
+    """The address an `<a href>` names, with what a request line cannot carry (a space, say) percent-encoded:
+    OpenEI GDR links `FORGE_3D_gravity (1).zip` as written, which urllib refuses to request (E65). An
+    already-encoded href is left as it is (`%` is kept)."""
+    return urljoin(base, quote(href.strip(), safe=HREF_SAFE))
+
+
 def _arcgis_page(text: str, base: str) -> Listing | None:
     """The ArcGIS REST services directory page of one layer (a layer URL without ?f=json)."""
     m = re.search(r"Max Record Count:</b>\s*(\d+)", text)
@@ -341,7 +351,7 @@ def read_listing(body: bytes, base: str, content_type: str = "") -> Listing:
         if re.search(r"<title>\s*Index of ", head, re.IGNORECASE):   # a server directory index: no parent, no sort links
             return Listing("directory-index", [Entry(unquote(h), urljoin(base, h)) for h in p.hrefs
                                                if not h.startswith(("?", "../", "/")) and h != ".."])
-        return Listing("html", [Entry(h, urljoin(base, h)) for h in p.hrefs])
+        return Listing("html", [Entry(h, _href_url(base, h)) for h in p.hrefs])
     if text.strip() and b"\x00" not in body[:1024] and not content_type.startswith(("application/octet", "image/")):
         return Listing("text", [Entry(s, urljoin(base, s)) for s in (x.strip() for x in text.splitlines())
                                 if s and not s.startswith("#")])

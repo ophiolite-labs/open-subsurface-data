@@ -497,6 +497,21 @@ def test_reader_release_and_index_counts():
             "https://dggs.alaska.gov/webpubs/dggs/gmc/well_data/BadamiUnitB1-11A%5B5002922829%5D.zip", None) in rows(ak)
 
 
+def test_reader_html_encodes_hrefs_a_request_cannot_carry():
+    """E65: OpenEI GDR links its files with spaces in the href; the entry keeps the name as written and
+    its URL is percent-encoded, so the hasher can request it (urllib refuses a space)."""
+    gdr = listing("gdr-submission-1144.html", "https://gdr.openei.org/submissions/1144")
+    assert gdr.shape == "html"
+    files = [(e.name, e.url) for e in gdr.entries if "/files/1144/" in e.url]
+    assert files == [("/files/1144/FORGE_3D_gravity (1).zip",
+                      "https://gdr.openei.org/files/1144/FORGE_3D_gravity%20(1).zip"),
+                     ("/files/1144/README (1).txt",
+                      "https://gdr.openei.org/files/1144/README%20(1).txt")]
+    assert all(" " not in e.url for e in gdr.entries)
+    ak = listing("ak-dggs.html", "https://dggs.alaska.gov/webpubs/dggs/gmc/well_data/")
+    assert ak.entries[0].url.startswith("https://dggs.alaska.gov/") and "%25" not in "".join(e.url for e in ak.entries)
+
+
 @pytest.mark.parametrize("name,base,shape", [
     ("ckan-gsq.json", "https://www.data.qld.gov.au/api/3/action/package_show?id=ds000005", "ckan"),
     ("danegovpl-cbdg.json", "https://api.dane.gov.pl/1.4/datasets/677/resources", "json:api"),
