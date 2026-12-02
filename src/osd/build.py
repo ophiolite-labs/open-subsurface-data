@@ -36,6 +36,7 @@ Outputs (build/catalog/):
                    shop reads the countries' at its first load and another kind's when it is chosen (E51 J13)
   areas-<kind>.geojson the geometry of those areas only (area/1 #/$defs/drawn); areas.pmtiles the same,
                    one layer per kind, z0-8, when tippecanoe is installed
+  tables/         wells.csv.gz and wells.json, the wells table (wells/1, osd.tables, E58): not read by the page
   starters/       each published pack document and its fidelity record, byte for byte (the pack
                    manifest's two documents, osd manifest --starter)
 """
@@ -52,7 +53,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import __version__, areas, changes, mirror, paths, stac, starters
+from . import __version__, areas, changes, mirror, paths, stac, starters, tables
 from .reasons import reason
 from .records import load_outline, load_records
 from .verify import is_stale
@@ -156,6 +157,7 @@ def build(out_dir: Path = paths.CATALOG_DIR, vdir: Path = paths.VERIFICATION_DIR
         "built_at": (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "records_digest": records_digest(records_out),
     }
+    tables.write_wells(out_dir, recs, catalog["built_at"][:10], outlines_dir, areas_dir, cache_dir=paths.BUILD_DIR / "areas-cache" if areas_dir == paths.AREAS_DIR else None)   # E58: tables/wells.*, when every well outline records its day read
     (out_dir / "records.json").write_text(json.dumps(
         {"tool_version": __version__, "count": len(records_out), "catalog": catalog, "records": records_out,
          "reasons": reasons},
@@ -220,6 +222,14 @@ def write_starters(out_dir: Path, starters_dir: Path, packs: list[dict]) -> None
     (out_dir / "starters.json").write_text(json.dumps({"starters": packs}, indent=2, ensure_ascii=False) + "\n")
 
 
+def _sha16(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()[:16]
+
+
 def write_files_list(site_data: Path) -> Path:
     """site/data/files.txt: one line per entry of site_data, sorted; for a file, its name, size and the
     first 16 hex of its sha256, tab-separated (a directory: the name alone). The page reads the names
@@ -238,6 +248,8 @@ def write_files_list(site_data: Path) -> Path:
             lines.append(f"{p.name}\t{p.stat().st_size}\t{h.hexdigest()[:16]}")
         else:
             lines.append(p.name)
+            if p.name == "tables":   # E58: the tables' files by their path, fingerprinted (not stac/, a whole tree)
+                lines += [f"tables/{q.name}\t{q.stat().st_size}\t{_sha16(q)}" for q in sorted(p.iterdir()) if q.is_file()]
     target = site_data / "files.txt"
     target.write_text("".join(line + "\n" for line in lines))
     return target

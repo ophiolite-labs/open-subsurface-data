@@ -1,6 +1,15 @@
 {
  "type": "FeatureCollection",
  "kind": "licence",
+ "source": {
+  "name": "Fixture areas",
+  "url": "https://fixture.invalid/areas",
+  "licence": "public domain",
+  "credit": "Fixture",
+  "edition": "2026-12-01",
+  "retrieved": "2026-12-01",
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+ },
  "features": [
   {
    "type": "Feature",
