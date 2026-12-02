@@ -1,0 +1,21 @@
+id: fixc/nooutline
+title: Fixture fixc/nooutline
+publisher:
+  name: Fixture C
+  url: https://fixture.invalid/fixc
+origin:
+  url: https://fixture.invalid/fixc/nooutline
+  access: anonymous
+licence:
+  name: Fixture C terms
+  spdx: null
+  redistribution: unknown
+  attribution: unknown
+kinds:
+- wellbore-headers
+region:
+  country: ZZ
+  bbox: [2.0, 58.3, 2.3, 58.5]
+listed_by:
+- publisher
+added: '2026-12-01'

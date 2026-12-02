@@ -1225,3 +1225,65 @@ def http_get(pause: float = 1.0, retries: int = 2, wait: float = 15.0, opener=No
             raise layers.Incomplete(f"no answer for {url}: {e}") from None
 
     return get
+
+
+# --- the area of each point (E58: wells/1's country, province, basin and licence_area per well) -----------
+
+POINT_RULE = "e58-point-1"   # the rule of point_areas; change it when the rule changes: every cached result is then stale
+
+
+def point_areas(index: dict[str, KindIndex], x: float, y: float) -> dict[str, list[str]]:
+    """Per kind, every area whose part holds the point (Part.contains: the count's own test, even-odd over
+    the part's rings, so a hole is outside, and half-open on an edge), sorted; several where areas overlap."""
+    return {k: sorted({p.key for p in ix.candidates(x, y, x, y, set()) if p.contains(x, y)})
+            for k, ix in index.items()}
+
+
+def kind_digest(areas_dir: Path, kind: str) -> str:
+    """What one kind's answers depend on: POINT_RULE and the bytes of that kind's files only."""
+    h = hashlib.sha256(f"{POINT_RULE}\0{kind}".encode())
+    for p in area_files(areas_dir):
+        rel = p.relative_to(areas_dir).as_posix()
+        if file_kind(rel) == kind:
+            h.update(rel.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def place_points(points: dict[str, list[tuple[float, float]]], areas_dir: Path = paths.AREAS_DIR,
+                 cache_dir: Path | None = None) -> tuple[dict[str, dict[str, list[list[str]]]], int]:
+    """points: {key: [(lon, lat), ...]}, the key the digest of what the points came from (an outline's
+    bytes). Returns ({key: {kind: [area ids of each point, in order]}} for every kind of KINDS, the number
+    of points looked up). cache_dir: per kind one file wells-<kind>-<kind digest>.json {key: answers}, so a
+    changed licence file looks up the licences again and nothing else, a changed outline its own points
+    only. Written whole by rename; never published."""
+    import tempfile
+
+    aset = None
+    out: dict[str, dict[str, list[list[str]]]] = {key: {} for key in points}
+    looked = 0
+    for kind in KINDS:
+        cached: dict = {}
+        cfile = cache_dir / f"wells-{kind}-{kind_digest(areas_dir, kind)[:16]}.json" if cache_dir else None
+        if cfile and cfile.exists():
+            try:
+                cached = json.loads(cfile.read_text())
+            except ValueError:
+                cached = {}
+        todo = [key for key in points if not (isinstance(cached.get(key), list) and len(cached[key]) == len(points[key]))]
+        if todo:
+            if aset is None:
+                aset = AreaSet.load(areas_dir)
+            index = {kind: KindIndex([f for _, f in aset.features(kind)])}
+            for key in todo:
+                cached[key] = [point_areas(index, x, y)[kind] for x, y in points[key]]
+                looked += len(points[key])
+        for key in points:
+            out[key][kind] = cached[key]
+        if cfile and todo:
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            for old in cache_dir.glob(f"wells-{kind}-*.json"):
+                old.unlink(missing_ok=True)
+            with tempfile.NamedTemporaryFile("w", dir=cache_dir, delete=False, suffix=".tmp") as t:
+                json.dump({key: cached[key] for key in points}, t, separators=(",", ":"))
+            Path(t.name).replace(cfile)
+    return out, looked

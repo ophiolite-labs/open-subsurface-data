@@ -1,0 +1,22 @@
+id: fixb/register
+title: Fixture fixb/register
+publisher:
+  name: Fixture B
+  url: https://fixture.invalid/fixb
+origin:
+  url: https://fixture.invalid/fixb/register
+  access: anonymous
+licence:
+  name: fixture-noncommercial
+  spdx: null
+  redistribution: restricted
+  attribution: required
+  statement: Fixture B, non-commercial
+kinds:
+- wellbore-headers
+region:
+  country: ZZ
+  bbox: [2.0, 58.3, 2.3, 58.5]
+listed_by:
+- publisher
+added: '2026-12-01'

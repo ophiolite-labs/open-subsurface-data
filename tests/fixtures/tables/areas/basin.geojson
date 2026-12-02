@@ -1,0 +1,40 @@
+{
+ "type": "FeatureCollection",
+ "kind": "basin",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "area_id": "usgs-9999",
+    "name": "Fixture basin"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       0,
+       55
+      ],
+      [
+       10,
+       55
+      ],
+      [
+       10,
+       65
+      ],
+      [
+       0,
+       65
+      ],
+      [
+       0,
+       55
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

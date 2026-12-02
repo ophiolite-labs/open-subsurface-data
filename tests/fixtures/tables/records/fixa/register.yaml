@@ -1,0 +1,23 @@
+id: fixa/register
+title: Fixture fixa/register
+publisher:
+  name: Fixture A
+  url: https://fixture.invalid/fixa
+origin:
+  url: https://fixture.invalid/fixa/register
+  access: anonymous
+licence:
+  name: Norwegian Licence for Open Government Data 2.0
+  spdx: NLOD-2.0
+  url: https://data.norge.no/nlod/en/2.0
+  redistribution: allowed
+  attribution: required
+  statement: Contains data under the NLOD distributed by Fixture A
+kinds:
+- wellbore-headers
+region:
+  country: ZZ
+  bbox: [2.0, 58.3, 2.3, 58.5]
+listed_by:
+- publisher
+added: '2026-12-01'
