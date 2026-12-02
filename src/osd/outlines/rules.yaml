@@ -166,3 +166,13 @@ nsta/production-data-by-field:
   inside: {thing: fields}   # records.json inside: the fields counted by their FIELDTYPE
   inputs:
     fields: {extractor: register-arcgis, kind: field, name: FIELDNAME, group: FIELDTYPE, file: URL}
+
+wa-dnr/oil-gas-wells:
+  min_features: 830   # 2 Dec 2026 survey: the layer counted 830 (E63 slice 2 batch 1)
+  inputs:
+    wells: {extractor: register-arcgis, kind: wellbore, uwi: API_NUMBER, name: WELL_NAME}
+
+wa-dnr/geothermal-wells:
+  min_features: 488   # 2 Dec 2026: the layer counts 489; 488 drawn, MSH17-24 served without a position (listed unplaced) (E63 slice 2 batch 1)
+  inputs:
+    wells: {extractor: register-arcgis, kind: wellbore, name: SITE_NAME}
