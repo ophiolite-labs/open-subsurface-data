@@ -127,16 +127,13 @@ main { position: fixed; inset: calc(var(--top) + var(--bar)) 0 0 0; display: gri
 .osd-ctrl .seg { display: inline-flex; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); background: #fff; overflow: hidden; }
 .osd-ctrl button { height: 30px; padding: 0 10px; border: 0; background: #fff; color: var(--fg); font-size: 13px; font-weight: 500; }
 .osd-ctrl .seg button + button { border-left: 1px solid var(--line); }
-/* E55: the outline choice as a layer chooser (a picture over each name); the names' switches beside it */
+/* E55: the outline choice as a layer chooser (a picture over each name) (E56 slice 0: no names' switch beside it) */
 .osd-ctrl .seg[aria-label="Areas drawn"] button { height: auto; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 8px 4px; }
 .osd-ctrl .thumb { width: 38px; height: 28px; border-radius: 3px; background: #eef1f4; }
 .osd-ctrl .thumb .ln { fill: none; stroke: #34465f; stroke-width: 1.2; stroke-linejoin: round; }
 .osd-ctrl .thumb .th { stroke-width: .8; opacity: .6; }
 .osd-ctrl .thumb .fl { fill: #34465f; fill-opacity: .28; stroke: none; }
 .maplibregl-ctrl.osd-ctrl button[aria-pressed="true"] .thumb { background: #fff; }
-.osd-ctrl .names { align-items: center; }
-.osd-ctrl .names .lab { padding: 0 6px 0 10px; font-size: 12px; color: var(--muted); }
-.osd-ctrl .names button[hidden] { display: none; }
 .maplibregl-ctrl.osd-ctrl button:not(:disabled):hover { background: var(--soft); }
 .maplibregl-ctrl.osd-ctrl button[aria-pressed="true"], .maplibregl-ctrl.osd-ctrl button[aria-pressed="true"]:not(:disabled):hover { background: var(--night); color: #fff; }
 .osd-ctrl button:focus-visible { outline: 3px solid #9cc3ef; outline-offset: -3px; }
