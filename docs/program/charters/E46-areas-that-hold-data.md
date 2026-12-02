@@ -167,3 +167,9 @@ record's own outline features, never from the box middle (`nsta/production-data-
 GB:P2650 and nine blocks where none of its 40 fields lies). The rule is in the cache name (`COUNT_RULE`), so
 a change to it recounts every record. Country by box middle is corrected next (four records sit in a
 neighbouring country); province and basin by box middle are an open question (H7 inbox note 1).
+
+The box middle names no country either (H7 follow-up, PR #148): a record placed only by its box middle
+sits in `region.country`, as the offshore fallback places it, when that country is an area. Four records
+moved from a neighbouring country (azu/data-room BA to HR, dov/boringen-geothermie NL to BE,
+ngu/grunnvannsborehull SE to NO, sodir/faults-and-boundaries FI to NO). The box middle still places a
+record in a province and a basin; that question is with the planner.
