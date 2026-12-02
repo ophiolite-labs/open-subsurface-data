@@ -1191,7 +1191,7 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
 });
 
 // ---- Budget (E36's method) and the live page --------------------------------------------------
-test('budget: the first load of / on the real catalogue stays under 1,010,000 bytes from the site (E55 E, ruled); fonts and libraries reported apart', { skip: noTiles }, async () => {
+test('budget: the first load of / on the real catalogue stays under 1,020,000 bytes from the site (E55 E, ruled; E63 slice 1, ruled b); fonts and libraries reported apart', { skip: noTiles }, async () => {
   for (const hash of ['', NORTH_SEA]) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const unexpected = [];
@@ -1220,7 +1220,7 @@ test('budget: the first load of / on the real catalogue stays under 1,010,000 by
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
       console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
     }
-    assert.ok(sum(site) < 1_010_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive
+    assert.ok(sum(site) < 1_020_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive; E63 (ruled b, 2 Dec): + 10 kB for the field shapes in the first view
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     await context.close();
