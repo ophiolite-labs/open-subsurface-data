@@ -385,7 +385,7 @@
     ? fetch(`data/wells-z${z}.json`).then(r => r.ok ? r.json() : { records: [], rows: [] }).catch(() => ({ records: [], rows: [] }))
     : Promise.resolve(countWells(z)));
   const abbrev = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n);
-  let wellRecords = [];   // wells feature id -> the record ids it counts (for the row highlight)
+  let wellRecords = [], wellBy = [];   // wells feature id -> the record ids it counts (row highlight); -> {id: wells} (its card)
   // E56: a cell's wells are counted apart for each look (the word of their dataset, or known), so a
   // cluster has one look; with no kind pressed every match has the one look 'all', as before.
   function clusters(g, lookOf) {
@@ -394,10 +394,10 @@
       const id = g.records[ri], look = lookOf(id), k = look ? exact + approx : 0;
       if (!k) continue;
       const key = `${cx}/${cy}/${look}`;
-      const c = cells.get(key) || cells.set(key, { n: 0, lon: 0, lat: 0, ids: new Set(), look }).get(key);
-      c.n += k; c.lon += lon * k; c.lat += lat * k; c.ids.add(id);
+      const c = cells.get(key) || cells.set(key, { n: 0, lon: 0, lat: 0, ids: new Set(), by: {}, look }).get(key);
+      c.n += k; c.lon += lon * k; c.lat += lat * k; c.ids.add(id); c.by[id] = (c.by[id] || 0) + k;
     }
-    wellRecords = [...cells.values()].map(c => c.look === 'known' ? new Set() : c.ids);
+    wellRecords = [...cells.values()].map(c => c.look === 'known' ? new Set() : c.ids); wellBy = [...cells.values()].map(c => c.by);
     return [...cells.values()].map((c, i) => ({ type: 'Feature', id: i, geometry: { type: 'Point', coordinates: [c.lon / c.n, c.lat / c.n] },
       properties: c.n > 1 ? { point_count: c.n, point_count_abbreviated: abbrev(c.n), look: c.look } : { record_id: [...c.ids][0], kind: 'wellbore', look: c.look } }));
   }
@@ -593,7 +593,8 @@
       paint: { 'circle-color': '#2f9e63', 'circle-opacity': 0.85, 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 3, 1],
         'circle-radius': ['step', ['get', 'point_count'], 10, 50, 14, 500, 19, 5000, 25] } });
     if (glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['all', ['has', 'point_count'], NOT_KNOWN], maxzoom: CLUSTER_BELOW_ZOOM,
-      layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Regular'] },
+      layout: { 'text-field': ['step', ['get', 'point_count'], ['get', 'point_count_abbreviated'], 500, ['concat', ['get', 'point_count_abbreviated'], '\nwells']],
+        'text-size': 11, 'text-line-height': 1.05, 'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': '#ffffff' } });
     map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['all', ['!', ['has', 'point_count']], NOT_KNOWN], paint: WELL_PAINT,
       ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) }); // from it the tiles draw the wells
@@ -625,9 +626,8 @@
         setArea(id === state.area ? null : id, true);
       });
     }
-    for (const l of CLICKABLE) map.on('click', l, e => openRow(e.features[0].properties.record_id));
-    map.on('click', 'wells-cluster', e => map.easeTo({ center: e.features[0].geometry.coordinates,
-      zoom: Math.min(Math.floor(map.getZoom()) + 2, CLUSTER_BELOW_ZOOM) }));
+    for (const l of CLICKABLE) map.on('click', l, e => l === 'wells' || !map.queryRenderedFeatures(e.point, { layers: ['wells-cluster'] }).length && openRow(e.features[0].properties.record_id));   // a circle's card wins (E64)
+    map.on('click', 'wells-cluster', e => wellCard(e.features[0]));
     for (const l of [...CLICKABLE, 'wells-cluster', ...(KINDS.length ? ['areas-fill'] : [])]) {
       map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer');
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
@@ -922,6 +922,27 @@
   function syncFilterButtons() {
     const n = filterCount();
     for (const b of [$('filters-btn'), $('filters-btn-sheet')]) { const s = b.querySelector('.n'); s.hidden = !n; s.textContent = n; }
+  }
+
+  // E64 slice 2: a click on a circle opens its card: the wells in full by dataset (they sum to the circle),
+  // what else lies under the circle (outlines, placed dots), each opening its row; and "Zoom in".
+  let card = null;
+  function wellCard(f) {
+    const at = f.geometry.coordinates, n = f.properties.point_count, by = Object.entries(wellBy[f.id] || {}).sort((a, b) => b[1] - a[1]);
+    const p = map.project(at), r = n < 50 ? 10 : n < 500 ? 14 : n < 5000 ? 19 : 25, also = new Map(), WHAT = { 'survey-3d': '3D surveys', 'survey-2d': '2D surveys', field: 'fields', block: 'blocks' };
+    for (const g of map.queryRenderedFeatures([[p.x - r, p.y - r], [p.x + r, p.y + r]], { layers: ['surveys-fill', 'surveys-line', 'fields-fill', 'boxes'].filter(l => map.getLayer(l)) })) {
+      const id = g.properties.record_id, w = g.layer.id === 'boxes' ? 'placed by a dot' : WHAT[g.properties.kind];
+      if (byId[id] && w) also.set(id, [...new Set([...(also.get(id) || []), w])]);
+    }
+    const b = (id, t) => `<button type="button" class="to-row" data-id="${esc(id)}">${esc(byId[id].title)}</button>${t}`;
+    if (card) card.remove();
+    card = new maplibregl.Popup({ className: 'osd-card', maxWidth: '300px', focusAfterOpen: true }).setLngLat(at).setHTML(`<h3>${n.toLocaleString('en')} wells</h3>
+      <ul class="by">${by.map(([id, k]) => `<li data-id="${esc(id)}" data-n="${k}">${b(id, ` <span>${k.toLocaleString('en')}</span>`)}</li>`).join('')}</ul>
+      ${also.size ? `<h4>Also here</h4><ul class="also">${[...also].map(([id, w]) => `<li data-id="${esc(id)}">${b(id, ` <span>${w.join(', ')}</span>`)}</li>`).join('')}</ul>` : ''}
+      <button type="button" class="zoom">Zoom in</button>`).addTo(map);
+    const el = card.getElement();
+    el.querySelectorAll('.to-row').forEach(x => x.onclick = () => { card.remove(); openRow(x.dataset.id); });
+    el.querySelector('.zoom').onclick = () => { card.remove(); map.easeTo({ center: at, zoom: Math.min(Math.floor(map.getZoom()) + 2, CLUSTER_BELOW_ZOOM) }); };
   }
 
   // ---- The detail: today's panel as plain sections

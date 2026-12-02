@@ -1482,3 +1482,30 @@ test('E64 (acceptance 1) the strip is there with no kind pressed, covers no cont
     await context.close();
   }
 });
+
+// ---- E64 slice 2: the circle says its word; a click opens its card ----------------------------------
+test('E64 (acceptance 2) a circle of 500 wells or more says "wells" under its number, a smaller one the number alone; a click opens a card whose datasets sum to the circle and whose link opens the row', async () => {
+  const { context, page, errors } = await open(NORTH_SEA);
+  await settled(page);
+  const circles = await page.evaluate(() => { const m = window.osdMap, b = m.getCanvas().getBoundingClientRect(), seen = new Set();
+    return m.queryRenderedFeatures({ layers: ['wells-count'] }).filter(f => !seen.has(f.id) && seen.add(f.id)).map(f => { const p = m.project(f.geometry.coordinates);
+      const t = f.layer.layout['text-field']; return { n: f.properties.point_count, text: typeof t === 'string' ? t : t.toString(), x: b.x + p.x, y: b.y + p.y, inside: p.x > 40 && p.y > 140 && p.x < b.width - 60 && p.y < b.height - 90 }; }); });
+  assert.ok(circles.some(c => c.n >= 500) && circles.some(c => c.n < 500), 'both sizes in view');
+  for (const c of circles) assert.equal(/wells/.test(c.text), c.n >= 500, `${c.n}: ${JSON.stringify(c.text)}`);
+  const c = circles.filter(c => c.inside).sort((a, b) => b.n - a.n)[0];
+  await page.mouse.click(c.x, c.y);
+  const card = page.locator('.osd-card');
+  await card.waitFor();
+  assert.equal(await card.locator('h3').innerText(), `${c.n.toLocaleString('en')} wells`);
+  const by = await card.locator('ul.by li').evaluateAll(ls => ls.map(l => [l.dataset.id, Number(l.dataset.n)]));
+  assert.ok(by.length >= 1);
+  assert.equal(by.reduce((s, [, n]) => s + n, 0), c.n, 'the datasets sum to the circle');
+  assert.equal(await page.locator('#detail').isHidden(), true, 'a click on a circle opens its card, not the outline under it');
+  await page.screenshot({ path: join(OUT, 'e64-card.png') });
+  await card.locator('ul.by .to-row').first().click();
+  await page.waitForFunction(id => new URLSearchParams(location.hash.slice(1)).get('sel') === id, by[0][0]);
+  assert.equal(await page.locator('#detail').isVisible(), true, 'the row is open');
+  assert.equal(await card.count(), 0, 'the card closed');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
