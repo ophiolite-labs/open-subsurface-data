@@ -181,3 +181,8 @@ wa-demirs/3d-seismic-survey-polygons:
   min_features: 209   # 2 Dec 2026 survey: the layer counted 209 (E63 slice 2 batch 2)
   inputs:
     surveys: {extractor: register-arcgis, kind: survey-3d, name: survey_name, period_fields: {"start": "start_date", "end": "end_date"}, period_format: epoch-ms}
+
+nbmg/oil-gas-wells-through-2013:
+  min_features: 1061   # 2 Dec 2026 survey: the layer counted 1061 (E63 slice 2 batch 3)
+  inputs:
+    wells: {extractor: register-arcgis, kind: wellbore, uwi: API, name: WELL}
