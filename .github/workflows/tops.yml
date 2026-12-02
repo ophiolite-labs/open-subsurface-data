@@ -1,0 +1,90 @@
+# E59: read each country's stratigraphy tables from its regulator weekly with `osd tops read`; when a file under
+# tops/ changed, push the branch tops-read and comment the before/after counts on the standing issue "Tops read:
+# open the pull request from branch tops-read". GitHub Actions may not create pull requests here (OSD-D45), so the
+# supervisor opens it; `check` gates it like any change and the supervisor merges it: this workflow never pushes
+# to main. A read that changed nothing stays silent.
+# A refused read (no answer, empty, a column missing, a depth not a number, more than a fifth of the rows missing)
+# changes nothing and comments on the country's standing issue "Tops: <CC> read refused".
+# Network: the regulators' public stratigraphy tables (osd tops read) and GitHub (git push of the branch tops-read,
+# gh pr list/edit, gh issue create/reopen/comment). `make check` never runs this.
+# Dispatch is dry unless `dry` is false; a pull request touching this file runs it dry.
+name: tops
+on:
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "read and print the summary only; push no branch, comment on no issue"
+        type: boolean
+        default: true
+  pull_request:
+    paths: [".github/workflows/tops.yml", "src/osd/tops.py"]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+concurrency:
+  group: tops
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DRY: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry) }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with: { python-version: "3.12" }
+      - run: uv sync --frozen || uv sync
+      - name: read (one line per country; a refusal keeps the committed reading)
+        id: read
+        run: |
+          set +e
+          uv run osd tops read no --summary build/tops-read
+          echo "refused=$?" >> "$GITHUB_OUTPUT"
+      - name: the diff summary
+        run: |
+          cat build/tops-read/pr-title.txt build/tops-read/pr-body.md
+          git diff --stat -- tops
+          for f in build/tops-read/issue-*.md; do [ -e "$f" ] && cat "$f"; done; true
+      - name: push the branch and hand it to the supervisor on the standing issue
+        if: env.DRY != 'true'
+        run: |
+          [ -z "$(git status --porcelain -- tops)" ] && { echo "no tops file changed"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c tops-read
+          git add tops
+          git commit -q -m "$(cat build/tops-read/pr-title.txt)"
+          git push --force origin HEAD:refs/heads/tops-read
+          # GitHub Actions may not create pull requests in this repository (OSD-D45): the supervisor opens it,
+          # which also starts `check`. An open one is updated by the push.
+          pr=$(gh pr list --head tops-read --state open --json number -q '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$(cat build/tops-read/pr-title.txt)" --body-file build/tops-read/pr-body.md
+            ask="The open pull request #$pr now carries this read."
+          else
+            ask="Open the pull request from branch tops-read (base main) with this title and body; \`check\` runs on it."
+          fi
+          { echo "$(date -u +%F): the tops read changed a file and pushed branch \`tops-read\` ($(git rev-parse --short HEAD), run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). $ask"
+            echo; echo "Title: $(cat build/tops-read/pr-title.txt)"; echo; cat build/tops-read/pr-body.md; } > /tmp/handover.md
+          title="Tops read: open the pull request from branch tops-read"
+          n=$(gh issue list --state all --search "in:title \"$title\"" --json number,title -q ".[] | select(.title == \"$title\") | .number" | head -n1)
+          if [ -z "$n" ]; then
+            n=$(gh issue create --title "$title" --body "The standing issue of the weekly tops read (E59, OSD-D45): each read that changed a file comments here; the supervisor opens the pull request." | grep -o '[0-9]*$')
+          else
+            gh issue reopen "$n" 2>/dev/null || true
+          fi
+          gh issue comment "$n" --body-file /tmp/handover.md
+      - name: comment on the standing issue of each refused country
+        if: env.DRY != 'true' && steps.read.outputs.refused != '0'
+        run: |
+          for f in build/tops-read/issue-*.md; do
+            title=$(head -n1 "$f"); tail -n +2 "$f" > /tmp/comment.md
+            n=$(gh issue list --state open --search "in:title \"$title\"" --json number,title -q ".[] | select(.title == \"$title\") | .number" | head -n1)
+            [ -n "$n" ] || n=$(gh issue create --title "$title" --body "The standing issue of this country's tops read (E59, tops workflow)." | grep -o '[0-9]*$')
+            gh issue comment "$n" --body-file /tmp/comment.md
+          done

@@ -274,3 +274,61 @@ def test_the_committed_reading_is_text_under_the_stop_size_and_read_by_the_rules
     for name, i in doc["inputs"].items():
         assert i["columns"] == tops.SODIR["inputs"][name]["columns"]
         assert (d / i["file"]).read_text().count("\n") == i["rows"] + 1
+
+
+# --- acceptance 4: the workflow (as E51's is tested) ---------------------------------------------------------------
+
+def _workflow():
+    import yaml
+    text = (ROOT / ".github" / "workflows" / "tops.yml").read_text()
+    return text, yaml.safe_load(text)
+
+
+def test_workflow_is_weekly_never_pushes_main_and_states_its_permissions():
+    text, wf = _workflow()
+    on = wf.get("on", wf.get(True))
+    assert set(on) == {"schedule", "workflow_dispatch", "pull_request"}
+    assert on["schedule"][0]["cron"].split()[2:] == ["*", "*", "2"]                 # weekly, Tuesday
+    assert on["workflow_dispatch"]["inputs"]["dry"]["default"] is True              # a dispatch is dry unless asked
+    assert wf["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    assert "main" not in code.replace("(base main)", "") and "git push" in code
+    assert [ln.strip() for ln in code.splitlines() if "git push" in ln] == [
+        "git push --force origin HEAD:refs/heads/tops-read"]
+    assert "uv run osd tops read no --summary build/tops-read" in text
+    job = wf["jobs"]["read"]
+    assert job["env"]["DRY"].startswith("${{ github.event_name == 'pull_request' ||")
+
+
+def test_workflow_hands_the_branch_to_the_supervisor_and_never_creates_a_pull_request():
+    _, wf = _workflow()
+    steps = wf["jobs"]["read"]["steps"]
+    assert "gh pr create" not in "\n".join(s.get("run", "") for s in steps)
+    hand = next(s for s in steps if "HEAD:refs/heads/tops-read" in s.get("run", ""))
+    assert hand["if"] == "env.DRY != 'true'"
+    lines = [ln.strip() for ln in hand["run"].splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    assert lines[0] == '[ -z "$(git status --porcelain -- tops)" ] && { echo "no tops file changed"; exit 0; }'
+    push = next(i for i, ln in enumerate(lines) if ln.startswith("git push"))
+    comment = next(i for i, ln in enumerate(lines) if ln.startswith("gh issue comment"))
+    assert push < comment and lines[-1] == 'gh issue comment "$n" --body-file /tmp/handover.md'
+    assert 'title="Tops read: open the pull request from branch tops-read"' in lines
+    create = next(i for i, ln in enumerate(lines) if ln.startswith("n=$(gh issue create"))
+    assert lines[create - 1] == 'if [ -z "$n" ]; then' and 'gh issue reopen "$n" 2>/dev/null || true' in lines
+
+
+def test_workflow_comments_on_a_refusal_and_the_read_step_keeps_going():
+    _, wf = _workflow()
+    steps = wf["jobs"]["read"]["steps"]
+    read = next(s for s in steps if s.get("id") == "read")
+    assert read["run"].splitlines()[0] == "set +e" and 'echo "refused=$?" >> "$GITHUB_OUTPUT"' in read["run"]
+    refused = next(s for s in steps if "issue-*.md" in s.get("run", "") and "gh issue comment" in s.get("run", ""))
+    assert refused["if"] == "env.DRY != 'true' && steps.read.outputs.refused != '0'"
+    assert 'gh issue comment "$n" --body-file /tmp/comment.md' in refused["run"]
+    title, _ = tops.issue_text({"country": "NO", "file": "tops/no/", "read": DAY, "finding": "x"}, DAY)
+    assert title == "Tops: NO read refused"   # the title the step reads from the issue file's first line
+
+
+def test_the_reading_names_what_was_left_out_and_why():
+    for d in (ROOT / "tops" / "no", FIX / "readings" / "no"):
+        doc = json.loads((d / "reading.json").read_text())
+        assert doc["left_out"] == tops.SODIR["left_out"] and "datesyncNPD" in doc["left_out"]
