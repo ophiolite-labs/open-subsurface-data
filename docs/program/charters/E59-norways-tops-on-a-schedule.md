@@ -30,8 +30,9 @@ on a standing issue, the supervisor opens the pull request, never a push to main
    the build day.
 2. *Joined to our wells by the publisher's own wellbore identifier,* the one the Sodir outline
    carries per well point; a tops row whose wellbore has no well point is not dropped silently: it
-   is counted in the header and listed in the evidence (E57 found 0), and whether such a row can be
-   written is what tops/1 says, not the lane's choice.
+   is not written (tops/1 points `well` at wells/1 and its header has no member for it); it is
+   counted in the build's notice line and in the reading's derivation document and listed in the
+   evidence (E57 found 0) (corrected 2 Dec on the lane's note 1).
 3. *Publisher facts only.* Depths with the measure and reference Sodir's words state (top: measured
    depth, kelly bushing, m; bottom: m, measure and reference not stated), as E57 recorded; unit
    identifiers, names and rank words verbatim; the hierarchy from the overview table; several tops
