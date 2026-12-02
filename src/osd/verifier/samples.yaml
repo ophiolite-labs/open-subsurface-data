@@ -39,6 +39,8 @@ cnsoer/directory-of-offshore-wells: ["*/dow-2025.xlsx"]   # page links the direc
 cpc/onshore-well-locations: {file: true, sample: ["*"]}   # the bare CSV of six onshore wells, under 1 KB (data.gov.tw); content type not read (www3.cpc.com.tw timed out 23 Oct)
 csulb/san-diego-trough-fault-mcs-2018: ["*SDT_11_fkmigr_1500_30_150hz.sgy"]   # Dataverse dataset API (30 files, 2,770,865,947 bytes): one migrated SEG-Y profile, 21,599,680 bytes (robots 202, empty)
 csulb/san-pedro-basin-fault-mcs-2018: ["*SPB_104a_fkmigr_1500_50_150hz.sgy"]   # Dataverse dataset API (160 files, 20,463,230,528 bytes): one migrated SEG-Y profile, 7,310,240 bytes (robots 202, empty)
+doe-gdr/utah-forge-3d-gravity: ["*/FORGE_3D_gravity*.zip"]   # submission page links 2 files; FORGE_3D_gravity (1).zip, 11,786,437 bytes (E65)
+doe-gdr/utah-forge-well-58-32-logs: ["*_Run1_DSI Sonic.las"]   # submission page links 11 files; the DSI sonic LAS, 3,001,504 bytes (E65)
 dov/boringen: {sort: id}   # WFS 2.0.0 dov-pub:Boringen read whole (E38): 188,580 features on 24 Oct, above the 50,000 cap, so a partial export (the manifest's 1,000-feature GetFeature)
 dov/boringen-geothermie: {sort: id}   # WFS 2.0.0 geothermie:boringen_geothermie read whole (E38): 24,979 features on 24 Oct, 5 pages of 5,000 sorted by id
 dov/formele-stratigrafie: {sort: Interpretatiefiche}   # WFS 2.0.0 interpretaties:formele_stratigrafie (E38): 107,753 features, above the cap, a partial export; the type has no id property

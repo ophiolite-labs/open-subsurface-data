@@ -9,6 +9,7 @@ publisher: {name: "Energy and Geoscience Institute at the University of Utah (Ut
 origin:
   url: https://gdr.openei.org/submissions/1144
   access: anonymous
+  manifest_url: https://gdr.openei.org/submissions/1144
   notes: "Authors Christian Hardwick (Utah Geological Survey) and Jeff Witter (Innovate Geothermal Ltd.). 'Download All Resources 11.24 MB — 2 files'."
 licence:
   name: Creative Commons Attribution 4.0 (CC BY 4.0)
