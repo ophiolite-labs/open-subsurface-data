@@ -6,7 +6,8 @@ summary: >-
 publisher: {name: New Zealand Petroleum and Minerals, url: https://www.nzpam.govt.nz, country: NZ}
 origin:
   url: https://geodata.nzpam.govt.nz/survey/927165623
-  access: anonymous
+  access: registration
+  notes: "Each file on the survey page reads 'Login to download' and the login is RealMe (read 2 Dec 2026)."
 licence:
   name: New Zealand Crown copyright, open data terms
   spdx: null
@@ -17,7 +18,7 @@ kinds: [seismic-3d, wellbore-logs, wellbore-headers]
 region: {country: NZ, basin: Taranaki Basin, bbox: [173.7, -39.4, 174.4, -38.8]}
 listed_by: [seg-wiki, publisher]
 known_issues:
-  - "Origin repointed from the SEG wiki page (HTTP 403 to automated requests, OSD-D9) to the NZP&M geodata catalogue entry PARIHAKA-3D : PR3460, opened 23 Oct 2026; downloads there need a RealMe login (not tested)."
+  - "Origin repointed from the SEG wiki page (HTTP 403 to automated requests, OSD-D9) to the NZP&M geodata catalogue entry PARIHAKA-3D : PR3460, opened 23 Oct 2026; downloads there need a RealMe login."
   - "Exact licence instrument not yet captured (L2 pending)."
 inputs:
   - name: survey-extent
