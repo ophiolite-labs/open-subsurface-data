@@ -22,6 +22,7 @@ verifier's User-Agent. They feed the reader tests in `tests/test_verify.py`; not
 | `zenodo-record.json` | https://zenodo.org/api/records/14534965 (cited by an IODP record's notes) | 200 application/json |
 | `dataverse-geus.json` | https://dataverse.geus.dk/api/datasets/:persistentId/?persistentId=doi:10.22008/FK2/44TKZR (cited by a GEUS record) | 200 application/json |
 | `github-release-cli.json` | https://api.github.com/repos/cli/cli/releases/latest (a release with asset digests; no catalogue record uses this shape yet) | 200 application/json |
+| `gdr-submission-1144.html` | https://gdr.openei.org/submissions/1144 (E65, saved verbatim on 2 Dec 2026 with curl's own User-Agent; robots.txt 404) | 200 text/html |
 | `figshare-article.json` | **synthetic**: api.figshare.com answered 403 to the verifier's User-Agent on 23 Oct 2026; written from figshare's documented v2 article shape (`files[].download_url`, `supplied_md5`, `computed_md5`, `is_link_only`) | — |
 
 The hosts of Sodir, NLOG, NOPIMS (S3) and OPM (GitHub contents) were not fetched: their readers and
