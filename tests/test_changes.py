@@ -122,6 +122,23 @@ def test_the_fixture_entries_newest_first():
                                                                     ("2026-11-24", 80)]
 
 
+def _page_keys(fragment: str) -> str:
+    """The front page's own keys: the fragment without an ask/1 question, the run from `ask=` to its `count_only=`
+    (E61; site/app.js splitHash), whose `area=` is the question's, not the page's."""
+    p = fragment.split("&")
+    i = next((k for k, x in enumerate(p) if x.startswith("ask=")), None)
+    if i is None:
+        return fragment
+    j = next((k for k in range(i + 1, len(p)) if p[k].startswith("count_only=")), len(p) - 1)
+    return "&".join(p[:i] + p[j + 1:])
+
+
+def test_an_ask_question_in_a_link_is_not_the_pages_keys():
+    assert _page_keys("o=licence&ask=wells_in_area&area_kind=licence&area=NO:21156&count_only=false&map=5/57/3") == "o=licence&map=5/57/3"
+    assert _page_keys("ask=wells_reached_unit&publisher=sodir&unit=69") == ""
+    assert _page_keys("sel=a/b&area=NO") == "sel=a/b&area=NO"
+
+
 def test_the_committed_entries_load_and_every_link_answers_in_the_built_site(full_build):
     """Every `link` of changes/ is a page of site/ or a file of the build; an anchor is on that page."""
     entries = changes.load()
@@ -134,7 +151,7 @@ def test_the_committed_entries_load_and_every_link_answers_in_the_built_site(ful
         target = full_build / rel[len("data/"):] if rel.startswith("data/") else site / rel
         assert target.is_file(), f"{e['link']} ({e['title']}) does not answer: no {target}"
         if u.fragment and rel in ("index.html", "shop.html"):   # the front page's address (site/app.js readHash; /shop.html sends it on, E53): what it names exists
-            h = parse_qs(u.fragment)
+            h = parse_qs(_page_keys(u.fragment))
             kinds = json.loads((full_build / "areas.json").read_text())["kinds"]
             ids = {r["id"] for r in json.loads((full_build / "records.json").read_text())["records"]}
             kind = h.get("o", ["country"])[0]
