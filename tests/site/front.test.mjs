@@ -583,7 +583,7 @@ const idle = page => page.evaluate(() => new Promise(ok => window.osdMap.areTile
 const rendered = (page, layer) => page.evaluate(l => window.osdMap.getLayer(l)
   ? window.osdMap.queryRenderedFeatures({ layers: [l] }).map(f => f.properties.area_id ?? f.properties.record_id) : [], layer);
 const areaLayers = page => page.evaluate(() => window.osdMap.getStyle().layers.filter(l => /^areas-(fill|line)$/.test(l.id)).map(l => [l.id, l.source, l['source-layer'] || null]));
-const pressed = page => page.locator('.osd-ctrl .seg:not(.names) button[aria-pressed="true"]').allInnerTexts();
+const pressed = page => page.locator('.osd-ctrl .seg button[aria-pressed="true"]').allInnerTexts();
 // A kind's index is read when it is first chosen (E51 J13): wait until its areas are the ones drawn.
 const KIND_OF = { Countries: 'country', Provinces: 'province', Basins: 'basin', Licences: 'licence' };
 const choose = async (page, name) => {
@@ -713,7 +713,7 @@ test('J8 a second click on the area clears it; a click on a dataset inside an ar
   await context.close();
 });
 
-test('J9 (E55, point 8) names are on at the start and each kind has its switch: the drawn areas\' names, the datasets\' names; off and on again, and a reload keeps them', async () => {
+test('J9 (E56 slice 0, owner c-wan843) names are on where they fit and have no switch on the map; an old address with n=0, nd=0, nw=1 opens without error and names the same', async () => {
   const { index } = await areasBuilt;
   for (const k of Object.keys(KINDS)) {
     const { context, page, errors } = await openFx(`${FX_VIEW}&o=${k}`);
@@ -724,23 +724,17 @@ test('J9 (E55, point 8) names are on at the start and each kind has its switch: 
     const symbols = await page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l.type === 'symbol' && l.source !== 'openmaptiles').map(l => l.id));
     assert.equal(symbols.at(-1), 'areas-name', 'area names are the top symbol layer: placed first, they win collisions over dataset names');
     assert.equal(await page.evaluate(() => window.osdMap._fadeDuration), 0, 'fadeDuration 0');
-    const areaBtn = page.locator('.osd-ctrl .names button[data-n="names"]');
-    assert.equal(await areaBtn.innerText(), KINDS[k], 'the area names\' switch is named after what is drawn');
-    await areaBtn.click(); await idle(page);
-    assert.deepEqual(await rendered(page, 'areas-name'), [], 'area names off');
-    assert.ok((await rendered(page, 'boxes-name')).length > 0, 'dataset names stay: one switch per kind');
-    await page.getByRole('button', { name: 'Show dataset names' }).click(); await idle(page);
-    assert.deepEqual(await rendered(page, 'boxes-name'), [], 'dataset names off');
-    await page.getByRole('button', { name: 'Show well names' }).click();
-    const hash = await page.evaluate(() => location.hash);
-    for (const re of [/n=0/, /nd=0/, /nw=1/]) assert.match(hash, re);
-    await page.reload(); await frontReady(page); await idle(page);
-    assert.deepEqual(await rendered(page, 'areas-name'), [], 'a reload keeps area names off');
-    assert.deepEqual(await rendered(page, 'boxes-name'), [], 'and dataset names off');
-    assert.deepEqual(await page.locator('.osd-ctrl .names button[aria-pressed="true"]').allInnerTexts(), ['Wells'], 'and well names on');
-    assert.equal(await page.evaluate(() => window.osdMap.getLayer('wells-name') ? window.osdMap.getLayoutProperty('wells-name', 'visibility') : 'visible'), 'visible');
-    await page.locator('.osd-ctrl .names button[data-n="names"]').click(); await idle(page);
-    assert.deepEqual((await rendered(page, 'areas-name')).sort(), ids, 'on again');
+    assert.equal(await page.locator('.osd-ctrl .names, .osd-ctrl [data-n]').count(), 0, 'no Names switch on the map');
+    assert.equal(await page.getByRole('group', { name: 'Names' }).count(), 0);
+    for (const l of ['wells-name', 'wells-tiles-name', 'boxes-name', 'outlines-name', 'areas-name'])
+      assert.equal(await page.evaluate(l => window.osdMap.getLayer(l) ? window.osdMap.getLayoutProperty(l, 'visibility') : 'visible', l), 'visible', `${l} shown where it fits`);
+    // an address shared before: the old switches are read past; the names are as above and the address drops them
+    await page.goto('about:blank');
+    await page.goto(`${server.url}#${FX_VIEW}&o=${k}&n=0&nd=0&nw=1`);
+    await frontReady(page); await idle(page);
+    assert.deepEqual((await rendered(page, 'areas-name')).sort(), ids, `${k}: n=0 of an old address hides no area name`);
+    assert.ok((await rendered(page, 'boxes-name')).length > 0, 'nd=0 of an old address hides no dataset name');
+    assert.doesNotMatch(await page.evaluate(() => location.hash), /(^|&)(n|nd|nw)=/, 'the address drops the old switches');
     assert.deepEqual(errors, []);
     await context.close();
   }
@@ -767,8 +761,20 @@ test('J9 with names on, a province is named once: the base map\'s names of that 
   await page.waitForFunction(() => window.osdMap.getStyle().layers.every(l => l['source-layer'] !== 'place' || (l.layout || {}).visibility !== 'none'));
   await page.getByRole('button', { name: KINDS.province, exact: true }).click();
   await page.waitForFunction(() => window.osdMap.getStyle().layers.some(l => l.id === 'label_state' && (l.layout || {}).visibility === 'none'));
-  await page.locator('.osd-ctrl .names button[data-n="names"]').click();
-  assert.deepEqual(await hidden(), [], 'area names off: the base map\'s names back');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test('J7 (E56 slice 0, owner c-9y3bqe) an opened dataset\'s shapes are lit thinly: survey outlines 1.5, every other lit or chosen line at most 2.5', async () => {
+  const { context, page, errors } = await open(`sel=${encodeURIComponent('nlog/nlog')}&${NORTH_SEA}`);
+  await page.locator('#detail h2.title').waitFor();
+  const lit = await page.evaluate(() => window.osdMap.getStyle().layers.filter(l => l.type === 'line' && l.source !== 'openmaptiles').map(l => {
+    const w = window.osdMap.getPaintProperty(l.id, 'line-width');   // ['case', <lit or chosen>, width lit, width otherwise]
+    return [l.id, Array.isArray(w) && w[0] === 'case' ? w[2] : w]; }));
+  const by = Object.fromEntries(lit);
+  assert.equal(by['surveys-line'], 1.5); assert.equal(by['surveys-dash'], 1.5);
+  for (const [id, w] of lit) assert.ok(w <= 2.5, `${id}: ${w}`);
+  assert.ok(lit.length >= 5, lit.map(l => l[0]).join(' '));
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -1177,7 +1183,7 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
   await context.close();
   // E48: the switches are on the map, inside the screen and not covered, and a tap works
   const fx = await openFx('', PHONE);
-  for (const name of ['Basins', 'Provinces', 'Show dataset names', 'Show well names', 'Show basin names', 'Flat', 'Globe']) {
+  for (const name of ['Basins', 'Provinces', 'Flat', 'Globe']) {
     const b = fx.page.getByRole('button', { name, exact: true }), box = await b.boundingBox();
     assert.ok(box && box.x >= 0 && box.x + box.width <= PHONE.width && box.height >= 30, `${name} on screen`);
     assert.equal(await b.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true, `${name} not covered`);

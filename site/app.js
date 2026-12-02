@@ -209,7 +209,7 @@
   document.addEventListener('scroll', () => hideTip(), true);
 
   const state = { q: '', kinds: new Set(), minLevel: 0, from: null, to: null, dated: false, access: new Set(), starter: false, sel: null, pick: [],
-    kind: DEFAULT_KIND, area: null, names: true, dnames: true, wnames: false, globe: false };
+    kind: DEFAULT_KIND, area: null, names: true, dnames: true, wnames: true, globe: false };
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
     state.q = (h.get('q') || '').trim().toLowerCase();
@@ -225,11 +225,8 @@
     state.pick = [...new Set((h.get('pick') || '').split(',').filter(id => byId[id]))];
     state.kind = kindOf(h.get('o'));
     state.area = state.kind && (areaById[state.kind] || {})[h.get('area')] ? h.get('area') : null;
-    // E55 (point 8): names of the areas drawn (n), of datasets (nd) and of wells (nw); the first two on
-    // unless the address says 0, wells' off unless it says 1. An old n=1 keeps its meaning.
-    state.names = h.get('n') !== '0';
-    state.dnames = h.get('nd') !== '0';
-    state.wnames = h.get('nw') === '1';
+    // E56 slice 0 (owner, c-wan843): names have no switch; the areas drawn, the datasets and the wells are
+    // named where they fit. n=, nd= and nw= of old addresses are read past, without error.
     state.globe = h.get('p') === 'globe';
     const m = (h.get('map') || '').split('/').map(Number);
     return m.length === 3 && m.every(Number.isFinite) ? { zoom: m[0], center: [m[2], m[1]] } : null;
@@ -247,9 +244,6 @@
     if (state.pick.length) h.set('pick', state.pick.join(','));
     if (state.kind !== DEFAULT_KIND) h.set('o', state.kind || 'none');
     if (state.area) h.set('area', state.area);
-    if (!state.names) h.set('n', '0');
-    if (!state.dnames) h.set('nd', '0');
-    if (state.wnames) h.set('nw', '1');
     if (state.globe) h.set('p', 'globe');
     if (map && mapReady) {
       const c = map.getCenter();
@@ -323,27 +317,18 @@
     basin: '<path d="M5 15c0-7 7-11 15-11s14 3 14 9-5 10-13 10S5 21 5 15z" class="fl"/><path d="M5 15c0-7 7-11 15-11s14 3 14 9-5 10-13 10S5 21 5 15z" class="ln"/><path d="M11 15c2-3 6-5 10-4s7 2 8 4" class="ln th"/>',
     province: '<path d="M2 4l11-1 2 9-13 3zM13 3l12 2-3 8-7-1zM25 5l11 1-1 10-13-3zM2 15l13-3 7 1-2 12H3zM22 13l13 3-1 9H20z" class="ln"/><path d="M13 3l12 2-3 8-7-1z" class="fl"/>' };
   const thumb = k => `<svg class="thumb" viewBox="0 0 38 28" aria-hidden="true">${THUMB[k] || ''}</svg>`;
-  // E55 (point 8): one switch per kind of name, beside the outline choice, in the same control.
-  const namesCtl = control((OUTLINES.length ? seg('Areas drawn', OUTLINES.map(k => [k, `${thumb(k)}<span>${KIND_LABEL[k]}</span>`])) : '') +
-    `<div class="seg names" role="group" aria-label="Names"><span class="lab" aria-hidden="true">Names</span>${
-    [['dnames', 'Datasets', 'dataset names'], ['wnames', 'Wells', 'well names'], ['names', '', 'area names']].map(([k, t, a]) =>
-      `<button type="button" data-n="${k}" aria-pressed="false" aria-label="Show ${a}">${t}</button>`).join('')}</div>`, 'bottom-left');
-  const kindCtl = OUTLINES.length ? namesCtl : null;
+  // E56 slice 0 (owner, c-wan843): the outline choice alone; the Names switch left the map.
+  const kindCtl = OUTLINES.length ? control(seg('Areas drawn', OUTLINES.map(k => [k, `${thumb(k)}<span>${KIND_LABEL[k]}</span>`])), 'bottom-left') : null;
   const projCtl = control(seg('Projection', [['flat', 'Flat'], ['globe', 'Globe']]), 'bottom-right');
   if (kindCtl) kindCtl.querySelectorAll('.seg[aria-label="Areas drawn"] button').forEach(b => b.onclick = () => setKind(b.dataset.v === state.kind ? null : b.dataset.v));
-  namesCtl.querySelectorAll('.names button').forEach(b => b.onclick = () => setNames(b.dataset.n, !state[b.dataset.n]));
   projCtl.querySelectorAll('button').forEach(b => b.onclick = () => setGlobe(b.dataset.v === 'globe'));
   // E53: the opened credits (bottom right) wrap before they reach the switch of the kind of area (bottom left).
   // E55 F: where that leaves the credits too narrow (an 850 px window), they open above the switch instead, at full width.
-  if ('ResizeObserver' in window) { const mc = map.getContainer(), left = namesCtl.parentNode, ro = new ResizeObserver(() => {
+  if (kindCtl && 'ResizeObserver' in window) { const mc = map.getContainer(), left = kindCtl.parentNode, ro = new ResizeObserver(() => {
     mc.style.setProperty('--left-w', left.offsetWidth + 'px'); mc.style.setProperty('--left-h', left.offsetHeight + 'px');
     mc.classList.toggle('credits-lift', mc.offsetWidth - left.offsetWidth - 12 < 420); }); ro.observe(left); ro.observe(mc); }
   function syncMapControls() {
     if (kindCtl) kindCtl.querySelectorAll('.seg[aria-label="Areas drawn"] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === state.kind)));
-    namesCtl.querySelectorAll('.names button').forEach(b => b.setAttribute('aria-pressed', String(state[b.dataset.n])));
-    const an = namesCtl.querySelector('[data-n="names"]');
-    an.hidden = !state.kind; an.textContent = state.kind ? KIND_LABEL[state.kind] : '';
-    if (state.kind) an.setAttribute('aria-label', `Show ${KIND_LABEL[state.kind].toLowerCase().replace(/s$/, '')} names`);
     projCtl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.v === 'globe') === state.globe)));
     for (const b of document.querySelectorAll('#list .blk')) b.hidden = state.kind !== 'licence';
   }
@@ -444,12 +429,13 @@
     map.addSource('outlines', pmtilesMode
       ? { type: 'vector', url: 'pmtiles://' + t.source.getKey(), promoteId: { outlines: 'feature_id' } }
       : { type: 'geojson', data: outlines, promoteId: 'feature_id' });
-    const line = (color, dash) => ({ 'line-color': ['case', HL, NIGHT, color], 'line-width': ['case', HL, 3.5, 2], ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
+    // E56 slice 0 (owner, c-9y3bqe): a lit shape is thinner, its colour and fill carry it: 2.5 for fields, 1.5 for surveys.
+    const line = (color, dash) => ({ 'line-color': ['case', HL, NIGHT, color], 'line-width': ['case', HL, 2.5, 2], ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
     // Survey outlines step back below zoom 7 (a neutral ink, faint; dense grids would hide the areas)
     // and take their orange where one survey can be read; a lit one is night blue at every zoom.
     const SURVEY_INK = '#7b8592', SURVEY_ORANGE = '#d98a1c';
     const surveyLine = dash => ({ 'line-color': ['step', ['zoom'], ['case', HL, NIGHT, SURVEY_INK], 7, ['case', HL, NIGHT, SURVEY_ORANGE]],
-      'line-width': ['case', HL, 3.5, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 1, 0.3], 7, ['case', HL, 1, 0.75]],
+      'line-width': ['case', HL, 1.5, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 1, 0.3], 7, ['case', HL, 1, 0.75]],
       ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
     const under = first('wells-cluster');
     map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': ['case', HL, 0.4, 0.18] } }, under);
@@ -467,7 +453,7 @@
     applyFilters();
     if (lit.id) highlight(lit.id);
   }
-  const WELL_PAINT = { 'circle-color': '#2f9e63', 'circle-radius': ['case', HL, 6, 4], 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 2, 1] };
+  const WELL_PAINT = { 'circle-color': '#2f9e63', 'circle-radius': ['case', HL, 5, 4], 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 1.5, 1] };
   const OUTLINE_NAME = () => ({ 'text-field': ['get', 'name'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-max-width': 10, 'text-padding': 4,
     visibility: state.dnames ? 'visible' : 'none' });
   const OUTLINE_TEXT = { 'text-color': '#7a4a0c', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 };
@@ -582,7 +568,7 @@
     const src = { source: areaSource(k), ...(areaTiles ? { 'source-layer': `areas_${k}` } : {}) };
     const below = ['fields-fill', 'wells-cluster'].find(l => map.getLayer(l));
     map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
-    map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 3, 1.4] } }, below);
+    map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 2.5, 1.4] } }, below);
     map.getSource('area-labels').setData(labelsOf(k));
     if (map.getLayer('areas-name')) map.setLayerZoomRange('areas-name', k === 'licence' ? 6 : 0, 24);   // licences' names where they fit
     baseNames();
@@ -613,11 +599,6 @@
     for (const [k, ls] of Object.entries(NAME_LAYERS)) for (const l of ls)
       if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', state[k] && (k !== 'names' || state.kind) ? 'visible' : 'none');
     baseNames();
-  }
-  function setNames(k, on) {
-    state[k] = on;
-    if (mapReady) showNames();
-    syncMapControls(); writeHash();
   }
   // E53: with Names on, the base map's own names of the same kind of area give way to ours, so a
   // country is named once (the base map's place labels of class country; state for provinces).
