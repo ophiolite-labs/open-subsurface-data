@@ -13,7 +13,18 @@ Slice 1, 2 Dec 2026, on the controller (ophiolite-epic-01), branch `e60-ask-engi
   and the link
   `https://opensubsurfacedata.org/#ask=wells_in_area_reached_unit&area_kind=licence&area=NO:21156&publisher=sodir&unit=69&count_only=false`.
   The lookups: "PL 046" gives PL 046, PL 046 E and PL 046 F; "Hugin" gives Sodir's HUGIN FM (69).
-- **By an MCP client:** slice 2.
+- **By an MCP client** (slice 2): the SDK's own `ClientSession` (`mcp==2.3.0`, in a throwaway virtual
+  environment outside the repository, client name "mcp") connected to `osd mcp` over stdio on this host. It
+  needs no account and no registry. The script is `sdk_client.py`. Its output is `mcp-sdk-client-live.txt`:
+  initialize at 2025-11-25, the six tools, find_area and find_unit, the test case giving **17 of 114**
+  (`structuredContent` is ask/1 with 17 rows), and an unknown area and a bad argument, each a tool error with
+  its sentence. The wire session is pasted as sent and received, captured with `tee` on both pipes:
+  `mcp-session-client-to-server.jsonl` and `mcp-session-server-to-client.jsonl`.
+
+## The SDK, measured
+
+`sdk.md`: 33 MB in 28 packages and 28,027 lines, against our standard-library server. The stdio server is
+the choice the supervisor accepted (answer 3).
 
 ## Timings (`timing.txt`; `uv run python docs/program/evidence/e60/timing.py build/catalog/tables <url>`)
 
@@ -27,7 +38,7 @@ same question. A whole-country answer (US, 85,707 rows) takes 1.6 s, its validat
 
 ## Mutations (`mutations.txt`; `uv run python docs/program/evidence/e60/mutations.py`)
 
-12 of 12 are killed. M11, M12 and M15 are the server's (slice 2).
+16 of 16 are killed (slice 2 adds M11, M12, M15 and M16, the server's).
 
 ## An installed wheel answers (supervisor answer 2)
 

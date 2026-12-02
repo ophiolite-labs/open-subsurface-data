@@ -1,11 +1,12 @@
 """E60 mutations (strategy section 4): each patch must turn a test red. Run from the repository root:
 uv run python docs/program/evidence/e60/mutations.py   (restores every file; prints one line per mutation).
-M11, M12 and M15 are the MCP server's (slice 2)."""
+M11, M12, M15, M16 are the MCP server's (slice 2)."""
 import subprocess
 import sys
 from pathlib import Path
 
-TESTS = ["tests/test_ask.py"]
+TESTS = ["tests/test_ask.py", "tests/test_mcp.py"]
+S = "src/osd/mcp.py"
 A = "src/osd/ask.py"
 M = [
     ("M1 sha256 check removed", A, 'if digest != f["sha256"] or len(data) != f["bytes"]:', "if False:"),
@@ -25,6 +26,14 @@ M = [
     ("M13 header validation removed", A, 'if p := _problem(_validator(name, "header").iter_errors(header)):',
      "if p := None:"),
     ("M14 answer validation removed", A, "    check_answer(a)\n    return Answer(a)", "    return Answer(a)"),
+    ("M11 the server crashes on a malformed line", S, "        except ValueError as e:\n            return self._error(None, PARSE_ERROR",
+     "        except KeyError as e:\n            return self._error(None, PARSE_ERROR"),
+    ("M12 an unknown revision answered with itself", S, "self.revision = asked if asked in (REVISION, *OLDER) else REVISION",
+     "self.revision = asked if isinstance(asked, str) else REVISION"),
+    ("M15 a notification answered", S, "        if not has_id:   # a notification: never answered\n            return None",
+     "        if not has_id:   # a notification: never answered\n            return {}"),
+    ("M16 structuredContent under a revision that has none", S,
+     "if self.revision is not None and self.revision >= STRUCTURED_SINCE:", "if True:"),
 ]
 failed = 0
 for name, f, old, new in M:

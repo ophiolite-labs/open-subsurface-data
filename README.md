@@ -98,9 +98,16 @@ osd ask wells_in_area_reached_unit --area NO:21156 --publisher sodir --unit 69
 osd ask wells_in_area_reached_unit --area NO:21156 --publisher sodir --unit 69 --json   # the ask/1 answer
 ```
 
-From an assistant: `osd mcp` is an MCP server over standard input and output, which your MCP
-client starts. It offers the four questions and the two lookups as tools, and arrives with the
-second pull request of E60.
+From an assistant: `osd mcp` is an MCP server over standard input and output (protocol revision
+2025-11-25), started by the MCP client on your own machine. It offers six tools: the four questions,
+`find_area` and `find_unit`. A result's `structuredContent` is the ask/1 answer, and its text ends with
+the site link. In a client's configuration:
+
+```json
+{"mcpServers": {"osd": {"command": "uv", "args": ["run", "--directory", "/path/to/open-subsurface-data", "osd", "mcp"]}}}
+```
+
+The server offers tools only, with no resources or prompts, and needs no account or server of ours.
 
 `tables=` (or `--tables`) is a directory or a URL root. The default is the published
 `https://opensubsurfacedata.org/data/tables/`. The engine reads the three header documents and the

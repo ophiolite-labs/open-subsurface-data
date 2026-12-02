@@ -10,3 +10,7 @@ killed  M9 the lookups choose the first candidate  FAILED tests/test_ask.py::tes
 killed  M10 import osd imports the engine eagerly  FAILED tests/test_ask.py::test_import_osd_imports_neither_the_engine_nor_the_tool
 killed  M13 header validation removed  FAILED tests/test_ask.py::test_a_header_of_another_version_or_malformed_is_refused_before_use[sources]
 killed  M14 answer validation removed  FAILED tests/test_ask.py::test_ask_never_returns_an_answer_that_is_not_ask1
+killed  M11 the server crashes on a malformed line  FAILED tests/test_mcp.py::test_a_scripted_client_over_pipes - AssertionError:...
+killed  M12 an unknown revision answered with itself  FAILED tests/test_mcp.py::test_an_unknown_revision_gets_the_servers_own[2099-01-01]
+killed  M15 a notification answered  FAILED tests/test_mcp.py::test_a_scripted_client_over_pipes - KeyError: 'id'
+killed  M16 structuredContent under a revision that has none  FAILED tests/test_mcp.py::test_a_supported_revision_is_answered_with_itself[2024-11-05]
