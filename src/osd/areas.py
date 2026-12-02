@@ -8,6 +8,7 @@ build/catalog/areas-<kind>.geojson (`#/$defs/drawn`) and records[].areas.
 The count (R-S3, the charter's design 4 with its dispositions):
 - A record's positions are its committed outline features; when it has none, the middle of
   `region.bbox` (never for a `national` record); otherwise none.
+- A licence (and so a block) is named only from the record's own outline features, never from the box middle.
 - A record sits in an area when one of its positions intersects the area, exactly, on the committed
   geometry: a point inside a part (even-odd over all rings, so a hole is outside; a point on an edge
   is decided by the half-open rule), a line or ring edge that touches or crosses a part's edge, or a
@@ -38,6 +39,7 @@ from .records import Problem, geometry_problems
 
 KINDS = ("country", "province", "basin", "licence")
 CORE = ("country", "province", "basin")
+OWN_SHAPE = ("licence",)   # kinds named only from the record's own outline features (H7); blocks follow licences
 VERSION = "areas/1"
 DECIMALS = 6
 CELL = 1.0   # degrees: the cell of the part index
@@ -390,6 +392,7 @@ class Shapes:
     points: list[tuple[float, float]] = field(default_factory=list)
     edges: list[Edge] = field(default_factory=list)
     polygons: list[tuple[list[Edge], tuple[float, float, float, float]]] = field(default_factory=list)
+    boxed: bool = False   # the one point is the middle of region.bbox, not a shape of the record's own
 
     def __bool__(self) -> bool:
         return bool(self.points or self.edges or self.polygons)
@@ -423,13 +426,14 @@ def bbox_middle(b: list[float]) -> tuple[float, float]:
 
 
 def record_shapes(rec: dict, outline: dict | None) -> Shapes:
-    """The record's positions: its outline features; else its bbox middle unless it is national."""
+    """The record's positions: its outline features; else its bbox middle (`boxed`) unless it is national."""
     sh = Shapes()
     for f in (outline or {}).get("features", []):
         sh.add(f["geometry"])
     region = rec.get("region") or {}
     if not sh and not region.get("national") and region.get("bbox"):
         sh.points.append(bbox_middle(region["bbox"]))
+        sh.boxed = True
     return sh
 
 
@@ -460,7 +464,7 @@ def count(records: dict[str, dict], outlines: dict[str, dict | None], areas: Are
     out = {}
     for rid, rec in records.items():
         sh = record_shapes(rec, outlines.get(rid))
-        got = {k: index[k].hits(sh) if sh else set() for k in kinds}
+        got = {k: index[k].hits(sh) if sh and not (sh.boxed and k in OWN_SHAPE) else set() for k in kinds}
         region = rec.get("region") or {}
         c = region.get("country")
         if c in countries and (region.get("national") or not got["country"]):
@@ -523,7 +527,7 @@ def dumps_index(doc: dict) -> str:
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n"
 
 
-COUNT_RULE = "e46-count-1"   # change when the count changes: every cached result is then stale
+COUNT_RULE = "e46-count-2"   # 2: no licence from a box middle (H7). Change when the count changes: every cached result is then stale
 
 
 def area_set_digest(areas_dir: Path) -> str:
