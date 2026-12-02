@@ -1135,17 +1135,23 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     if (open) renderSelection();
   };
   $('sel-btn').onclick = () => setSelection($('selection').hidden);
+  // E56 design 5 (slice 3): the Selection says in one sentence how its datasets are got, by the rows' words,
+  // only the words present, in the words' order: "3 to download, 1 at the publisher and 1 after a step."
+  const SAY = { download: 'to download', publisher: 'at the publisher', step: 'after a step', buy: 'to buy' };
+  const sentenceOf = ids => { const n = {}; for (const id of ids) { const w = wordOf(byId[id]); n[w] = (n[w] || 0) + 1; }
+    const parts = Object.keys(SAY).filter(w => n[w]).map(w => `${n[w]} ${SAY[w]}`);
+    return parts.length < 2 ? (parts[0] || '') + '.' : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`; };
   function renderSelection() {
     const n = state.pick.length;
     $('sel-btn').querySelector('.n').textContent = n;
     const b = $('selection');
     if (b.hidden) return;
     const items = state.pick.map(id => { const r = byId[id];
-      return `<li data-id="${esc(id)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
+      return `<li data-id="${esc(id)}" data-word="${wordOf(r)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
         <p class="lic">${esc(licenceLine(r.licence))}</p>
-        <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}</p></li>`; }).join('');
+        <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}${wordOf(r) === 'download' ? '' : ` ${getLink(r)}`}</p></li>`; }).join('');
     b.innerHTML = `<header><h2>Your selection <span class="n">${n}</span></h2><button type="button" class="close" aria-label="Close your selection">✕</button></header>
-      ${n ? `<ul class="items">${items}</ul>
+      ${n ? `<p class="say" role="status">${esc(sentenceOf(state.pick))}</p><ul class="items">${items}</ul>
       <section class="get"><h3>Get the data</h3>
       <button id="python" type="button" class="amber">Python file</button>
       <button id="download" type="button" class="quiet">File list</button></section>

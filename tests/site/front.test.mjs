@@ -1395,3 +1395,20 @@ test('E56 (acceptance 2) with "Well logs" pressed a register\'s wells that no ma
   assert.deepEqual(errors, []);
   await context.close();
 });
+
+// ---- E56 slice 3: the Selection says how its datasets are got --------------------------------------
+test('E56 (acceptance 5) the Selection counts its datasets by word in one sentence; each that is not Download carries its link to the publisher', async () => {
+  const set = [...FOUR, { ...FOUR[0], id: 'e56/download-2', title: 'E56 download 2' }];
+  const pick = ['e56/buy', 'e56/download', 'e56/step', 'e56/download-2', 'e56/publisher'];
+  const { context, page, errors } = await open(`pick=${pick.join(',')}&${NORTH_SEA}`, { routes: withRecords(set) });
+  await page.locator('#sel-btn').click();
+  const say = page.locator('#selection .say');
+  assert.equal(await say.innerText(), '2 to download, 1 at the publisher, 1 after a step and 1 to buy.');
+  const links = await page.locator('#selection .items li').evaluateAll(ls => ls.map(l => [l.dataset.id, l.dataset.word, (l.querySelector('.getlink') || {}).href || null]));
+  for (const [id, w, href] of links) assert.equal(href, w === 'download' ? null : set.find(r => r.id === id).origin.url, id);
+  await page.screenshot({ path: join(OUT, 'e56-selection-sentence.png') });
+  for (const id of ['e56/download', 'e56/download-2', 'e56/publisher', 'e56/step']) await page.locator(`#selection li[data-id="${id}"] .x`).click();
+  assert.equal(await say.innerText(), '1 to buy.', 'it follows a removal');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
