@@ -18,7 +18,7 @@ Online host answers "Invalid URL") read as no rules, as the verifier does; 200 p
 | wa-dnr/geothermal-wells | Public_Geology/Geothermal/MapServer/7 | 489 | point | 2927 (ft) | allowed; 404 | **draw** (wellbore; heat-flow wells, name SITE_NAME) |
 | wa-demirs/core-library-drill-holes | SLIP Industry_and_Mining/MapServer/1 | 4,148 | point | 7844 | CC BY 4.0, allowed; 404 | **leave, for the planner** (answer 15): "Index to mineral core": mineral drill holes, not petroleum, gas, geothermal or stratigraphic wells; drawn and measured in batch 2 (4,148 points, 1,536,257 bytes), kept aside, not committed |
 | wa-demirs/3d-seismic-survey-polygons | SLIP Industry_and_Mining/MapServer/24 | 209 | polygon | 7844 | CC BY 4.0, allowed; 404 | **draw** (survey-3d; survey_name, period start_date/end_date) |
-| nbmg/oil-gas-wells-through-2013 | MineralsAndEnergy/OilAndGas/MapServer/1 | 1,061 | point | 102100 (= EPSG:3857) | CC BY 4.0, allowed; 404 | **draw** (wellbore; WELL, API; input crs EPSG:3857 as the service states) |
+| nbmg/oil-gas-wells-through-2013 | MineralsAndEnergy/OilAndGas/MapServer/1 | 1,061 | point | 102100 (= EPSG:3857) | CC BY 4.0, allowed; 404 | **ready, waits on the checker rule (OSD-D49's open question)**: live level L0 (the origin page refuses the checker), so not listed; drawn and passed in #177 (squash 2bcdb7d), reverted; branch `e63-nbmg` |
 | nsta/offshore-wellbores-top-holes | UKCS offshore petroleum wells top holes ETRS89/FeatureServer/0 | 13,395 | point | 4258 | NSTA, restricted, OSD-D38; 403 | **draw** (wellbore; NAME, WELLREGNO) |
 | on-mnr/petroleum-wells | LIO_Open08/MapServer/22 | 27,303 | point | 4269 | OGL Ontario, allowed; 404 | **draw** (wellbore register over 20,000: up to 25 MB; first-view weight to state) |
 | wa-demirs/2d-seismic-surveys | SLIP Industry_and_Mining/MapServer/23 | 35,082 | polyline | 7844 | CC BY 4.0, allowed; 404 | **measure, likely leave**: 35,082 line features; NZP&M's 990 lines are 5.8 MB, so over the 2 MB bound at 50 m is expected |
@@ -53,3 +53,21 @@ say petroleum, gas, geothermal or stratigraphic wells or boreholes. Mineral expl
 like stay a dot and are listed here with the reason, for the planner. Under it: wa-dnr/oil-gas-wells ("oil and
 gas test well sites") and wa-dnr/geothermal-wells ("geothermal and heat flow wells") hold; nbmg, nsta top holes
 and on-mnr are to be read against it in their batches; wa-demirs/core-library-drill-holes stays a dot.
+
+**Live levels (answer 18, 2 Dec 17:15; `origin/verification-results` 774ca0b, and the live `records.json`, which
+agree).** A record is drawn only when it is listed (level above L0).
+
+| record | live level | state |
+|---|---|---|
+| wa-dnr/oil-gas-wells, wa-dnr/geothermal-wells | L2 | drawn (#167) |
+| wa-demirs/3d-seismic-survey-polygons | L2 | drawn (#172) |
+| nbmg/oil-gas-wells-through-2013 | **L0** | ready, waits on the checker rule (branch `e63-nbmg`) |
+| nsta/offshore-wellbores-top-holes | L2 | drawn on branch `e63-nsta-top-holes`, **held**: +11.7 kB as sent |
+| on-mnr/petroleum-wells | L2 | batch 5 |
+| wa-demirs/core-library-drill-holes | L2 | dot (mineral holes, answer 15) |
+| wa-demirs/2d-seismic-surveys | L1 | dot (over 64 MB a page) |
+| va-energy/gas-oil-wells | L1 | dot (no licence stated; under min_features) |
+| wa-dnr/groundwater-chemistry, geophysics-database, shear-wave-database | L2 | dot (no outline kind) |
+| sodir/faults-and-boundaries | L2 | dot (no outline kind) |
+| inp-mz/actividade-de-pesquisa-e-producao | L2 | dot (redistribution forbidden) |
+| sk-mer ×4, pgi/cbdg-boreholes, cgs/vrtna-prozkoumanost | L1 | dot (over 50,000) |
