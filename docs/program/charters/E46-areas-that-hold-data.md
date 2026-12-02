@@ -157,3 +157,13 @@ time; the mutation list.
 | F17 | No change: `areas/SOURCES.md` stays E46's. |
 | F18 | Accepted: the charter keeps only deterministic invalidation and "never published"; the cache file is written by the live build only, atomically. |
 | F19 | Accepted, slice 1: `osd areas prepare` tested under a blocked socket; local-only in its help. |
+
+## Amendment, 2 Dec 2026 (H7, PR #146): what the box middle may name
+
+Design 4's positions rule now reads: a record's positions are its committed outline features; when it has
+none, the middle of `region.bbox` (never for a `national` record); otherwise none. The box middle places a
+record in a country, province or basin only: a licence, and so a block, is named only from one of the
+record's own outline features, never from the box middle (`nsta/production-data-by-field` was shown under
+GB:P2650 and nine blocks where none of its 40 fields lies). The rule is in the cache name (`COUNT_RULE`), so
+a change to it recounts every record. Country by box middle is corrected next (four records sit in a
+neighbouring country); province and basin by box middle are an open question (H7 inbox note 1).
