@@ -7,6 +7,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { ROOT, serve, launch, errorsOf } from './harness.mjs';
@@ -1283,7 +1284,11 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
 });
 
 // ---- Budget (E36's method) and the live page --------------------------------------------------
-test('budget: the first load of / on the real catalogue stays under 1,030,000 bytes from the site (E55 E, ruled; E63 slice 1, ruled b; E56 slice 2, note 4); fonts and libraries reported apart', { skip: noTiles }, async () => {
+// Answer 10 to E56/E64 (2 Dec): the budget counts the first load as Pages sends it: the bodies of the types Pages
+// compresses gzipped (level 6), archive ranges and other compressed bodies at their own size; the raw count is
+// printed beside it. Limit 440,000 bytes (raw was 1,030,000; no raise without a ruling).
+const COMPRESSED_BY_PAGES = /^(text\/|application\/(json|javascript|geo\+json|xml|manifest\+json)|image\/svg)/;
+test('budget: the first load of / on the real catalogue, as Pages sends it, stays under 440,000 bytes from the site (answer 10; raw printed beside it); fonts and libraries reported apart', { skip: noTiles }, async () => {
   for (const hash of ['', NORTH_SEA]) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const unexpected = [];
@@ -1293,17 +1298,18 @@ test('budget: the first load of / on the real catalogue stays under 1,030,000 by
     const log = [], pending = new Set();
     // Every size read is held until it is in, and a read that the closing context cuts off counts as unknown
     // (-1, not summed): no read outlives the test (it turned CI red once after #153's run).
-    page.on('requestfinished', r => { const p = r.sizes().then(s => s.responseBodySize, () => -1)
-      .then(bytes => { log.push({ url: r.url(), bytes }); pending.delete(p); }); pending.add(p); });
+    page.on('requestfinished', r => { const p = r.response().then(x => x.body().then(b => ({ bytes: b.length,
+        sent: COMPRESSED_BY_PAGES.test(x.headers()['content-type'] || '') ? gzipSync(b, { level: 6 }).length : b.length })), () => ({ bytes: -1, sent: -1 }))
+      .then(n => { log.push({ url: r.url(), ...n }); pending.delete(p); }); pending.add(p); });
     const settled = () => Promise.all([...pending]);
     await page.goto(server.url + (hash ? '#' + hash : ''));
     await frontReady(page);
     await page.waitForTimeout(300);
     await settled();
-    const sum = rs => rs.reduce((s, r) => s + Math.max(0, r.bytes), 0);
+    const sum = (rs, k = 'bytes') => rs.reduce((s, r) => s + Math.max(0, r[k]), 0);
     const site = log.filter(r => r.url.startsWith(server.url));
     const fonts = log.filter(r => /fonts\.(googleapis|gstatic)\.com/.test(r.url)), libs = log.filter(r => /unpkg\.com/.test(r.url));
-    console.log(`# front page first load #${hash}: site ${sum(site)} bytes in ${site.length} requests; libraries ${sum(libs)} bytes (unpkg, uncompressed here);`,
+    console.log(`# front page first load #${hash}: site ${sum(site, 'sent')} bytes as Pages sends them (${sum(site)} raw) in ${site.length} requests; libraries ${sum(libs)} bytes (unpkg, uncompressed here);`,
       `fonts ${sum(fonts)} bytes (answered empty offline; Google Fonts online)`);
     assert.deepEqual(site.filter(r => /outlines\.geojson|collections\.json|mirror\.json/.test(r.url)), [], 'nothing the first view does not need');
     assert.ok(site.some(r => /areas-country\.json/.test(r.url)) && site.some(r => /areas\.pmtiles/.test(r.url)), 'the countries\' index (it places records) and the area tiles');
@@ -1315,9 +1321,9 @@ test('budget: the first load of / on the real catalogue stays under 1,030,000 by
       await page.getByRole('button', { name: kind, exact: true }).click();
       await frontReady(page); await page.waitForTimeout(300); await settled();
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
-      console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
+      console.log(`# switching to ${kind} at #${hash}: site ${sum(more, 'sent')} bytes as sent (${sum(more)} raw) in ${more.length} requests`);
     }
-    assert.ok(sum(site) < 1_030_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive; E63 (ruled b, 2 Dec): + 10 kB for the field shapes in the first view; E56 slice 2 (note 4, for ruling): + 10 kB for the marks' looks and the strip (10.8 kB of app.js and style.css, 3.1 kB gzipped)
+    assert.ok(sum(site, 'sent') < 440_000, `site bytes as sent ${sum(site, 'sent')} (raw ${sum(site)})`);   // answer 10 (2 Dec): as Pages sends it; before, raw < 1,030,000 (E55 E, E63 b, E56 note 4)
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     page.removeAllListeners('requestfinished'); await settled();
