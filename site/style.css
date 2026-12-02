@@ -233,6 +233,8 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
 
 /* Phone: the map on top, the list a sheet below it that is pulled up; Filters in the sheet's head */
 @media (max-width: 720px) {
+  .maplibregl-popup.osd-card { position: fixed; transform: none !important; inset: auto 0 0 0; max-width: none !important; z-index: 30; }   /* E64: the card over the sheet */
+  .osd-card .maplibregl-popup-tip { display: none; } .osd-card .maplibregl-popup-content { max-height: 55vh; overflow: auto; border-radius: 12px 12px 0 0; box-shadow: 0 -2px 12px #0003; }
   :root { --top: 56px; --bar: 56px; --row: 104px; }
   #bar { padding: 0 12px; }
   #bar .chip { height: 40px; }
@@ -268,3 +270,8 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
   .osd-strip .sw { transform: scale(.8); margin-left: 0; margin-right: 0; }
   .osd-strip .limit { font-size: 10px; }
 }
+/* E64: a circle's card */
+.osd-card .maplibregl-popup-content { padding: 10px 12px 8px; font-size: 13px; }
+.osd-card h3 { margin: 0 18px 6px 0; font-size: 15px; } .osd-card h4 { margin: 8px 0 2px; font-size: 12px; }
+.osd-card ul { list-style: none; margin: 0; padding: 0; } .osd-card span, .osd-card h4, .osd-card .zoom { color: var(--muted); }
+.osd-card button { border: 0; background: none; padding: 0; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
