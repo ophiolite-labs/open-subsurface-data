@@ -29,4 +29,10 @@ period:
   start: "1901-01-01"
   end: "2012-09-05"
   stated: "Layer 1 field DRILL_START_DATE: min 1901-01-01, max 2012-09-05 (23 Oct 2026); the description says 'from 1890 to present'"
+inputs:
+  - name: wells
+    url: "https://gis.dnr.wa.gov/site1/rest/services/Public_Geology/Oil_and_Gas_Wells/MapServer/1"
+    format: arcgis
+    crs: "EPSG:2927"
+    stated: "Layer description (?f=json): spatialReference wkid 2927, latestWkid 2927 (NAD83(HARN) / Washington South, US survey feet); query pages state the same"
 added: 2026-10-23
