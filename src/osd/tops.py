@@ -32,6 +32,9 @@ SODIR = {
     "publisher": "sodir",
     "terms": "NLOD 2.0 (records/sodir/factpages.yaml; evidence/e51/terms.md); factpages.sodir.no has no robots.txt "
              "(404, E57); read with a generic client name, robots.txt obeyed",
+    "left_out": "Every other column Sodir serves (the tables use none of them), among them datesyncNPD: the day "
+                "of Sodir's daily sync, the same on every row and new every day, so keeping it would change every "
+                "row at every weekly read.",
     "inputs": {
         "wellbore": {"url": _FP.format("strat_litho_wellbore"),
                      "columns": ["wlbName", "wlbNpdidWellbore", "lsuNpdidLithoStrat", "lsuName", "lsuLevel",
@@ -233,6 +236,7 @@ def read_to_file(cc: str, get, today: str, tops_dir: Path = TOPS_DIR) -> dict:
         (d / f"{n}.csv").write_bytes(b)
     doc = {"reader": cc.lower(), "source": r["source"], "publisher": r["publisher"], "read": today,
            "inputs": inputs, "wellbores": wellbores, "units": units, "terms": r["terms"],
+           "left_out": r["left_out"],
            "robots": dict(sorted(getattr(get, "robots", {}).items()))}
     (d / "reading.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     return {**summary, "status": "written", "read": today}

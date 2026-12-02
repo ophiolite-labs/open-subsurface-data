@@ -326,3 +326,9 @@ def test_workflow_comments_on_a_refusal_and_the_read_step_keeps_going():
     assert 'gh issue comment "$n" --body-file /tmp/comment.md' in refused["run"]
     title, _ = tops.issue_text({"country": "NO", "file": "tops/no/", "read": DAY, "finding": "x"}, DAY)
     assert title == "Tops: NO read refused"   # the title the step reads from the issue file's first line
+
+
+def test_the_reading_names_what_was_left_out_and_why():
+    for d in (ROOT / "tops" / "no", FIX / "readings" / "no"):
+        doc = json.loads((d / "reading.json").read_text())
+        assert doc["left_out"] == tops.SODIR["left_out"] and "datesyncNPD" in doc["left_out"]

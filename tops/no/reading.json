@@ -37,6 +37,7 @@
  "wellbores": 2062,
  "units": 183,
  "terms": "NLOD 2.0 (records/sodir/factpages.yaml; evidence/e51/terms.md); factpages.sodir.no has no robots.txt (404, E57); read with a generic client name, robots.txt obeyed",
+ "left_out": "Every other column Sodir serves (the tables use none of them), among them datesyncNPD: the day of Sodir's daily sync, the same on every row and new every day, so keeping it would change every row at every weekly read.",
  "robots": {
   "https://factpages.sodir.no/robots.txt": "HTTP 404"
  }
