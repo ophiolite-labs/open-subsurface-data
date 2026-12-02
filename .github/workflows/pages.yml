@@ -48,6 +48,15 @@ jobs:
           echo "78261946e0ee8f6cb10c00c4aaf5e66858f0bfb9d870c530d6704fbcc67fb727  /tmp/tippecanoe.deb" | sha256sum -c
           sudo dpkg -i /tmp/tippecanoe.deb && tippecanoe --version
       - run: make build
+      - name: the catalogue carries the check results (OSD-D49; a dataset not checked is not listed, so a build without them would publish an empty front page)
+        run: |
+          python3 -I - <<'PY'
+          import json, sys
+          rs = json.load(open("site/data/records.json"))["records"]
+          listed = sum(1 for r in rs if r.get("level") not in (None, "L0"))
+          print(f"{listed} of {len(rs)} datasets checked")
+          sys.exit(0 if rs and listed * 2 >= len(rs) else 1)
+          PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
