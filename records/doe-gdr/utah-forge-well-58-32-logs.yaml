@@ -10,6 +10,7 @@ publisher: {name: "Energy and Geoscience Institute at the University of Utah (Ut
 origin:
   url: https://gdr.openei.org/submissions/1006
   access: anonymous
+  manifest_url: https://gdr.openei.org/submissions/1006
   notes: "DOI 10.15121/1452735 (Nash and Moore, 2018). 'Download All Resources 2.24 GB — 11 files'. DOE project EE0007080 (Utah FORGE)."
 licence:
   name: Creative Commons Attribution 4.0 (CC BY 4.0)
