@@ -104,3 +104,26 @@ only two countries have them, provided the measured cost to "usable" is reported
 (charter design 5). The record field `level` and its values are unchanged. Status: DECIDED (owner)
 for the direction; DEFAULT for (a) and (b).
 
+## OSD-D47 (2 Dec 2026, owner): the Ask tool is eventually hosted, and calls may be charged for
+
+Owner, 2 Dec 2026, on the Paper boards Ask 01 and Ask 02: "we can do the pragmatic first but we want
+to eventually make it hosted and we can charge users for mcp calls so dont forget about it." Local
+first (an MCP tool and a Python function on the person's own machine, no server of ours) is the
+start, not the end state. Consequences taken now, in the contract (family ASK, E57): the engine
+takes the tables' location as an argument and assumes no local files; every row carries source and
+licence so a hosted, paid service can leave out rows whose terms forbid it (NSTA non-commercial
+display only, OSD-D38; Sodir NLOD 2.0 allows commercial reuse with attribution); the answer has a
+count of rows left out by terms. Still to come, each an owner decision when it comes: a server, an
+account, a payment path, and which publishers' rows a charged service may carry. Status: DECIDED
+(owner) for the direction; the hosted service itself is NOT chartered.
+
+## OSD-D48 (2 Dec 2026, owner go; two defaults by the supervisor): with a kind pressed the marks say whether the data can be got
+
+Owner go of 2 Dec 2026 on the Paper boards Find 01 and Find 02 (charter E56). Four words: "To get
+now" (anonymous, files checked or better), "After a step" (registration, request), "To buy"
+(purchase), "Listed, files not checked" (anonymous, below files checked). What is known to exist but
+offered by no matching dataset stays on the map, faint. Two defaults, shown live for correction:
+(a) the four words as written; (b) access `api` (a documented service, no account, no person, no
+price) counts as anonymous in this rule. Status: DECIDED (owner) for the direction; DEFAULT for (a)
+and (b).
+
