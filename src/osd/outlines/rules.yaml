@@ -181,3 +181,8 @@ wa-demirs/3d-seismic-survey-polygons:
   min_features: 209   # 2 Dec 2026 survey: the layer counted 209 (E63 slice 2 batch 2)
   inputs:
     surveys: {extractor: register-arcgis, kind: survey-3d, name: survey_name, period_fields: {"start": "start_date", "end": "end_date"}, period_format: epoch-ms}
+
+nsta/offshore-wellbores-top-holes:
+  min_features: 13395   # 2 Dec 2026 survey: the layer counted 13395 (E63 slice 2 batch 4)
+  inputs:
+    top-holes: {extractor: register-arcgis, kind: wellbore, uwi: WELLREGNO, name: WELLREGNO}   # NAME is set on 672 of 13395 only
