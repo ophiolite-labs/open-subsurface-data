@@ -1,0 +1,18 @@
+# /: 1056573 bytes as the test counts; 434487 as Pages sends them; 23 requests
+     556628   144185  data/records.json
+     138402    22572  data/areas-licence.json
+      92376    30070  app.js?v=e56s
+      63645    63645  data/outlines.pmtiles
+      50858    50858  data/areas.pmtiles
+      21256    21256  data/outlines.pmtiles
+      21049     5634  style.css?v=e56s
+      17563     6483  data/areas-country.json
+# /#map=5.00/57.0000/3.0000: 1020191 bytes as the test counts; 389633 as Pages sends them; 22 requests
+     556628   144185  data/records.json
+     138402    22572  data/areas-licence.json
+      92376    30070  app.js?v=e56s
+      35022    35022  data/outlines.pmtiles
+      27336    27336  data/outlines.pmtiles
+      23749    23749  data/areas.pmtiles
+      21049     5634  style.css?v=e56s
+      17563     6483  data/areas-country.json

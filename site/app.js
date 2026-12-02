@@ -200,6 +200,13 @@
     'potential-fields': 'Gravity and magnetics', 'velocity-model': 'Velocity model', 'geological-model': 'Geological model',
     'airborne-em': 'Airborne EM', radiometrics: 'Radiometrics', stress: 'Stress' };
   const kindName = k => KIND_NAMES[k] || k;
+  // E56 (OSD-D48, OSD-D49): with a kind pressed, the marks take the word of their dataset (GET, above);
+  // what no listed dataset offers is drawn faint (KNOWN).
+  const KNOWN = 'Known, no matching dataset';
+  // What is known to exist (a well, a survey) though no dataset that matches offers it: with one of these
+  // kinds pressed, the marks of that sort drawn by other datasets stay on the map, faint (design 3).
+  const KNOWN_OF = { wellbore: ['wellbore-headers', 'wellbore-logs', 'wellbore-paths', 'tops', 'core', 'time-depth', 'pressure'],
+    'survey-3d': ['seismic-3d', 'seismic-4d'], 'survey-2d': ['seismic-2d'], field: ['production', 'reservoir-model'], block: ['production', 'reservoir-model'] };
   const accessIcon = a => { const x = ACCESS[a] || ACCESS.request;
     return `<span class="acc" data-access="${esc(a)}" tabindex="0" role="img" aria-label="${esc(x.alt)}"><svg viewBox="0 0 24 24" aria-hidden="true">${x.svg}</svg><span class="word" aria-hidden="true">${esc(x.label)}</span></span>`; };
   // E55 (points 10, 11): every how-obtained icon says its words in a tooltip on hover and on keyboard
@@ -384,31 +391,33 @@
     : Promise.resolve(countWells(z)));
   const abbrev = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n);
   let wellRecords = [];   // wells feature id -> the record ids it counts (for the row highlight)
-  function clusters(g, idSet) {
+  // E56: a cell's wells are counted apart for each look (the word of their dataset, or known), so a
+  // cluster has one look; with no kind pressed every match has the one look 'all', as before.
+  function clusters(g, lookOf) {
     const cells = new Map();
     for (const [cx, cy, ri, exact, approx, lon, lat] of g.rows) {
-      const id = g.records[ri], k = idSet.has(id) ? exact + approx : 0;
+      const id = g.records[ri], look = lookOf(id), k = look ? exact + approx : 0;
       if (!k) continue;
-      const key = cx * 1e5 + cy;
-      const c = cells.get(key) || cells.set(key, { n: 0, lon: 0, lat: 0, ids: new Set() }).get(key);
+      const key = `${cx}/${cy}/${look}`;
+      const c = cells.get(key) || cells.set(key, { n: 0, lon: 0, lat: 0, ids: new Set(), look }).get(key);
       c.n += k; c.lon += lon * k; c.lat += lat * k; c.ids.add(id);
     }
-    wellRecords = [...cells.values()].map(c => c.ids);
+    wellRecords = [...cells.values()].map(c => c.look === 'known' ? new Set() : c.ids);
     return [...cells.values()].map((c, i) => ({ type: 'Feature', id: i, geometry: { type: 'Point', coordinates: [c.lon / c.n, c.lat / c.n] },
-      properties: c.n > 1 ? { point_count: c.n, point_count_abbreviated: abbrev(c.n) } : { record_id: [...c.ids][0], kind: 'wellbore' } }));
+      properties: c.n > 1 ? { point_count: c.n, point_count_abbreviated: abbrev(c.n), look: c.look } : { record_id: [...c.ids][0], kind: 'wellbore', look: c.look } }));
   }
   let wellsShown = null;
   async function drawWells(force) {
     const z = Math.floor(map.getZoom()), want = z < CLUSTER_BELOW_ZOOM ? Math.max(0, z) : 'single';
     if (want === wellsShown && !force) return;
     wellsShown = want;
-    const idSet = new Set(records.filter(inArea).filter(matches).map(r => r.id));
+    const lookOf = id => marks.look[id] || (marks.known.wellbore && marks.known.ids.has(id) ? 'known' : null);
     let features;
-    if (want !== 'single') features = clusters(await gridAt(want), idSet);
+    if (want !== 'single') features = clusters(await gridAt(want), lookOf);
     else {
-      features = pmtilesMode ? [] : wellPoints.filter(f => idSet.has(f.properties.record_id))
-        .map((f, i) => ({ ...f, id: i }));
-      wellRecords = features.map(f => new Set([f.properties.record_id]));
+      features = pmtilesMode ? [] : wellPoints.filter(f => lookOf(f.properties.record_id))
+        .map((f, i) => ({ ...f, id: i, properties: { ...f.properties, look: lookOf(f.properties.record_id) } }));
+      wellRecords = features.map(f => new Set(f.properties.look === 'known' ? [] : [f.properties.record_id]));
     }
     if (wellsShown === want && map.getSource('wells')) { map.getSource('wells').setData({ type: 'FeatureCollection', features }); highlight(lit.id); }
   }
@@ -430,6 +439,85 @@
     ...(pmtilesMode ? { 'wells-tiles-name': WELL } : {}) };
   const CLICKABLE = ['surveys-fill', 'fields-fill', 'wells', 'boxes', ...(pmtilesMode ? ['wells-tiles'] : [])];
 
+  // ---- E56: with a kind pressed, the marks say whether the data can be got ------------------------
+  // Each mark of a matching dataset takes the look of its dataset's word; the four looks differ in
+  // shape as well as colour (solid, ring, dark-rimmed and larger, small and soft), so they read in grey.
+  // Known marks are a small grey, faint. With no kind pressed every layer has its paint of before.
+  const LOOK_INK = { download: '#2f9e63', publisher: '#c2861b', step: '#2c6bd6', buy: '#8a3ffc', known: '#8a94a3' };
+  const LOOKS = ['download', 'publisher', 'step', 'buy'];
+  const NONE = ['in', ['get', 'record_id'], ['literal', []]];
+  const IS_KNOWN = ['==', ['get', 'look'], 'known'], NOT_KNOWN = ['!=', ['get', 'look'], 'known'];
+  const KNOWN_DOT = { 'circle-color': LOOK_INK.known, 'circle-opacity': 0.5, 'circle-radius': 2.5, 'circle-stroke-width': 0 };
+  const KNOWN_LAYERS = ['known-line', 'known-wells', 'known-wells-tiles'];
+  const by = (L, vals, other) => ['match', L, ...Object.entries(vals).flat(), other];
+  const dot = (L, r) => ({ 'circle-color': by(L, { download: LOOK_INK.download, step: '#ffffff', buy: LOOK_INK.buy, publisher: LOOK_INK.publisher }, LOOK_INK.known),
+    'circle-opacity': by(L, { publisher: 0.6 }, 1),
+    'circle-radius': ['case', HL, r + 1, by(L, { buy: r + 1.2, publisher: r - 1 }, r)],
+    'circle-stroke-color': ['case', HL, NIGHT, by(L, { step: LOOK_INK.step, buy: NIGHT }, '#ffffff')],
+    'circle-stroke-width': ['case', HL, 1.5, by(L, { download: 1, step: 2.5, buy: 2 }, 0)] });
+  // Outlines step back below zoom 7 as before (dense grids would hide the rest) and keep their look.
+  const byZoom = (lo, hi) => ['interpolate', ['linear'], ['zoom'], 4, lo, 7, hi];
+  const fillOf = (L, f) => ['case', HL, 0.45, by(L, { download: 0.07 * f, buy: 0.28 * f, publisher: 0.04 * f }, 0)];
+  const fill = L => ({ 'fill-color': by(L, LOOK_INK, LOOK_INK.known), 'fill-opacity': byZoom(fillOf(L, 0.5), fillOf(L, 1)) });
+  const edge = (L, lit = 2.5) => ({ 'line-color': ['case', HL, NIGHT, by(L, LOOK_INK, LOOK_INK.known)],
+    'line-width': ['case', HL, lit, by(L, { download: 1.4, step: 2.4, buy: 1.4 }, 0.9)],
+    'line-opacity': byZoom(['case', HL, 1, by(L, { publisher: 0.55 }, 0.7)], ['case', HL, 1, by(L, { publisher: 0.75 }, 0.95)]) });
+  const LOOK_PAINT = {
+    wells: L => dot(L, 4), 'wells-tiles': L => dot(L, 4), boxes: L => dot(L, 5.5),
+    'wells-cluster': L => ({ 'circle-color': dot(L, 0)['circle-color'], 'circle-opacity': by(L, { publisher: 0.55, step: 0.92 }, 0.85),
+      'circle-stroke-color': ['case', HL, NIGHT, by(L, { step: LOOK_INK.step, buy: NIGHT }, '#ffffff')],
+      'circle-stroke-width': ['case', HL, 3, by(L, { step: 3, buy: 2.5, publisher: 0 }, 1)] }),
+    'wells-count': L => ({ 'text-color': by(L, { step: '#1b4f9c', publisher: '#4d3307' }, '#ffffff') }),
+    'fields-fill': fill, 'surveys-fill': fill, 'fields-line': edge, 'fields-dash': edge, 'surveys-line': L => edge(L, 1.5), 'surveys-dash': L => edge(L, 1.5) };   // E56 slice 0: lit surveys 1.5, other lines 2.5
+  // marks: the look of each matching dataset (its word with a kind pressed, else 'all') and what is known.
+  let marks = { on: false, look: {}, known: { ids: new Set(), wellbore: false, outlines: [] } };
+  const today = {};   // a layer's paint of before, read the first time it takes the looks
+  function restyle() {
+    const ofId = ['match', ['get', 'record_id'], ...LOOKS.flatMap(w => { const ids = Object.keys(marks.look).filter(id => marks.look[id] === w);
+      return ids.length ? [ids, w] : []; }), 'none'];
+    for (const [l, paint] of Object.entries(LOOK_PAINT)) {
+      if (!map.getLayer(l)) continue;
+      const L = map.getLayer(l).source === 'wells' ? ['get', 'look'] : ofId.length > 3 ? ofId : 'none';
+      const want = paint(L);
+      if (!today[l]) today[l] = Object.fromEntries(Object.keys(want).map(p => [p, map.getPaintProperty(l, p)]));
+      if (!marks.on && !today[l].on) continue;
+      for (const [p, v] of Object.entries(marks.on ? want : today[l])) if (p !== 'on') map.setPaintProperty(l, p, v);
+      today[l].on = marks.on;
+    }
+    const k = marks.known, ids = ['in', ['get', 'record_id'], ['literal', [...k.ids]]];
+    if (map.getLayer('known-line')) map.setFilter('known-line', k.outlines.length ? ['all', ['in', ['get', 'kind'], ['literal', k.outlines]], ids] : NONE);
+    if (map.getLayer('known-wells-tiles')) map.setFilter('known-wells-tiles', k.wellbore ? ['all', WELL, ids] : NONE);
+  }
+
+  // The key (design 4): on the map while a kind is pressed, naming the looks drawn in the view, and the
+  // honest limit (design 6): the answer is per dataset.
+  const SWATCH = { download: `<circle cx="8" cy="8" r="4.5" fill="${LOOK_INK.download}" stroke="#fff"/>`,
+    step: `<circle cx="8" cy="8" r="4" fill="#fff" stroke="${LOOK_INK.step}" stroke-width="2.5"/>`,
+    buy: `<circle cx="8" cy="8" r="5.5" fill="${LOOK_INK.buy}" stroke="${NIGHT}" stroke-width="2"/>`,
+    publisher: `<circle cx="8" cy="8" r="3.5" fill="${LOOK_INK.publisher}" fill-opacity=".6"/>`,
+    known: `<circle cx="8" cy="8" r="2.5" fill="${LOOK_INK.known}" fill-opacity=".5"/>` };
+  // It is the first form of the one strip on the map (E64): one line of parts, the looks the first; E64 adds
+  // the counts of the view as a part beside it and keeps the strip shown with no kind pressed.
+  const stripEl = document.createElement('div'); stripEl.id = 'strip'; stripEl.className = 'maplibregl-ctrl osd-strip'; stripEl.hidden = true;
+  stripEl.setAttribute('role', 'note'); stripEl.setAttribute('aria-label', 'What the marks say');
+  const keyEl = stripEl.appendChild(document.createElement('div')); keyEl.className = 'part looks';
+  map.addControl({ onAdd: () => stripEl, onRemove: () => stripEl.remove() }, 'top-left');
+  const KEY_LAYERS = [...Object.keys(LOOK_PAINT).filter(l => l !== 'wells-count'), ...KNOWN_LAYERS];
+  let keyShown = '';
+  function updateKey() {
+    const seen = new Set();
+    if (marks.on && mapReady) for (const f of map.queryRenderedFeatures({ layers: KEY_LAYERS.filter(l => map.getLayer(l)) })) {
+      const l = f.layer.id;
+      seen.add(KNOWN_LAYERS.includes(l) ? 'known' : f.properties.look || marks.look[f.properties.record_id]);
+    }
+    const looks = [...LOOKS, 'known'].filter(w => seen.has(w)), sig = marks.on ? looks.join() + '|' : '';
+    stripEl.style.maxWidth = `${Math.min(520, map.getContainer().clientWidth - 64)}px`;   // clear of the zoom buttons at any width
+    if (sig === keyShown) return;
+    keyShown = sig; stripEl.hidden = !marks.on;
+    keyEl.innerHTML = marks.on ? `<ul>${looks.map(w => `<li data-look="${w}"><svg viewBox="0 0 16 16" aria-hidden="true">${SWATCH[w]}</svg>${esc(GET[w] || KNOWN)}</li>`).join('')}</ul>
+      <p class="limit">by dataset, not by well</p>` : '';
+  }
+
   // E50: our sources and layers go in as soon as the base map's style is read ('style.load'), not
   // at 'load', which waits for every base map tile, sprite and font: our tiles load beside them.
   // The outlines' source and layers: at once from the GeoJSON; with tiles when their header has come,
@@ -449,7 +537,9 @@
     const surveyLine = dash => ({ 'line-color': ['step', ['zoom'], ['case', HL, NIGHT, SURVEY_INK], 7, ['case', HL, NIGHT, SURVEY_ORANGE]],
       'line-width': ['case', HL, 1.5, 0.8], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, ['case', HL, 1, 0.3], 7, ['case', HL, 1, 0.75]],
       ...(dash ? { 'line-dasharray': [2, 2] } : {}) });
-    const under = first('wells-cluster');
+    const under = first('known-wells', 'wells-cluster');
+    // E56: outlines known but offered by no matching dataset, faint, under the others; never clickable.
+    map.addLayer({ id: 'known-line', type: 'line', ...src, filter: NONE, paint: { 'line-color': LOOK_INK.known, 'line-width': 0.8, 'line-opacity': 0.6 } }, under);
     map.addLayer({ id: 'fields-fill', type: 'fill', ...src, filter: LAYER_BASE['fields-fill'], paint: { 'fill-color': '#e5484d', 'fill-opacity': ['case', HL, 0.4, 0.18] } }, under);
     map.addLayer({ id: 'fields-line', type: 'line', ...src, filter: LAYER_BASE['fields-line'], paint: line('#e5484d') }, under);
     map.addLayer({ id: 'fields-dash', type: 'line', ...src, filter: LAYER_BASE['fields-dash'], paint: line('#e5484d', true) }, under);
@@ -457,6 +547,7 @@
     map.addLayer({ id: 'surveys-line', type: 'line', ...src, filter: LAYER_BASE['surveys-line'], paint: surveyLine(false) }, under);
     map.addLayer({ id: 'surveys-dash', type: 'line', ...src, filter: LAYER_BASE['surveys-dash'], paint: surveyLine(true) }, under);
     if (!t && !late) return;   // the GeoJSON path at the start: the rest is added in order below
+    if (t) map.addLayer({ id: 'known-wells-tiles', type: 'circle', ...src, filter: NONE, minzoom: CLUSTER_BELOW_ZOOM, paint: KNOWN_DOT }, first('boxes'));
     if (t) map.addLayer({ id: 'wells-tiles', type: 'circle', ...src, filter: WELL, minzoom: CLUSTER_BELOW_ZOOM, paint: WELL_PAINT }, first('boxes'));
     if (map.getStyle().glyphs) {
       map.addLayer({ id: 'outlines-name', type: 'symbol', ...src, minzoom: 8, filter: LABEL_BASE['outlines-name'], layout: OUTLINE_NAME(), paint: OUTLINE_TEXT }, first('wells-name', 'areas-name'));
@@ -481,13 +572,18 @@
     map.addSource('wells', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addSource('boxes', { type: 'geojson', data: boxes });
     const glyphs = !!map.getStyle().glyphs;
-    map.addLayer({ id: 'wells-cluster', type: 'circle', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
+    // E56: known wells (no matching dataset offers them) in a layer of their own, under the others, never clickable.
+    map.addLayer({ id: 'known-wells', type: 'circle', source: 'wells', filter: IS_KNOWN, paint: { ...KNOWN_DOT,
+      'circle-radius': ['case', ['has', 'point_count'], ['step', ['get', 'point_count'], 5, 50, 7, 500, 9, 5000, 11], KNOWN_DOT['circle-radius']],
+      'circle-opacity': ['case', ['has', 'point_count'], 0.4, 0.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', ['has', 'point_count'], 1, 0], 'circle-stroke-opacity': 0.6 },
+      ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) });
+    map.addLayer({ id: 'wells-cluster', type: 'circle', source: 'wells', filter: ['all', ['has', 'point_count'], NOT_KNOWN], maxzoom: CLUSTER_BELOW_ZOOM,
       paint: { 'circle-color': '#2f9e63', 'circle-opacity': 0.85, 'circle-stroke-color': ['case', HL, NIGHT, '#ffffff'], 'circle-stroke-width': ['case', HL, 3, 1],
         'circle-radius': ['step', ['get', 'point_count'], 10, 50, 14, 500, 19, 5000, 25] } });
-    if (glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['has', 'point_count'], maxzoom: CLUSTER_BELOW_ZOOM,
+    if (glyphs) map.addLayer({ id: 'wells-count', type: 'symbol', source: 'wells', filter: ['all', ['has', 'point_count'], NOT_KNOWN], maxzoom: CLUSTER_BELOW_ZOOM,
       layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 11, 'text-font': ['Noto Sans Regular'] },
       paint: { 'text-color': '#ffffff' } });
-    map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['!', ['has', 'point_count']], paint: WELL_PAINT,
+    map.addLayer({ id: 'wells', type: 'circle', source: 'wells', filter: ['all', ['!', ['has', 'point_count']], NOT_KNOWN], paint: WELL_PAINT,
       ...(pmtilesMode ? { maxzoom: CLUSTER_BELOW_ZOOM } : {}) }); // from it the tiles draw the wells
     map.addLayer({ id: 'boxes', type: 'circle', source: 'boxes',
       paint: { 'circle-color': NIGHT, 'circle-radius': ['case', HL, 7, 4.5], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': ['case', HL, 2.5, 1.5] } });
@@ -500,7 +596,7 @@
     // (with tiles, the outlines' names and the tiles' wells come with their header: addOutlines)
     if (glyphs && !pmtilesMode) map.addLayer({ id: 'outlines-name', type: 'symbol', source: 'outlines', minzoom: 8, filter: LABEL_BASE['outlines-name'],
       layout: OUTLINE_NAME(), paint: OUTLINE_TEXT });
-    if (glyphs) map.addLayer({ id: 'wells-name', type: 'symbol', source: 'wells', minzoom: 10, filter: ['!', ['has', 'point_count']], layout: WELL_NAME(), paint: WELL_TEXT });
+    if (glyphs) map.addLayer({ id: 'wells-name', type: 'symbol', source: 'wells', minzoom: 10, filter: ['all', ['!', ['has', 'point_count']], NOT_KNOWN], layout: WELL_NAME(), paint: WELL_TEXT });
 
     if (KINDS.length) {
       map.addSource('area-labels', { type: 'geojson', data: labelsOf(state.kind) });
@@ -511,7 +607,7 @@
       drawKind(state.kind);
       // A dataset feature under the pointer wins; otherwise the area is the filter (a second click clears it).
       map.on('click', 'areas-fill', e => {
-        if (map.queryRenderedFeatures(e.point, { layers: [...CLICKABLE, 'wells-cluster'].filter(l => map.getLayer(l)) }).length) return;
+        if (map.queryRenderedFeatures(e.point, { layers: [...CLICKABLE, 'wells-cluster', ...KNOWN_LAYERS].filter(l => map.getLayer(l)) }).length) return;
         if (e.features[0].source !== areaSource(state.kind)) return;   // the kind chosen is not drawn yet
         const id = e.features[0].properties.area_id;
         setArea(id === state.area ? null : id, true);
@@ -525,6 +621,7 @@
       map.on('mouseleave', l, () => map.getCanvas().style.cursor = '');
     }
     map.on('zoom', () => drawWells());
+    map.on('idle', updateKey);   // E56: the key names the looks drawn once the view has settled
     // Tiles that arrive after the highlight get it too (debounced: sourcedata fires per tile).
     let again = 0;
     map.on('sourcedata', e => { if (e.sourceId === 'outlines' && e.tile && lit.id) { clearTimeout(again); again = setTimeout(() => highlight(lit.id), 120); } });
@@ -555,7 +652,7 @@
     pmtilesMode = false;
     wellPoints = outlines.features.filter(f => f.properties.kind === 'wellbore' && f.geometry.type === 'Point');
     drawn = new Set(outlines.features.map(f => f.properties.record_id)); boxesOf(); map.getSource('boxes').setData(boxes);
-    map.setLayerZoomRange('wells', 0, 24);
+    map.setLayerZoomRange('wells', 0, 24); map.setLayerZoomRange('known-wells', 0, 24);
     addOutlines(null, true);
   });
   if (!areasCame) areaTilesP.then(t => { areaTiles = t; if (t) protocol.add(t); return styleP; })
@@ -578,7 +675,7 @@
       ? { type: 'vector', url: 'pmtiles://' + areaTiles.source.getKey(), promoteId: { [`areas_${k}`]: 'area_id' }, attribution: creditOf(k) }
       : { type: 'geojson', data: base + `data/areas-${k}.geojson`, promoteId: 'area_id', attribution: creditOf(k) });
     const src = { source: areaSource(k), ...(areaTiles ? { 'source-layer': `areas_${k}` } : {}) };
-    const below = ['fields-fill', 'wells-cluster'].find(l => map.getLayer(l));
+    const below = ['fields-fill', 'known-line', 'known-wells', 'wells-cluster'].find(l => map.getLayer(l));   // E56: under the known marks too
     map.addLayer({ id: 'areas-fill', type: 'fill', ...src, paint: { 'fill-color': AREA, 'fill-opacity': ['case', SEL, 0.3, 0.14] } }, below);
     map.addLayer({ id: 'areas-line', type: 'line', ...src, paint: { 'line-color': AREA, 'line-opacity': 0.85, 'line-width': ['case', SEL, 2.5, 1.4] } }, below);
     map.getSource('area-labels').setData(labelsOf(k));
@@ -657,6 +754,11 @@
     writeHash();
     if (!mapReady) return;
     const ids = records.filter(inArea).filter(matches).map(r => r.id);
+    const on = state.kinds.size > 0, kinds = on ? Object.keys(KNOWN_OF).filter(f => KNOWN_OF[f].some(k => state.kinds.has(k))) : [];
+    marks = { on, look: Object.fromEntries(ids.map(id => [id, on ? wordOf(byId[id]) : 'all'])),
+      known: { ids: new Set(kinds.length ? records.filter(inArea).map(r => r.id).filter(id => !ids.includes(id)) : []),
+        wellbore: kinds.includes('wellbore'), outlines: kinds.filter(k => k !== 'wellbore') } };
+    restyle();
     const idFilter = ['in', ['get', 'record_id'], ['literal', ids]];
     for (const [l, f] of Object.entries(LAYER_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
     for (const [l, f] of Object.entries(LABEL_BASE)) if (map.getLayer(l)) map.setFilter(l, ['all', f, idFilter]);
@@ -670,6 +772,9 @@
     ? `<span class="stale" title="last checked ${esc(r.checked_at)}, more than ${STALE_DAYS} days ago">stale</span>` : ''}`;
   // E56 (OSD-D49 c): every listed dataset gives its link. Download leads to the files: it selects the dataset
   // and opens the Selection, where "Get the data" is; the other three open the publisher's page in a new tab.
+  // E56 (supervisor, answer 5): beside "Download" and "At the publisher" the download arrow said nothing the word
+  // does not; only the icons of what the click-through costs stay (sign-in, on request, price), with their tooltips.
+  const costIcon = r => ['step', 'buy'].includes(wordOf(r)) ? accessIcon(r.origin.access) : '';
   const getLink = (r, long) => { const w = wordOf(r);
     return w === 'download'
       ? `<button type="button" class="getlink" data-word="download" aria-label="Download ${esc(r.title)}: select it and get the data">${esc(GET.download)}</button>`
@@ -689,7 +794,7 @@
     li.innerHTML = `${plusButton(r)}<div class="t"><span class="title">${esc(r.title)}</span><span class="p">${esc(r.publisher.name)}</span>
       <span class="m">${esc(r.kinds.map(kindName).join(', '))}${span(r) ? ` · <span class="yr">${esc(yearsLabel(r))}</span>` : ''}${blocksLabel(r)
         ? `<span class="blk"${state.kind === 'licence' ? '' : ' hidden'}> · ${esc(blocksLabel(r))}</span>` : ''}</span></div>
-      <div class="s"><span class="badges">${levelBadge(r)}${getLink(r)}</span>${accessIcon(r.origin.access)}</div>`;
+      <div class="s"><span class="badges">${levelBadge(r)}${getLink(r)}</span>${costIcon(r)}</div>`;
     li.querySelector('.plus').onclick = e => { e.stopPropagation(); toggleSelected(r.id); };
     li.querySelector('.getlink').onclick = e => { e.stopPropagation(); if (e.currentTarget.dataset.word === 'download') takeDownload(r.id); };
     li.onclick = () => openRow(r.id);
@@ -834,7 +939,7 @@
     d.innerHTML = `
       <button type="button" class="back" aria-label="Back to the list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 class="title">${esc(r.title)}</h2>
-      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <span class="badges">${levelBadge(r)}</span> ${accessIcon(r.origin.access)}</p>
+      <p class="pub"><a href="${esc(r.publisher.url)}" target="_blank" rel="noopener">${esc(r.publisher.name)}</a> <span class="badges">${levelBadge(r)}</span> ${costIcon(r)}</p>
       <button type="button" class="plus wide" data-id="${esc(r.id)}" aria-pressed="${isSelected(r.id)}"><span>${isSelected(r.id) ? 'Selected' : 'Select'}</span></button>
       <p class="summary">${esc(r.summary || '')}</p>
       <table class="facts"><tbody>
@@ -1030,17 +1135,23 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
     if (open) renderSelection();
   };
   $('sel-btn').onclick = () => setSelection($('selection').hidden);
+  // E56 design 5 (slice 3): the Selection says in one sentence how its datasets are got, by the rows' words,
+  // only the words present, in the words' order: "3 to download, 1 at the publisher and 1 after a step."
+  const SAY = { download: 'to download', publisher: 'at the publisher', step: 'after a step', buy: 'to buy' };
+  const sentenceOf = ids => { const n = {}; for (const id of ids) { const w = wordOf(byId[id]); n[w] = (n[w] || 0) + 1; }
+    const parts = Object.keys(SAY).filter(w => n[w]).map(w => `${n[w]} ${SAY[w]}`);
+    return parts.length < 2 ? (parts[0] || '') + '.' : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`; };
   function renderSelection() {
     const n = state.pick.length;
     $('sel-btn').querySelector('.n').textContent = n;
     const b = $('selection');
     if (b.hidden) return;
     const items = state.pick.map(id => { const r = byId[id];
-      return `<li data-id="${esc(id)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
+      return `<li data-id="${esc(id)}" data-word="${wordOf(r)}"><div class="h"><b>${esc(r.title)}</b><button type="button" class="x" aria-label="Remove ${esc(r.title)} from the selection">Remove</button></div>
         <p class="lic">${esc(licenceLine(r.licence))}</p>
-        <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}</p></li>`; }).join('');
+        <p class="acc-line">${accessIcon(r.origin.access)} ${esc((ACCESS[r.origin.access] || ACCESS.request).line)}${wordOf(r) === 'download' ? '' : ` ${getLink(r)}`}</p></li>`; }).join('');
     b.innerHTML = `<header><h2>Your selection <span class="n">${n}</span></h2><button type="button" class="close" aria-label="Close your selection">✕</button></header>
-      ${n ? `<ul class="items">${items}</ul>
+      ${n ? `<p class="say" role="status">${esc(sentenceOf(state.pick))}</p><ul class="items">${items}</ul>
       <section class="get"><h3>Get the data</h3>
       <button id="python" type="button" class="amber">Python file</button>
       <button id="download" type="button" class="quiet">File list</button></section>
@@ -1096,7 +1207,7 @@ mine = [f for f in fc["features"] if f["properties"]["record_id"] == "${esc(r.id
   });
 
   // For the site test and the console; not an API.
-  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, words: { ...GET } };
+  window.osdShop = { listIds: () => [...shown.ids], noPlaceIds: () => [...shown.noplace], worldZoom: WORLD_ZOOM, getOf, words: { ...GET, known: KNOWN } };
 
   syncControls(); renderGone();
   listOn = true;

@@ -19,12 +19,12 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const UNCHECKED = /"checked_at":\s*"/, AT_L0 = /"level":(\s*)"L0"/g;
 export const servedAsChecked = body => UNCHECKED.test(body) ? body : body.replace(AT_L0, '"level":$1"L1"');
 
-export async function serve({ log, raw = false } = {}) {
+export async function serve({ log, raw = false, root = SITE } = {}) {   // root: another copy of site/ (E56: the page of main, measured beside)
   const server = createServer(async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
-    const file = normalize(join(SITE, p));
-    if (!file.startsWith(SITE)) { res.writeHead(403).end(); return; }
+    const file = normalize(join(root, p));
+    if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
     try {
       let body = await readFile(file);
       if (!raw && p.endsWith('/data/records.json')) body = Buffer.from(servedAsChecked(body.toString('utf8')));

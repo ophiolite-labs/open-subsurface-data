@@ -132,6 +132,14 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
   #map.credits-lift .maplibregl-ctrl-bottom-right { max-width: calc(100% - 12px); }
   #map.credits-lift .maplibregl-ctrl-attrib.maplibregl-compact-show { margin-bottom: calc(var(--left-h, 0px) + 14px); }
 }
+/* E56: the key, top left on the map while a kind is pressed: the looks drawn in the view, and the honest limit */
+.maplibregl-ctrl.osd-strip { background: rgba(255,255,255,.94); border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); padding: 6px 10px 5px 8px;
+  font-size: 12px; line-height: 1.3; color: var(--fg); max-width: 520px; pointer-events: none; }
+.osd-strip .looks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.osd-strip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.osd-strip li { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.osd-strip svg { width: 16px; height: 16px; flex: none; }
+.osd-strip .limit { margin: 0; color: var(--muted); font-size: 11px; font-style: italic; }
 .osd-ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: none !important; box-shadow: none !important; }
 .osd-ctrl .seg { display: inline-flex; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); background: #fff; overflow: hidden; }
 .osd-ctrl button { height: 30px; padding: 0 10px; border: 0; background: #fff; color: var(--fg); font-size: 13px; font-weight: 500; }
@@ -188,6 +196,8 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
 #selection .h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 #selection .x { border: 0; background: none; padding: 4px 0; color: var(--muted); text-decoration: underline; font-size: 13px; white-space: nowrap; }
 #selection .lic, #selection .acc-line { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+#selection .say { margin: 0 0 10px; font-size: 15px; }   /* E56: how the selection is got, in one sentence */
+#selection .acc-line .getlink { margin-left: 4px; vertical-align: 1px; }
 #selection .acc-line { display: flex; gap: 6px; align-items: center; }
 #selection .acc-line .acc, #selection .acc-line .acc svg { width: 18px; height: 18px; }
 .amber { display: block; width: 100%; margin: 18px 0 8px; height: 48px; border: 0; border-radius: 4px; background: var(--amber); color: var(--night);
@@ -239,4 +249,7 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
   .osd-ctrl .thumb { width: 30px; height: 22px; }
   .osd-ctrl .seg[aria-label="Areas drawn"] button { padding: 4px 6px 3px; }
   .maplibregl-ctrl-bottom-left .osd-ctrl { max-width: calc(100vw - 130px); }
+  .maplibregl-ctrl.osd-strip { margin: 6px 0 0 6px; padding: 4px 8px 3px 6px; font-size: 11px; line-height: 1.2; }
+  .osd-strip svg { width: 13px; height: 13px; }
+  .osd-strip .limit { font-size: 10px; }
 }
