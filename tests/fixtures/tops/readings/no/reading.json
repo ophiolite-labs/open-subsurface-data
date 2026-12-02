@@ -1,0 +1,41 @@
+{
+ "reader": "no",
+ "source": "fixa/register",
+ "publisher": "fixa",
+ "read": "2026-12-01",
+ "inputs": {
+  "wellbore": {
+   "url": "https://factpages.sodir.no/public?/Factpages/external/tableview/strat_litho_wellbore&rs:Command=Render&rc:Toolbar=false&rc:Parameters=f&IpAddress=not_used&CultureCode=en&rs:Format=CSV&Top100=false",
+   "bytes": 1203,
+   "sha256": "d489a6ba3e02c33bf67cc48b58137ea96f641e4e45c8291d0909ee4f26a4cb9b",
+   "file": "wellbore.csv",
+   "columns": [
+    "wlbName",
+    "wlbNpdidWellbore",
+    "lsuNpdidLithoStrat",
+    "lsuName",
+    "lsuLevel",
+    "lsuTopDepth",
+    "lsuBottomDepth"
+   ],
+   "rows": 17
+  },
+  "overview": {
+   "url": "https://factpages.sodir.no/public?/Factpages/external/tableview/strat_litho_overview&rs:Command=Render&rc:Toolbar=false&rc:Parameters=f&IpAddress=not_used&CultureCode=en&rs:Format=CSV&Top100=false",
+   "bytes": 654,
+   "sha256": "677d6252ed849f0637ea76199d2be31cab2bf47725f063bbe016e09c95ede1cf",
+   "file": "overview.csv",
+   "columns": [
+    "lsuNpdidLithoStrat",
+    "lsuName",
+    "lsuLevel",
+    "lsuNpdidLithoStratParent"
+   ],
+   "rows": 7
+  }
+ },
+ "wellbores": 10,
+ "units": 7,
+ "terms": "NLOD 2.0 (records/sodir/factpages.yaml; evidence/e51/terms.md); factpages.sodir.no has no robots.txt (404, E57); read with a generic client name, robots.txt obeyed",
+ "robots": {}
+}

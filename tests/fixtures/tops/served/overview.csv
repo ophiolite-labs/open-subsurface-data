@@ -1,0 +1,8 @@
+﻿lsuName,lsuNpdidLithoStrat,lsuLevel,lsuNameParent,lsuNpdidLithoStratParent,lsuDescription,datesyncNPD
+VESTLAND GP,G1,GROUP,,,"A unit, ""quoted"", with a comma",01.12.2026
+HUGIN FM,F1,FORMATION,VESTLAND GP,G1,"A unit, ""quoted"", with a comma",01.12.2026
+HUGIN UPPER MBR,M1,MEMBER,HUGIN FM,F1,"A unit, ""quoted"", with a comma",01.12.2026
+SLEIPNER FM,F3,FORMATION,VESTLAND GP,G1,"A unit, ""quoted"", with a comma",01.12.2026
+VIKING GP,G2,GROUP,,,"A unit, ""quoted"", with a comma",01.12.2026
+DRAUPNE FM,F2,FORMATION,VIKING GP,G2,"A unit, ""quoted"", with a comma",01.12.2026
+NORDLAND GP,G3,GROUP,,,"A unit, ""quoted"", with a comma",01.12.2026

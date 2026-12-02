@@ -146,6 +146,32 @@ def cmd_areas_read(a: argparse.Namespace, get=None, today: str | None = None) ->
     return 1 if any(s["status"] == "refused" for s in summaries) else 0
 
 
+def cmd_tops_read(a: argparse.Namespace, get=None, today: str | None = None) -> int:
+    """Network (E59): the named regulators' public stratigraphy tables, nothing else. Exit 1 when any read was
+    refused; the committed reading of that country stays as it was."""
+    from . import tops as tops_mod
+
+    today = today or datetime.now(UTC).date().isoformat()
+    get = get or tops_mod.http_get()
+    summaries = [tops_mod.read_to_file(cc, get, today, Path(a.tops)) for cc in a.country]
+    for s in summaries:
+        counts = ", ".join(f"{n} {s['before'].get(n, 0)} -> {s['after'].get(n, 0)}" for n in sorted(s["after"]))
+        print(f"{s['country']}: {s['status']}" + (f", {counts}" if counts else "")
+              + (f"; refused: {s['finding']}" if s["finding"] else ""))
+    if a.summary:
+        out = Path(a.summary)
+        out.mkdir(parents=True, exist_ok=True)
+        for s in summaries:
+            (out / f"{s['country'].lower()}.json").write_text(json.dumps(s, indent=2) + "\n")
+            if s["status"] == "refused":
+                title, body = tops_mod.issue_text(s, today)
+                (out / f"issue-{s['country'].lower()}.md").write_text(f"{title}\n{body}")
+        title, body = tops_mod.pr_text(summaries, today)
+        (out / "pr-title.txt").write_text(title + "\n")
+        (out / "pr-body.md").write_text(body)
+    return 1 if any(s["status"] == "refused" for s in summaries) else 0
+
+
 def cmd_areas_prepare(a: argparse.Namespace) -> int:
     """Local only (E46): a publisher's file already on this machine to areas/<kind>.geojson."""
     from . import areas as areas_mod
@@ -460,6 +486,15 @@ def main(argv: list[str] | None = None) -> int:
     par.add_argument("--summary", metavar="DIR", help="write <cc>.json per country, pr-title.txt, pr-body.md "
                      "and issue-<cc>.md for each refused read (the areas workflow)")
     par.set_defaults(fn=cmd_areas_read)
+    pt = sub.add_parser("tops", help="the committed stratigraphy readings (E59)")
+    tsub = pt.add_subparsers(dest="tops_cmd", required=True)
+    ptr = tsub.add_parser("read", help="network: read a country's public stratigraphy tables from its regulator "
+                          "(E59) to tops/<cc>/; a refused read leaves the committed reading")
+    ptr.add_argument("country", nargs="+", help="ISO code with a reader, e.g. no")
+    ptr.add_argument("--tops", default=str(paths.ROOT / "tops"))
+    ptr.add_argument("--summary", metavar="DIR", help="write <cc>.json per country, pr-title.txt, pr-body.md "
+                     "and issue-<cc>.md for each refused read (the tops workflow)")
+    ptr.set_defaults(fn=cmd_tops_read)
     pch = sub.add_parser("changes", help="the daily note: what changed on the site since a date, from changes/ (E54)")
     pch.add_argument("--since", required=True, help="YYYY-MM-DD: entries of this day and later")
     pch.add_argument("--top", type=int, default=3, help="at most this many, the newest, one per pull request (3)")

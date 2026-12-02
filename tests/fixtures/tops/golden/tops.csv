@@ -1,0 +1,17 @@
+well,publisher,unit,unit_name,level,top,bottom,length_unit,top_measure,top_reference,bottom_measure,bottom_reference,source,licence,read
+fixa/register#wellbore/1,fixa,G3,NORDLAND GP,GROUP,90,1700,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/1,fixa,F2,DRAUPNE FM,FORMATION,3400,3530,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/1,fixa,F1,HUGIN FM,FORMATION,3530,3600,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/10,fixa,F1,HUGIN FM,FORMATION,3550,3620,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/12,fixa,F1,HUGIN FM,FORMATION,3560,,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/2,fixa,F1,HUGIN FM,FORMATION,3483,3500,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/2,fixa,G1,VESTLAND GP,GROUP,3483,3700,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/2,fixa,F1,HUGIN FM,FORMATION,3520,3540,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/3,fixa,G1,VESTLAND GP,GROUP,3600,3800,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/3,fixa,M1,HUGIN UPPER MBR,MEMBER,3610,3650,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/4,fixa,G3,NORDLAND GP,GROUP,100,1800,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/4,fixa,F2,DRAUPNE FM,FORMATION,3300,3450,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/6,fixa,F1,HUGIN FM,FORMATION,3700,3790,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/6,fixa,F1,HUGIN FM,FORMATION,3800,3810,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/7,fixa,F1,HUGIN FM,FORMATION,3800,3870,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01
+fixa/register#wellbore/8,fixa,F3,SLEIPNER FM,FORMATION,3900,4000,m,measured depth,kelly bushing,not stated,not stated,fixa/register,NLOD-2.0,2026-12-01

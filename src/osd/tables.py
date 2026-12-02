@@ -40,8 +40,8 @@ ROW_IS_DEFAULT = "a well of the register"
 ReadDay = Callable[[str, str], str | None]   # (record id, input name) -> the day that input was read, or None
 
 
-def schema() -> dict:
-    return json.loads((paths.ROOT / "schema" / "wells.schema.json").read_text())
+def schema(table: str = TABLE) -> dict:
+    return json.loads((paths.ROOT / "schema" / f"{table}.schema.json").read_text())
 
 
 def outline_read_day(doc: dict, name: str) -> str | None:
@@ -128,12 +128,12 @@ def _key(v):
     return type(v), v
 
 
-def check_rows(rows: list[dict], row_schema: dict | None = None) -> list[str]:
+def check_rows(rows: list[dict], row_schema: dict | None = None, key: tuple[str, ...] = ("well",)) -> list[str]:
     """Problems of the rows against the row schema, the same as validating every row whole, in a fraction of
     the time: the root relates no two properties (only type, required, properties, additionalProperties: no
     other keyword is accepted here), so a row is valid when its keys are the properties and each value is
-    valid against its own property, and each distinct value of a column is checked once. Then `well`, the
-    table's key, unique."""
+    valid against its own property, and each distinct value of a column is checked once. Then the table's key
+    (wells: `well`; units: publisher and unit; tops: none) unique."""
     s = row_schema or schema()
     if set(s) - ROOT_KEYWORDS or s.get("type") != "object" or s.get("additionalProperties") is not False \
             or set(s.get("required", [])) != set(s["properties"]):
@@ -153,11 +153,13 @@ def check_rows(rows: list[dict], row_schema: dict | None = None) -> list[str]:
             seen.add(h)
             for e in v.iter_errors(val):
                 problems.append(f"row {i} {col}: {e.message}")
-    problems += [f"row {i} {c}: not a finite number" for i, r in enumerate(rows) for c in ("lon", "lat")
+    numbers = [c for c, sub in s["properties"].items() if "number" in (sub.get("type") or [])]
+    problems += [f"row {i} {c}: not a finite number" for i, r in enumerate(rows) for c in numbers
                  if isinstance(r.get(c), float) and not math.isfinite(r[c])]   # JSON has no NaN or Infinity
-    ids = [r.get("well") for r in rows]
-    if len(set(ids)) != len(ids):
-        problems.append(f"well: {len(ids) - len(set(ids))} ids not unique")
+    if key:
+        ids = [tuple(r.get(k) for k in key) for r in rows]
+        if len(set(ids)) != len(ids):
+            problems.append(f"{', '.join(key)}: {len(ids) - len(set(ids))} ids not unique")
     return problems
 
 
@@ -236,3 +238,165 @@ def write_wells(out_dir: Path, records: dict[str, dict], built: str, outlines_di
     print(f"tables: wells {len(rows)} rows from {len(sources)} sources, {len(gz) / 1e6:.1f} MB, "
           f"{looked} points looked up", file=sys.stderr)
     return {"rows": len(rows), "bytes": len(gz), "looked": looked}
+
+
+# --- tops and units (E59; contracts schema/tops.schema.json tops/1, schema/units.schema.json units/1) ----------
+# From the committed readings under tops/<cc>/ (osd.tops, `osd tops read`), offline. A tops row's `well` is the
+# outline feature whose publisher_id is the publisher's own wellbore identifier; a row whose wellbore has no well
+# point is not written (tops/1 points `well` at wells/1 and its header has no member for it): it is counted.
+
+TOPS_KEY: tuple[str, ...] = ()
+UNITS_KEY = ("publisher", "unit")
+
+
+def _natural(s: str) -> tuple:
+    return (0, int(s), "") if s.isdigit() else (1, 0, s)
+
+
+def _num_key(v) -> tuple:
+    return (1, 0) if v is None else (0, v)
+
+
+def readings(tops_dir: Path) -> list[tuple[Path, dict]]:
+    return [(p.parent, json.loads(p.read_text())) for p in sorted(tops_dir.glob("*/reading.json"))]
+
+
+def well_ids(source: str, outlines_dir: Path) -> dict[str, str]:
+    """{publisher_id: feature_id} of the source's well points (the wells table's own ids), empty without outline."""
+    op = paths.outline_path(source, outlines_dir)
+    if not op.exists():
+        return {}
+    return {f["properties"]["publisher_id"]: f["properties"]["feature_id"]
+            for f in well_points(json.loads(op.read_bytes())) if f["properties"].get("publisher_id")}
+
+
+def tops_rows(records: dict[str, dict], tops_dir: Path, outlines_dir: Path) -> dict:
+    """{tops, units: rows sorted; tops_sources, units_sources: header sources; unmatched: [(source, wellbore id,
+    rows)]}, from every committed reading."""
+    from . import tops as tops_mod
+
+    out = {"tops": [], "units": [], "tops_sources": [], "units_sources": [], "unmatched": []}
+    for d, rd in readings(tops_dir):
+        r = tops_mod.READERS[rd["reader"]]
+        src, pub = rd["source"], rd["publisher"]
+        rec = records[src]
+        lic, day = licence_of(rec), rd["read"]
+        common = {"source": src, "licence": lic, "read": day}
+        u = r["units"]
+        units = [{"publisher": pub, "unit": x[u["unit"]], "name": x[u["name"]], "level": x[u["level"]],
+                  "parent": x[u["parent"]] or None, **common} for x in tops_mod.read_rows(d, u["input"])]
+        t, wells, depth = r["tops"], well_ids(src, outlines_dir), r["depth"]
+        tops, missing = [], {}
+        for x in tops_mod.read_rows(d, t["input"]):
+            w = wells.get(x[t["wellbore"]])
+            if w is None:
+                missing[x[t["wellbore"]]] = missing.get(x[t["wellbore"]], 0) + 1
+                continue
+            tops.append({"well": w, "publisher": pub, "unit": x[t["unit"]], "unit_name": x[t["unit_name"]],
+                         "level": x[t["level"]], "top": tops_mod.number(x[t["top"]]),
+                         "bottom": tops_mod.number(x[t["bottom"]]), **depth, **common})
+        out["unmatched"] += [(src, k, n) for k, n in sorted(missing.items(), key=lambda kv: _natural(kv[0]))]
+        base = {"source": src, "publisher": pub, "publisher_name": rec["publisher"]["name"], "licence": lic}
+
+        def inputs(name, rd=rd, day=day):
+            i = rd["inputs"][name]
+            return [{"url": i["url"], "read": day, "sha256": i["sha256"]}]
+        out["tops_sources"].append({**base, "row_is": r["row_is"]["tops"], "inputs": inputs(t["input"]),
+                                    "rows": len(tops), "depth_words": r["depth_words"]})
+        out["units_sources"].append({**base, "row_is": r["row_is"]["units"], "inputs": inputs(u["input"]),
+                                     "rows": len(units), "hierarchy": u["parent"] in rd["inputs"][u["input"]]["columns"]})
+        out["tops"] += tops
+        out["units"] += units
+    for name, ordered in (("tops", lambda x: (x["well"], _num_key(x["top"]), _natural(x["unit"]), _num_key(x["bottom"]),
+                                              x["unit_name"], x["level"], x["source"])),
+                          ("units", lambda x: (x["publisher"], _natural(x["unit"])))):
+        order = list(schema(name)["properties"])
+        out[name] = [{k: x[k] for k in order} for x in sorted(out[name], key=ordered)]
+    return out
+
+
+def references(tops: list[dict], units: list[dict], wells: set[str] | None = None) -> list[str]:
+    """tops/1 and units/1 x-osd-references: every top's unit in units, every parent in units and no unit its own
+    ancestor, every top's well among the wells (when given)."""
+    have = {(x["publisher"], x["unit"]) for x in units}
+    problems = [f"units {x['publisher']} {x['unit']}: parent {x['parent']} is not a unit" for x in units
+                if x["parent"] is not None and (x["publisher"], x["parent"]) not in have]
+    parent = {(x["publisher"], x["unit"]): x["parent"] for x in units}
+    for (pub, u) in sorted(parent):   # a parent cycle (a unit its own ancestor) would make "unit or below" endless
+        seen, cur = {u}, parent[pub, u]
+        while cur is not None and (pub, cur) in parent:
+            if cur in seen:
+                problems.append(f"units {pub} {u}: its parents form a cycle through {cur}")
+                break
+            seen.add(cur)
+            cur = parent[pub, cur]
+    problems += [f"tops {x['well']}: unit {x['publisher']} {x['unit']} is not in units"
+                 for x in tops if (x["publisher"], x["unit"]) not in have]
+    if wells is not None:
+        problems += [f"tops: well {x['well']} is not in wells" for x in tops if x["well"] not in wells]
+    return problems
+
+
+def _table_header(table: str, rows: list[dict], sources: list[dict], records: dict[str, dict], built: str,
+                  gz: bytes) -> dict:
+    licences = {}
+    for s in sources:
+        lic = records[s["source"]]["licence"]
+        licences.setdefault(s["licence"], {"name": lic["name"], "url": lic.get("url"), "statement": lic.get("statement")})
+    return {"version": f"{table}/1", "built": built, "rows": len(rows),
+            "files": [{"file": f"{table}.csv.gz", "format": "csv-gzip", "bytes": len(gz),
+                       "sha256": hashlib.sha256(gz).hexdigest()}],
+            "sources": sources, "licences": dict(sorted(licences.items()))}
+
+
+def _encode(table: str, rows: list[dict], sources: list[dict], records: dict[str, dict], built: str,
+            key: tuple[str, ...]) -> tuple[bytes, dict]:
+    s = schema(table)
+    if problems := check_rows(rows, s, key):
+        raise ValueError(f"{table} rows do not validate: " + "; ".join(problems[:5]))
+    gz = gzip_bytes(csv_bytes(rows, list(s["properties"])))
+    header = _table_header(table, rows, sources, records, built, gz)
+    hv = Draft202012Validator({**s["$defs"]["header"], "$defs": s.get("$defs", {})}, format_checker=FormatChecker())
+    if errors := [e.message for e in hv.iter_errors(header)]:
+        raise ValueError(f"{table} header does not validate: " + "; ".join(errors[:5]))
+    return gz, header
+
+
+def write_tops(out_dir: Path, records: dict[str, dict], built: str, tops_dir: Path = paths.ROOT / "tops",
+               outlines_dir: Path = paths.OUTLINES_DIR, wells_written: bool = True) -> dict | None:
+    """out_dir/tables/{tops,units}.csv.gz and .json from the committed readings, or nothing (any older set removed
+    first) when there is no reading. No tops when the wells table was not written (a top points at a published
+    well): units only, and a notice. Rows whose wellbore has no well point are counted in a notice, not
+    written. Raises when a row, a reference or a header does not validate: nothing is written."""
+    tdir = out_dir / "tables"
+    for t in ("tops", "units"):
+        for suffix in (".csv.gz", ".json"):
+            (tdir / f"{t}{suffix}").unlink(missing_ok=True)
+    if not readings(tops_dir):
+        return None
+    got = tops_rows(records, tops_dir, outlines_dir)
+    wells: set[str] = set()
+    for src in {s["source"] for s in got["tops_sources"]}:
+        wells |= set(well_ids(src, outlines_dir).values())
+    if problems := references(got["tops"], got["units"], wells):
+        raise ValueError("tops and units references do not hold: " + "; ".join(problems[:5]))
+    tables = [("units", got["units"], got["units_sources"], UNITS_KEY)]
+    if wells_written:
+        tables.append(("tops", got["tops"], got["tops_sources"], TOPS_KEY))
+    else:
+        print("notice: tables/tops not written: no wells table to point at (tables/units written)", file=sys.stderr)
+    encoded = [(name, *_encode(name, rows, sources, records, built, key)) for name, rows, sources, key in tables]
+    tdir.mkdir(parents=True, exist_ok=True)
+    for name, gz, header in encoded:
+        (tdir / f"{name}.csv.gz").write_bytes(gz)
+        (tdir / f"{name}.json").write_text(json.dumps(header, indent=1, ensure_ascii=False) + "\n")
+    if got["unmatched"]:
+        n = sum(k for _, _, k in got["unmatched"])
+        print(f"notice: tables/tops: {n} rows of {len(got['unmatched'])} wellbores have no well point in their "
+              f"source's outline, not written (tops/1 points `well` at wells/1): "
+              f"{', '.join(f'{s} {w}' for s, w, _ in got['unmatched'][:3])}"
+              f"{', ...' if len(got['unmatched']) > 3 else ''}", file=sys.stderr)
+    print(f"tables: tops {len(got['tops']) if wells_written else 0} rows, units {len(got['units'])} rows, "
+          f"{sum(len(gz) for _, gz, _ in encoded) / 1e6:.2f} MB", file=sys.stderr)
+    return {"tops": len(got["tops"]) if wells_written else 0, "units": len(got["units"]),
+            "unmatched": got["unmatched"], "bytes": {name: len(gz) for name, gz, _ in encoded}}

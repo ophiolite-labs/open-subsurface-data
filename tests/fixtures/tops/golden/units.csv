@@ -1,0 +1,8 @@
+publisher,unit,name,level,parent,source,licence,read
+fixa,F1,HUGIN FM,FORMATION,G1,fixa/register,NLOD-2.0,2026-12-01
+fixa,F2,DRAUPNE FM,FORMATION,G2,fixa/register,NLOD-2.0,2026-12-01
+fixa,F3,SLEIPNER FM,FORMATION,G1,fixa/register,NLOD-2.0,2026-12-01
+fixa,G1,VESTLAND GP,GROUP,,fixa/register,NLOD-2.0,2026-12-01
+fixa,G2,VIKING GP,GROUP,,fixa/register,NLOD-2.0,2026-12-01
+fixa,G3,NORDLAND GP,GROUP,,fixa/register,NLOD-2.0,2026-12-01
+fixa,M1,HUGIN UPPER MBR,MEMBER,F1,fixa/register,NLOD-2.0,2026-12-01

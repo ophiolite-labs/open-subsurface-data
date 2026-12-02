@@ -1,0 +1,38 @@
+{
+ "version": "units/1",
+ "built": "2026-12-02",
+ "rows": 7,
+ "files": [
+  {
+   "file": "units.csv.gz",
+   "format": "csv-gzip",
+   "bytes": 211,
+   "sha256": "cffd31fb483647bf94b1546225352694a9a60d654881bff70cb2b24b7c4c486b"
+  }
+ ],
+ "sources": [
+  {
+   "source": "fixa/register",
+   "publisher": "fixa",
+   "publisher_name": "Fixture A",
+   "licence": "NLOD-2.0",
+   "row_is": "a lithostratigraphic unit in Sodir's own naming (group, subgroup, formation, member)",
+   "inputs": [
+    {
+     "url": "https://factpages.sodir.no/public?/Factpages/external/tableview/strat_litho_overview&rs:Command=Render&rc:Toolbar=false&rc:Parameters=f&IpAddress=not_used&CultureCode=en&rs:Format=CSV&Top100=false",
+     "read": "2026-12-01",
+     "sha256": "677d6252ed849f0637ea76199d2be31cab2bf47725f063bbe016e09c95ede1cf"
+    }
+   ],
+   "rows": 7,
+   "hierarchy": true
+  }
+ ],
+ "licences": {
+  "NLOD-2.0": {
+   "name": "Norwegian Licence for Open Government Data 2.0",
+   "url": "https://data.norge.no/nlod/en/2.0",
+   "statement": "Contains data under the NLOD distributed by Fixture A"
+  }
+ }
+}
