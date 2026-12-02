@@ -1,0 +1,59 @@
+{
+ "version": "units/1",
+ "built": "2026-12-02",
+ "rows": 9,
+ "files": [
+  {
+   "file": "units.csv",
+   "format": "csv",
+   "bytes": 668,
+   "sha256": "2b13ba02a086c31e7cd38177840bd6bf2e12a52ab759e3abd5c985a5d4447bb5"
+  }
+ ],
+ "sources": [
+  {
+   "source": "fixa/register",
+   "publisher": "fixa",
+   "publisher_name": "Fixture A",
+   "row_is": "a unit in the publisher's own naming",
+   "inputs": [
+    {
+     "url": "https://fixture.invalid/fixa/register",
+     "read": "2026-12-01",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   ],
+   "licence": "NLOD-2.0",
+   "rows": 7,
+   "hierarchy": true
+  },
+  {
+   "source": "fixb/register",
+   "publisher": "fixb",
+   "publisher_name": "Fixture B",
+   "row_is": "a unit in the publisher's own naming",
+   "inputs": [
+    {
+     "url": "https://fixture.invalid/fixb/register",
+     "read": "2026-12-01",
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "licence": "fixture-noncommercial",
+   "rows": 2,
+   "hierarchy": false
+  }
+ ],
+ "licences": {
+  "NLOD-2.0": {
+   "name": "Norwegian Licence for Open Government Data 2.0",
+   "url": "https://data.norge.no/nlod/en/2.0",
+   "statement": "Contains data under the NLOD distributed by Fixture A"
+  },
+  "fixture-noncommercial": {
+   "name": "Fixture terms: non-commercial display only",
+   "url": null,
+   "statement": "Fixture B, non-commercial"
+  }
+ }
+}

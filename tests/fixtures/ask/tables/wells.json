@@ -1,0 +1,71 @@
+{
+ "version": "wells/1",
+ "built": "2026-12-02",
+ "rows": 12,
+ "files": [
+  {
+   "file": "wells.csv",
+   "format": "csv",
+   "bytes": 1300,
+   "sha256": "d1f2305a3ab3ff63fa40acfbe03cf14c1e7cec30c75d9d050e3d563958f93b8f"
+  }
+ ],
+ "sources": [
+  {
+   "source": "fixa/register",
+   "publisher": "fixa",
+   "publisher_name": "Fixture A",
+   "row_is": "a wellbore; each sidetrack its own row",
+   "inputs": [
+    {
+     "url": "https://fixture.invalid/fixa/register",
+     "read": "2026-12-01",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   ],
+   "licence": "NLOD-2.0",
+   "rows": 10
+  },
+  {
+   "source": "fixb/register",
+   "publisher": "fixb",
+   "publisher_name": "Fixture B",
+   "row_is": "a well",
+   "inputs": [
+    {
+     "url": "https://fixture.invalid/fixb/register",
+     "read": "2026-12-01",
+     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+   ],
+   "licence": "fixture-noncommercial",
+   "rows": 2
+  }
+ ],
+ "licences": {
+  "NLOD-2.0": {
+   "name": "Norwegian Licence for Open Government Data 2.0",
+   "url": "https://data.norge.no/nlod/en/2.0",
+   "statement": "Contains data under the NLOD distributed by Fixture A"
+  },
+  "fixture-noncommercial": {
+   "name": "Fixture terms: non-commercial display only",
+   "url": null,
+   "statement": "Fixture B, non-commercial"
+  }
+ },
+ "area_names": {
+  "country": {
+   "ZZ": "Fixture land"
+  },
+  "province": {},
+  "basin": {
+   "usgs-9999": "Fixture basin"
+  },
+  "licence": {
+   "ZZ:9046": "PL 9046",
+   "ZZ:9047": "PL 9047",
+   "ZZ:9048": "PL 9048"
+  }
+ }
+}

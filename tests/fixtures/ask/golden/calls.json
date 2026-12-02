@@ -1,0 +1,20 @@
+[
+ {"golden": "01-wells-in-area.json", "withhold": [], "question": {"ask": "wells_in_area", "area_kind": "licence", "area": "ZZ:9046", "count_only": false}},
+ {"golden": "02-wells-in-area-count.json", "withhold": [], "question": {"ask": "wells_in_area", "area_kind": "licence", "area": "ZZ:9046", "count_only": true}},
+ {"golden": "03-wells-in-empty-area.json", "withhold": [], "question": {"ask": "wells_in_area", "area_kind": "licence", "area": "ZZ:9048", "count_only": false}},
+ {"golden": "04-wells-reached-unit.json", "withhold": [], "question": {"ask": "wells_reached_unit", "publisher": "fixa", "unit": "F1", "count_only": false}},
+ {"golden": "05-wells-reached-unit-no-hierarchy.json", "withhold": [], "question": {"ask": "wells_reached_unit", "publisher": "fixb", "unit": "B1", "count_only": false}},
+ {"golden": "06-test-case.json", "withhold": [], "question": {"ask": "wells_in_area_reached_unit", "area_kind": "licence", "area": "ZZ:9046", "publisher": "fixa", "unit": "F1", "count_only": false}},
+ {"golden": "07-test-case-count.json", "withhold": [], "question": {"ask": "wells_in_area_reached_unit", "area_kind": "licence", "area": "ZZ:9046", "publisher": "fixa", "unit": "F1", "count_only": true}},
+ {"golden": "08-group-reached-through-its-units.json", "withhold": [], "question": {"ask": "wells_in_area_reached_unit", "area_kind": "licence", "area": "ZZ:9046", "publisher": "fixa", "unit": "G1", "count_only": false}},
+ {"golden": "09-units-met-by-well.json", "withhold": [], "question": {"ask": "units_met_by_well", "well": "fixa/register#wellbore/2", "count_only": false}},
+ {"golden": "10-units-met-by-well-none.json", "withhold": [], "question": {"ask": "units_met_by_well", "well": "fixa/register#wellbore/5", "count_only": false}},
+ {"golden": "11-units-met-depth-not-stated.json", "withhold": [], "question": {"ask": "units_met_by_well", "well": "fixb/register#1", "count_only": false}},
+ {"golden": "12-units-met-count.json", "withhold": [], "question": {"ask": "units_met_by_well", "well": "fixa/register#wellbore/2", "count_only": true}},
+ {"golden": "13-refused-unknown-unit.json", "withhold": [], "question": {"ask": "wells_reached_unit", "publisher": "fixa", "unit": "F9", "count_only": false}},
+ {"golden": "14-test-case-terms.json", "withhold": ["fixture-noncommercial"], "question": {"ask": "wells_in_area_reached_unit", "area_kind": "licence", "area": "ZZ:9046", "publisher": "fixa", "unit": "F1", "count_only": false}},
+ {"golden": "15-wells-in-area-terms.json", "withhold": ["fixture-noncommercial"], "question": {"ask": "wells_in_area", "area_kind": "licence", "area": "ZZ:9046", "count_only": false}},
+ {"golden": "16-withheld-by-terms.json", "withhold": ["fixture-noncommercial"], "question": {"ask": "wells_reached_unit", "publisher": "fixb", "unit": "B1", "count_only": false}},
+ {"golden": "17-refused-unknown-area.json", "withhold": [], "question": {"ask": "wells_in_area", "area_kind": "licence", "area": "ZZ:1", "count_only": true}},
+ {"golden": "18-reached-unit-count.json", "withhold": [], "question": {"ask": "wells_reached_unit", "publisher": "fixa", "unit": "F1", "count_only": true}}
+]

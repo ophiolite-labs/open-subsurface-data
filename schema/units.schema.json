@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open-subsurface-data.org/schema/units/1",
+  "title": "Open Subsurface Data unit names table row, version 1",
+  "description": "One unit (group, formation, member, as the publisher ranks it) in one publisher's own naming. No row equates a unit with another publisher's: `parent` points inside the same publisher only. Table file and header: `units.json` ($defs/header).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "publisher",
+    "unit",
+    "name",
+    "level",
+    "parent",
+    "source",
+    "licence",
+    "read"
+  ],
+  "properties": {
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "The publisher's slug: its directory under records/ and the first part of its record ids, one per publisher in the catalogue. One publisher's units are one namespace across all its sources: (publisher, unit) is the key; a reader that adds a second naming system of the same publisher prefixes that system's identifiers (e.g. 'chrono:12') so they cannot meet the first."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The publisher's identifier, verbatim."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "level": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parent": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "The unit's parent in the publisher's own hierarchy (same publisher), or null."
+    },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "The dataset (catalogue record id) the row was read from."
+    },
+    "licence": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The terms of the row as the record names them: its SPDX id, else its licence name verbatim. A hosted service leaves out rows by this value (OSD-D47); the header's `licences` explains each value."
+    },
+    "read": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "The day the publisher's file the row comes from was read."
+    }
+  },
+  "x-osd-references": {
+    "key": [
+      "publisher",
+      "unit"
+    ],
+    "parent": {
+      "table": "units/1",
+      "columns": [
+        "publisher",
+        "parent"
+      ],
+      "to": [
+        "publisher",
+        "unit"
+      ],
+      "nullable": true
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "built",
+        "rows",
+        "files",
+        "sources",
+        "licences"
+      ],
+      "description": "The table's header document, published as <table>.json beside the table files at the location the caller passes (a directory or a URL root). It names its files relative to itself, never a local path, so the same header serves either (OSD-D47). A reader fetches <table>.json, then only files it names, and checks each file's sha256 (of the bytes as served, compressed bytes for csv-gzip) before answering; it reads nothing else.",
+      "properties": {
+        "version": {
+          "const": "units/1"
+        },
+        "built": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "rows": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The rows in every file listed (each file holds the same rows)."
+        },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "contains": {
+            "type": "object",
+            "properties": {
+              "format": {
+                "enum": [
+                  "csv",
+                  "csv-gzip"
+                ]
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "format",
+              "bytes",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]*$",
+                "description": "A file name, resolved against the location of this header."
+              },
+              "format": {
+                "enum": [
+                  "csv",
+                  "csv-gzip",
+                  "parquet"
+                ],
+                "description": "csv: RFC 4180, UTF-8 without BOM, CRLF line ends, one header row of the row schema's property names in schema order; a list cell is its items joined by one space (area ids hold no space), empty for an empty list; a number cell is a JSON number literal; an empty cell is null where the column allows null, else the empty string. csv-gzip: the same bytes, gzip. parquet: one column per row property, lists as list<string>, null as null (E57 names it; no table is written in it yet)."
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          },
+          "description": "One or more encodings of the same rows; at least one a CSV every reader can read without a dependency."
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "publisher",
+              "publisher_name",
+              "row_is",
+              "inputs",
+              "licence",
+              "rows",
+              "hierarchy"
+            ],
+            "properties": {
+              "source": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*/[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "publisher": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "publisher_name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "row_is": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What one row of this source is, in the publisher's terms (e.g. 'a wellbore; each sidetrack its own row')."
+              },
+              "inputs": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "url",
+                    "read",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "read": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              },
+              "licence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rows": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hierarchy": {
+                "type": "boolean",
+                "description": "True when the publisher's table gives each unit's parent: 'reached' then counts units below (ask/1)."
+              }
+            }
+          }
+        },
+        "licences": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "url",
+              "statement"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "url": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "statement": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The publisher's attribution line, verbatim, or null where none is asked."
+              }
+            }
+          },
+          "description": "Every `licence` value the rows use, explained once."
+        }
+      }
+    }
+  }
+}
