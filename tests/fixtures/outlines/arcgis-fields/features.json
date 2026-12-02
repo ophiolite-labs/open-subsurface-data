@@ -1,0 +1,170 @@
+{
+ "spatialReference": {
+  "wkid": 4230,
+  "latestWkid": 4230
+ },
+ "features": [
+  {
+   "attributes": {
+    "OBJECTID": 11,
+    "FIELDNAME": "ALPHA",
+    "HOST_FAC": "HUB A",
+    "URL": "https://fixture.test/By_Field/Data/ALPHA_CoP_DATA.zip",
+    "FIELDTYPE": "GAS"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1.0,
+       53.0
+      ],
+      [
+       1.0,
+       53.1
+      ],
+      [
+       1.1,
+       53.1
+      ],
+      [
+       1.1,
+       53.0
+      ],
+      [
+       1.0,
+       53.0
+      ]
+     ],
+     [
+      [
+       1.04,
+       53.04
+      ],
+      [
+       1.06,
+       53.04
+      ],
+      [
+       1.06,
+       53.06
+      ],
+      [
+       1.04,
+       53.06
+      ],
+      [
+       1.04,
+       53.04
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 12,
+    "FIELDNAME": "BRAVO",
+    "HOST_FAC": "HUB B",
+    "URL": "https://fixture.test/By_Field/Data/BRAVOK_CoP_DATA.zip",
+    "FIELDTYPE": "GAS"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1.3,
+       53.3
+      ],
+      [
+       1.3,
+       53.379999999999995
+      ],
+      [
+       1.3800000000000001,
+       53.379999999999995
+      ],
+      [
+       1.3800000000000001,
+       53.3
+      ],
+      [
+       1.3,
+       53.3
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 13,
+    "FIELDNAME": "BRAVO K",
+    "HOST_FAC": "HUB B",
+    "URL": "https://fixture.test/By_Field/Data/BRAVOK_CoP_DATA.zip",
+    "FIELDTYPE": "Oil"
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       1.45,
+       53.3
+      ],
+      [
+       1.45,
+       53.36
+      ],
+      [
+       1.51,
+       53.36
+      ],
+      [
+       1.51,
+       53.3
+      ],
+      [
+       1.45,
+       53.3
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "attributes": {
+    "OBJECTID": 14,
+    "FIELDNAME": "CHARLIE",
+    "HOST_FAC": null,
+    "URL": "see the hub's page",
+    "FIELDTYPE": ""
+   },
+   "geometry": {
+    "rings": [
+     [
+      [
+       2.0,
+       54.0
+      ],
+      [
+       2.0,
+       54.1
+      ],
+      [
+       2.1,
+       54.1
+      ],
+      [
+       2.1,
+       54.0
+      ],
+      [
+       2.0,
+       54.0
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}

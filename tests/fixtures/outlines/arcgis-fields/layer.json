@@ -1,0 +1,44 @@
+{
+ "currentVersion": 11.5,
+ "id": 0,
+ "name": "FIXTURE_FIELDS_ED50",
+ "type": "Feature Layer",
+ "geometryType": "esriGeometryPolygon",
+ "spatialReference": {
+  "wkid": 4230,
+  "latestWkid": 4230
+ },
+ "objectIdField": "OBJECTID",
+ "maxRecordCount": 2,
+ "supportedQueryFormats": "JSON, geoJSON, PBF",
+ "advancedQueryCapabilities": {
+  "supportsPagination": true
+ },
+ "fields": [
+  {
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID",
+   "alias": "OBJECTID"
+  },
+  {
+   "name": "FIELDNAME",
+   "type": "esriFieldTypeString",
+   "alias": "Field name"
+  },
+  {
+   "name": "HOST_FAC",
+   "type": "esriFieldTypeString",
+   "alias": "Host facility"
+  },
+  {
+   "name": "URL",
+   "type": "esriFieldTypeString",
+   "alias": "url"
+  },
+  {
+   "name": "FIELDTYPE",
+   "type": "esriFieldTypeString",
+   "alias": "Field type"
+  }
+ ]
+}

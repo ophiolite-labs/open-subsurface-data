@@ -6,6 +6,7 @@ import itertools
 import json
 import math
 import struct
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -531,7 +532,7 @@ def test_every_version_1_record_validates_under_record_2():
 def test_every_version_1_outline_validates_under_outline_2_and_3():
     v1 = Draft202012Validator(json.loads((FIX / "schema" / "outline-1.schema.json").read_text()))
     v2 = Draft202012Validator(json.loads((paths.SCHEMA_DIR / "outline.schema.json").read_text()))
-    assert v2.schema["$id"].endswith("/outline/3")
+    assert v2.schema["$id"].endswith("/outline/4")
     placeholders = [f for p in sorted(paths.OUTLINES_DIR.glob("*.geojson"))
                     for f in json.loads(p.read_text())["features"] if f["properties"]["approximate"]]
     assert placeholders
@@ -701,7 +702,7 @@ def validate_outline_3(fc) -> list:
 def test_outline_2_files_validate_under_outline_2_and_3(tmp_path):
     v2 = json.loads((FIX / "schema" / "outline-2.schema.json").read_text())
     assert v2["$id"].endswith("/outline/2")
-    assert json.loads((paths.SCHEMA_DIR / "outline.schema.json").read_text())["$id"].endswith("/outline/3")
+    assert json.loads((paths.SCHEMA_DIR / "outline.schema.json").read_text())["$id"].endswith("/outline/4")
     p2, c2 = Draft202012Validator(v2), Draft202012Validator(v2["$defs"]["collection"])
     files = sorted((FIX / "outline-2").glob("*.geojson"))
     assert len(files) == 2
@@ -731,13 +732,13 @@ ARC_OIDS = {"40", "72", "78", "123", "150"}   # tests/fixtures/outlines/arcgis/f
 
 
 def arcgis_server(calls: list, layer=None, count=None, sr=None, error_at=None, http_error_at=None,
-                  empty_at=None, repeat_at=None):
+                  empty_at=None, repeat_at=None, fix=ARC):
     """Serve the frozen layer as an ArcGIS server does: the description, returnCountOnly, and pages
     in the asked order and offset with only the asked fields; the keywords break one thing each."""
     from urllib.parse import parse_qs, urlsplit
 
-    lay = layer or json.loads((ARC / "layer.json").read_text())
-    data = json.loads((ARC / "features.json").read_text())
+    lay = layer or json.loads((fix / "layer.json").read_text())
+    data = json.loads((fix / "features.json").read_text())
 
     def open_(url):
         calls.append(url)
@@ -993,3 +994,139 @@ def test_lines_across_the_antimeridian_are_cut_there():
                                                        [[170.0, -40.0], [171.0, -41.0]]]
     one_side = {"type": "LineString", "coordinates": [[170.0, -40.0], [171.0, -41.0]]}
     assert split_antimeridian(one_side) == one_side
+
+
+# --- E63: a map layer of fields, drawn by the publisher's own shapes (outline/4) -------------------
+
+FLD = FIX / "arcgis-fields"
+FLD_URL = "https://fixture.test/arcgis/rest/services/FIELDS_(ED50)/FeatureServer/0"
+FLD_REC = {**copy.deepcopy(RECS["sodir/factpages"]), "id": "fixture/arcgis-fields",
+           "inputs": [{"name": "fields", "url": FLD_URL, "format": "arcgis", "crs": "EPSG:4230"}]}
+FLD_RULES = {"fixture/arcgis-fields": {"min_features": 4, "inside": {"thing": "fields"}, "inputs": {"fields": {
+    "extractor": "register-arcgis", "kind": "field", "name": "FIELDNAME", "group": "FIELDTYPE", "file": "URL"}}}}
+
+
+FLD_READ = datetime(2026, 12, 2, 23, 59, tzinfo=UTC)
+
+
+def fields_derive(tmp_path, rules=FLD_RULES):
+    calls = []
+    fetch_inputs(FLD_REC, rules, arcgis_server(calls, fix=FLD), tmp_path, now=FLD_READ)
+    return derive(FLD_REC, rules, tmp_path), calls
+
+
+def test_a_layer_of_fields_derives_to_the_committed_fixture_outline(tmp_path):
+    """Four polygons (one with a hole) in ED50 over two pages derive, byte for byte, to the committed
+    outline: each keeps the publisher's name, its type (group) and the address of its own file."""
+    fc, _ = fields_derive(tmp_path)
+    write_outline(fc, tmp_path / "out.geojson")
+    assert (tmp_path / "out.geojson").read_bytes() == (FIX / "arcgis-fields.geojson").read_bytes()
+    assert not validate_outline_3(fc)
+
+
+def test_a_field_keeps_its_name_type_and_file(tmp_path):
+    fc, _ = fields_derive(tmp_path)
+    by = {f["properties"]["name"]: f["properties"] for f in fc["features"]}
+    assert sorted(by) == ["ALPHA", "BRAVO", "BRAVO K", "CHARLIE"]
+    assert {n: p.get("group") for n, p in by.items()} == {"ALPHA": "GAS", "BRAVO": "GAS", "BRAVO K": "Oil",
+                                                           "CHARLIE": None}   # verbatim; "" is no value
+    assert by["ALPHA"]["file"] == "https://fixture.test/By_Field/Data/ALPHA_CoP_DATA.zip"
+    assert by["BRAVO"]["file"] == by["BRAVO K"]["file"]   # two fields, one file (as MURDOCH and MURDOCH K)
+    assert "file" not in by["CHARLIE"]                     # "see the hub's page" is not an address: left out
+    assert all(p["kind"] == "field" for p in by.values())
+    assert len(next(f for f in fc["features"] if f["properties"]["name"] == "ALPHA")["geometry"]["coordinates"]) == 2
+    assert fc["inside"] == {"thing": "fields", "by": "FIELDTYPE", "inputs": ["fields"]}
+
+
+def test_a_page_asks_for_the_group_and_file_attributes(tmp_path):
+    _, calls = fields_derive(tmp_path)
+    pages = [c for c in calls if "resultOffset" in c]
+    assert len(pages) == 2 and all("outFields=OBJECTID%2CFIELDNAME%2CFIELDTYPE%2CURL&" in c for c in pages)
+
+
+def test_publisher_attributes_are_kept_verbatim_or_left_out():
+    from osd.outlines.extractors import _attrs
+
+    rule = {"group": "T", "file": "U"}
+    assert _attrs(rule, {"T": "Gas ", "U": "http://x.test/a b.zip"}) == {"group": "Gas ", "file": "http://x.test/a b.zip"}
+    assert _attrs(rule, {"T": None, "U": "ftp://x.test/a.zip"}) == {}
+    assert _attrs(rule, {"T": "", "U": None}) == {}
+    assert _attrs(rule, {"T": 0, "U": 7}) == {"group": "0"}
+    assert _attrs({}, {"T": "GAS", "U": "https://x.test/a.zip"}) == {}   # no rule, nothing read
+
+
+def test_inside_counts_only_the_inputs_it_names(tmp_path):
+    """Two inputs read the same layer (hubs with their own id scope and no group): inside names fields
+    only; naming an input the derivation did not use is refused."""
+    rec = {**FLD_REC, "inputs": [*FLD_REC["inputs"], {"name": "hubs", "url": FLD_URL[:-1] + "1", "format": "arcgis",
+                                                       "crs": "EPSG:4230"}]}
+    rules = copy.deepcopy(FLD_RULES)
+    r = rules["fixture/arcgis-fields"]
+    r["inputs"]["hubs"] = {"extractor": "register-arcgis", "kind": "field", "name": "HOST_FAC", "id_scope": "hub"}
+    r["inside"]["inputs"] = ["fields"]
+    fetch_inputs(rec, rules, arcgis_server([], fix=FLD), tmp_path)
+    fc = derive(rec, rules, tmp_path)
+    assert len(fc["features"]) == 8 and fc["inside"]["inputs"] == ["fields"]
+    r["inside"]["inputs"] = ["fields", "wells"]
+    with pytest.raises(Refused, match="inside counts inputs"):
+        derive(rec, rules, tmp_path)
+    r["inside"].pop("inputs")   # every input by default: hubs name no group
+    with pytest.raises(Refused, match="inside needs one group attribute"):
+        derive(rec, rules, tmp_path)
+
+
+def test_a_record_input_cannot_carry_an_extraction_rule():
+    """OSD-D11: group, file and inside are tool configuration; record/7 refuses them on an input."""
+    schema = json.loads((paths.SCHEMA_DIR / "record.schema.json").read_text())
+    v = Draft202012Validator(schema)
+    rec = copy.deepcopy(RECS["nzpam/petroleum-wells"])
+    assert not list(v.iter_errors(json.loads(json.dumps(rec, default=str))))
+    for key in ("group", "file", "inside"):
+        bad = copy.deepcopy(rec)
+        bad["inputs"][0][key] = "FIELDTYPE"
+        assert list(v.iter_errors(json.loads(json.dumps(bad, default=str)))), key
+
+
+def test_inside_needs_a_group_attribute(tmp_path):
+    rules = copy.deepcopy(FLD_RULES)
+    del rules["fixture/arcgis-fields"]["inputs"]["fields"]["group"]
+    with pytest.raises(Refused, match="inside needs one group attribute"):
+        fields_derive(tmp_path, rules)
+
+
+def test_a_rule_without_group_file_or_inside_writes_none(tmp_path):
+    fc, _ = arcgis_derive(tmp_path)
+    assert "inside" not in fc
+    assert not any({"group", "file"} & set(f["properties"]) for f in fc["features"])
+
+
+def test_every_committed_outline_validates_under_the_frozen_outline_3_and_outline_4():
+    v3 = json.loads((FIX / "schema" / "outline-3.schema.json").read_text())
+    assert v3["$id"].endswith("/outline/3")
+    p3, c3 = Draft202012Validator(v3), Draft202012Validator(v3["$defs"]["collection"])
+    files = sorted(paths.OUTLINES_DIR.glob("*.geojson"))
+    assert len(files) >= 16
+    for p in files:   # gate time: every collection; every feature of a file under 1 MB, else its first 200
+        fc = json.loads(p.read_text())
+        if p.stat().st_size > 1_000_000:
+            fc["features"] = fc["features"][:200]
+        if "inside" not in fc:   # written before E63: outline/3 as it was
+            assert not list(c3.iter_errors({k: x for k, x in fc.items() if k not in ("type", "features")})), p
+            assert not [e for f in fc["features"] for e in p3.iter_errors(f["properties"])], p
+        assert not validate_outline_3(fc), p
+
+
+def test_each_input_names_the_day_it_was_read(tmp_path):
+    """Answer 5 (E58): outline/4 inputs.<name>.read, the UTC day the bytes were fetched; outline/3 refuses it;
+    bytes stored by other means (no index entry, or an entry for other bytes) give no `read`."""
+    fc, _ = fields_derive(tmp_path)
+    assert fc["inputs"]["fields"]["read"] == "2026-12-02"
+    assert not validate_outline_3(fc)
+    v3 = json.loads((FIX / "schema" / "outline-3.schema.json").read_text())
+    assert list(Draft202012Validator(v3["$defs"]["collection"]).iter_errors({"inputs": fc["inputs"]}))
+    index = tmp_path / "fixture__arcgis-fields" / "inputs.json"
+    entries = json.loads(index.read_text())
+    index.write_text(json.dumps([{**e, "sha256": "0" * 64} for e in entries]))
+    assert "read" not in derive(FLD_REC, FLD_RULES, tmp_path)["inputs"]["fields"]
+    index.unlink()
+    assert "read" not in derive(FLD_REC, FLD_RULES, tmp_path)["inputs"]["fields"]

@@ -16,9 +16,13 @@ names a licence only where one of its shapes lies (H7).
 
 **Context today (main `ad9d4a8`; the lane's strategy verifies and corrects).** `src/osd/outlines/`
 derives a record's committed outline from its `inputs` under rules in `rules.yaml` (OSD-D11); the
-input format `arcgis` (an ArcGIS Map or Feature Server layer) exists since record/5 and one record
-uses it. The records in question carry the layer's address only as a file listing address, not as
-an outline input; why they were left out is not verified and is the lane's first finding. A record
+input format `arcgis` (an ArcGIS Map or Feature Server layer) exists since record/5 and nine records
+use it (E29), eight with a committed outline (`va-energy/gas-oil-wells` has none: its certificate had
+expired, E36). Of the 29 records with a Server `manifest_url`, the other 20 carry the layer's address
+only as the verifier's listing address, not as an outline input, so 21 are still dots, not 28. Why
+(corrected by the lane, 2 Dec, inbox `e63.md` note 1): E29's scope was the 13 ArcGIS records listed at
+main `7d86017` (four refused for size, over 50,000 features); 16 records were added after it by the
+catalogue lanes, and adding a record never adds an outline input. A record
 without an outline is placed by its box middle and since H7 names no country or licence from it.
 The catalogue's `records.json` says nothing about what a dataset's shapes are.
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -181,8 +182,11 @@ def fetch_parts(rec_input: dict, rule: dict, opener, robots) -> list[tuple[str, 
     return [("body", _get(url, opener, robots))]
 
 
-def fetch_inputs(rec: dict, rules: dict, opener, inputs_dir: Path = INPUTS_DIR) -> dict[str, str]:
-    """Fetch and store every input of the record that has a rule; {input name: input sha256}."""
+def fetch_inputs(rec: dict, rules: dict, opener, inputs_dir: Path = INPUTS_DIR,
+                 now: datetime | None = None) -> dict[str, str]:
+    """Fetch and store every input of the record that has a rule; {input name: input sha256}. The
+    index inputs.json names each input's url, sha256 and `read`, the UTC day it was fetched (outline/4)."""
+    read = (now or datetime.now(UTC)).strftime("%Y-%m-%d")
     from ..verify import _Robots
 
     rid, robots = rec["id"], _Robots(opener)
@@ -195,7 +199,7 @@ def fetch_inputs(rec: dict, rules: dict, opener, inputs_dir: Path = INPUTS_DIR) 
             for old in sorted(d.rglob("*"), reverse=True):
                 old.unlink() if old.is_file() else old.rmdir()
         out[i["name"]] = store(d, parts)
-        index.append({"name": i["name"], "url": i["url"], "sha256": out[i["name"]]})
+        index.append({"name": i["name"], "url": i["url"], "sha256": out[i["name"]], "read": read})
     (_dir(inputs_dir, rid) / "inputs.json").write_text(json.dumps(index, indent=2) + "\n")
     return out
 
@@ -224,10 +228,14 @@ def derive(rec: dict, rules: dict, inputs_dir: Path = INPUTS_DIR) -> dict:
     tolerance = rules[rid].get("simplify_m", defaults.get("simplify_m", SIMPLIFY_M))
     decimals = rules[rid].get("polygon_decimals", defaults.get("polygon_decimals", POLYGON_DECIMALS))
     exteriors = set(rules[rid].get("exteriors_only") or [])
+    index = _dir(inputs_dir, rid) / "inputs.json"
+    fetched = {(e["url"], e["sha256"]): e.get("read") for e in json.loads(index.read_text())} if index.exists() else {}
     for i in _inputs_with_rules(rec, rules):
         rule = rules[rid]["inputs"][i["name"]]
         parts = read_parts(_dir(inputs_dir, rid, i["name"]))
         used[i["name"]] = {"url": i["url"], "sha256": input_sha256(parts)}
+        if fetched.get((i["url"], used[i["name"]]["sha256"])):   # outline/4: the day these bytes were read
+            used[i["name"]]["read"] = fetched[(i["url"], used[i["name"]]["sha256"])]
         if rule.get("period_fields"):  # outline/3: the service properties the dates were read from
             used[i["name"]]["period_fields"] = dict(rule["period_fields"])
         for f in EXTRACTORS[rule["extractor"]](i, rule, parts):
@@ -256,6 +264,15 @@ def derive(rec: dict, rules: dict, inputs_dir: Path = INPUTS_DIR) -> dict:
         raise Refused(f"{len(dup)} feature_id collisions, e.g. {dup[0]}")
     feats.sort(key=lambda f: f["properties"]["feature_id"])
     fc = {"type": "FeatureCollection", "licence": rec["licence"]["name"], "inputs": used, "features": feats}
+    if rules[rid].get("inside"):   # E63 (outline/4): what a feature is, the attribute and inputs counted
+        ins = rules[rid]["inside"]
+        counted = sorted(ins.get("inputs") or used)
+        if not set(counted) <= set(used):
+            raise Refused(f"inside counts inputs {counted}, the derivation used {sorted(used)}")
+        by = {rules[rid]["inputs"][n].get("group") for n in counted}
+        if len(by) != 1 or None in by:
+            raise Refused(f"inside needs one group attribute across the inputs, the rules name {sorted(map(str, by))}")
+        fc["inside"] = {"thing": str(ins["thing"]), "by": by.pop(), "inputs": counted}
     if unplaced:
         fc["unplaced"] = sorted(unplaced)  # GeoJSON foreign member: listed, no position to draw
     return fc
@@ -265,7 +282,7 @@ def write_outline(fc: dict, path: Path) -> None:
     """One feature per line: a rerun is a reviewable diff (OSD-D12)."""
     lines = [json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in fc["features"]]
     head = '{"type":"FeatureCollection",'
-    for k in ("licence", "inputs"):
+    for k in ("licence", "inputs", "inside"):
         if k in fc:
             head += json.dumps(k) + ":" + json.dumps(fc[k], ensure_ascii=False, separators=(",", ":")) + ",\n"
     if fc.get("unplaced"):
