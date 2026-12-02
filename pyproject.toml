@@ -29,6 +29,14 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/osd"]
 
+[tool.hatch.build.targets.wheel.force-include]
+# E60: the contracts an installed copy reads at run time (osd.ask; osd.get's manifest); paths.SCHEMA_DIR falls back here
+"schema/ask.schema.json" = "osd/schema/ask.schema.json"
+"schema/wells.schema.json" = "osd/schema/wells.schema.json"
+"schema/tops.schema.json" = "osd/schema/tops.schema.json"
+"schema/units.schema.json" = "osd/schema/units.schema.json"
+"schema/manifest.schema.json" = "osd/schema/manifest.schema.json"
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
