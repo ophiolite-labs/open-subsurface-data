@@ -208,9 +208,21 @@ def test_outline_feature_inside_a_licence_still_names_it(tmp_path):
     assert recs["fixture/register"]["blocks"] == ["7/9", "7/12"]
 
 
+def test_box_middle_in_a_neighbour_country_takes_region_country():
+    """H7 follow-up: a record with no outline whose box middle (6, 7) lies in Atlantis (XA) but whose
+    region.country is Borduria (XB) sits in XB, as the offshore fallback places it; province and basin keep
+    today's rule (the box middle). With an outline, the outline's country counts."""
+    a = areas.AreaSet.load(FIX / "areas")
+    rec = {"region": {"country": "XB", "bbox": [4, 6, 8, 8]}}
+    got = areas.count({"r": rec}, {"r": None}, a)["r"]
+    assert got == {"country": ["XB"], "province": ["XA-N"], "basin": ["usgs-1001"]}
+    well = {"features": [{"geometry": {"type": "Point", "coordinates": [6, 7]}}]}
+    assert areas.count({"r": rec}, {"r": well}, a)["r"]["country"] == ["XA"]
+
+
 def test_the_count_rule_is_in_the_cache_name():
     """A cache written under the old rule (licences from a box middle) is never read again (H7)."""
-    assert areas.COUNT_RULE == "e46-count-2"
+    assert areas.COUNT_RULE == "e46-count-3"
     assert areas.record_shapes({"region": {"bbox": [16, 5, 18, 9]}}, None).boxed
     assert not areas.record_shapes({"region": {"bbox": [16, 5, 18, 9]}},
                                    {"features": [{"geometry": {"type": "Point", "coordinates": [1, 1]}}]}).boxed
