@@ -19,6 +19,11 @@ licence:
   attribution: required
   statement: "Contains information provided by the North Sea Transition Authority and/or other third parties."
 kinds: [production, pressure]
+inputs:
+  - name: fields
+    url: "https://services-eu1.arcgis.com/OZMfUznmLTnWccBc/arcgis/rest/services/UKCS_petroleum_production_data_by_field_(ED50)/FeatureServer/0"
+    format: arcgis
+    crs: "EPSG:4230"
 region: {country: GB, basin: UK continental shelf, bbox: [-0.05, 53.21, 2.72, 58.80], crs: "EPSG:4230"}
 listed_by: [publisher]
 known_issues:

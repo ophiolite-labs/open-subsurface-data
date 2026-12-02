@@ -13,6 +13,11 @@
 #   (uwi, name, kind field, period_fields, keep). The object id is the feature's key; a feature
 #   without a position is listed in "unplaced". Layers above 50,000 features are refused.
 # segy-hull: x_byte/y_byte/scalar_byte (SEG-Y, 1-based) or x_field/y_field/scalar_field (MDIO).
+# group / file (E63, outline/4): the attribute whose value a feature keeps verbatim as `group` (what the
+#   catalogue counts by) and the attribute holding the address of the feature's own file (`file`, http(s)
+#   only). inside {thing, inputs?} (per record): the publisher's word for one feature and the inputs whose
+#   features are counted (default every input); the outline then carries `inside` and the build writes
+#   records.json `inside` from it.
 # publisher-file: GeoJSON, or the locn:geometry extent of a publisher's page.
 # simplify_m (default 50): Douglas-Peucker tolerance for derived polygons, recorded as
 #   simplified_m on each; rings below simplify_m² are dropped; polygon_decimals (default 5) rounds
@@ -155,3 +160,9 @@ nd-dmr/wells:
   min_features: 44018   # 23 Oct 2026: 44018 wells derived and reviewed, as the layer counted; outline not committed (gate budget, E29 strategy)
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: api_no, name: well_name, period_fields: {"start": "spud_date"}, period_format: epoch-ms}
+
+nsta/production-data-by-field:
+  min_features: 40   # 2 Dec 2026: 40 field polygons (33 GAS, 7 OIL), as the layer counted (E63)
+  inside: {thing: fields}   # records.json inside: the fields counted by their FIELDTYPE
+  inputs:
+    fields: {extractor: register-arcgis, kind: field, name: FIELDNAME, group: FIELDTYPE, file: URL}
