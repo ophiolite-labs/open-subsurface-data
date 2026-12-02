@@ -1,0 +1,45 @@
+{
+  "record_id": "co2datashare/eos-31-5-7-thermo-mechanical",
+  "checked_at": "2026-12-01T09:51:46+00:00",
+  "tool_version": "0.1.0",
+  "level": "L1",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "pass",
+      "detail": "HTTP 200 from https://co2datashare.org/dataset/rock-mechanics-data-for-31-5-7-eos-well-thermo-mechanical-response"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "skip",
+      "detail": "no origin.manifest_url"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "fail",
+      "detail": "licence page https://co2datashare.org/view/license/8ce3e4ab-3f67-467b-aff5-2385fd55c76a answered HTTP 502"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 200,
+    "final_url": "https://co2datashare.org/dataset/rock-mechanics-data-for-31-5-7-eos-well-thermo-mechanical-response",
+    "content_type": "text/html; charset=utf-8",
+    "elapsed_ms": 5030,
+    "reachability": "ok"
+  }
+}

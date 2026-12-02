@@ -1,0 +1,43 @@
+{
+  "format": "osd.custody/2",
+  "record_id": "terranubis/f3-demo-2020",
+  "path": "F3_Demo_2023.zip",
+  "origin_href": null,
+  "key": "mirror/terranubis/f3-demo-2020/ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a/F3_Demo_2023.zip",
+  "href": "https://osd-mirror.fsn1.your-objectstorage.com/mirror/terranubis/f3-demo-2020/ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a/F3_Demo_2023.zip",
+  "sha256": "ba6301cf31c700d61502e187bb479dd99835696a32dc4ac048fecd510923889a",
+  "bytes": 4782432978,
+  "copied_at": "2026-12-01T09:27:29Z",
+  "deposit": {
+    "obtained_at": "2026-10-31T00:00:00Z",
+    "by": "maintainer",
+    "publisher_page_url": "https://terranubis.com/datainfo/F3-Demo-2023",
+    "publisher_page_sha256": "edeefc36d289e1f3a001206c767afdeaaa77f52cbc288712b1f8ca85820db65d",
+    "licence_text_sha256": "45f8c8ea6bb8c20be432b5711739e47158aacd71b4e191dececa02f960ff043b"
+  },
+  "licence": {
+    "name": "Creative Commons 3.0 (the page links the BY-SA 3.0 deed)",
+    "spdx": "CC-BY-SA-3.0",
+    "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "redistribution": "allowed",
+    "attribution": "required",
+    "share_alike": true
+  },
+  "licence_text_sha256": "45f8c8ea6bb8c20be432b5711739e47158aacd71b4e191dececa02f960ff043b",
+  "attribution": [
+    "## F3 Demo 2020 (Dutch North Sea)",
+    "",
+    "- Record: terranubis/f3-demo-2020 (collection terranubis--f3-demo-2020)",
+    "- Origin: https://terranubis.com/datainfo/F3-Demo-2020",
+    "- Licence: Creative Commons 3.0 (the page links the BY-SA 3.0 deed) (CC-BY-SA-3.0), https://creativecommons.org/licenses/by-sa/3.0/",
+    "- Attribution: required",
+    "- Redistribution: allowed",
+    "- Share-alike: derived work must carry CC-BY-SA-3.0",
+    "- Statement: none stated by the publisher in the record",
+    "- Known issue: Publisher replaced F3-Demo-2020 with F3 Demo 2023 on 12 June 2023; /datainfo/F3-Demo-2020 now serves the 2023 page (7.6 GB, 4.5 GB download), whose licence label links the BY-SA 3.0 deed. Licence fields corrected from the earlier BY-SA 4.0 entry to what the page states."
+  ],
+  "takedown": "https://github.com/ophiolite-labs/open-subsurface-data/issues/new?template=takedown.yml",
+  "removal": {
+    "state": "held"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "record_id": "nysdec/oil-gas-and-other-regulated-wells",
+  "checked_at": "2026-12-01T10:00:36+00:00",
+  "tool_version": "0.1.0",
+  "level": "L1",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "pass",
+      "detail": "HTTP 200 from https://data.ny.gov/Energy-Environment/Oil-Gas-Other-Regulated-Wells-Beginning-1860/szye-wmt3"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "pass",
+      "detail": "sample, not the whole dataset: 1 of 1 selected files hashed (22645937 bytes); 1 entries listed; listing dated 2026-11-30"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "fail",
+      "detail": "no text at https://www.arcgis.com/home/item.html?id=b7a08a1be2c141dd9d432b737da608ed"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 200,
+    "final_url": "https://data.ny.gov/Energy-Environment/Oil-Gas-Other-Regulated-Wells-Beginning-1860/szye-wmt3",
+    "content_type": "text/html; charset=utf-8",
+    "elapsed_ms": 3073,
+    "reachability": "ok"
+  },
+  "files": [
+    {
+      "path": "rows.csv",
+      "url": "https://data.ny.gov/api/views/szye-wmt3/rows.csv?accessType=DOWNLOAD",
+      "bytes": 22645937,
+      "sha256": "ea1fbbbb565579276d06b26829b66bacc2e36d4696b5f4cf2e2ccd0161fac5a4"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "format": "osd.custody/2",
+  "record_id": "terranubis/usgs-central-alaska-2023",
+  "path": "USGS_Central_Alaska_2023.zip",
+  "origin_href": null,
+  "key": "mirror/terranubis/usgs-central-alaska-2023/d40103b91c72fa215901399514c25a035ab4d4fd8d9d484853aa8ea31bb6f2e8/USGS_Central_Alaska_2023.zip",
+  "href": "https://osd-mirror.fsn1.your-objectstorage.com/mirror/terranubis/usgs-central-alaska-2023/d40103b91c72fa215901399514c25a035ab4d4fd8d9d484853aa8ea31bb6f2e8/USGS_Central_Alaska_2023.zip",
+  "sha256": "d40103b91c72fa215901399514c25a035ab4d4fd8d9d484853aa8ea31bb6f2e8",
+  "bytes": 167571826,
+  "copied_at": "2026-12-01T09:52:25Z",
+  "deposit": {
+    "obtained_at": "2026-10-31T00:00:00Z",
+    "by": "maintainer",
+    "publisher_page_url": "https://terranubis.com/datainfo/USGS-Central-Alaska-2023",
+    "publisher_page_sha256": "96f07ed9077b385fe9a1906ce6965e749c4f50bb72ba47f27bfdb70a5c5fcbee",
+    "licence_text_sha256": "45f8c8ea6bb8c20be432b5711739e47158aacd71b4e191dececa02f960ff043b"
+  },
+  "licence": {
+    "name": "Creative Commons 3.0 (the page links the BY-SA 3.0 deed)",
+    "spdx": "CC-BY-SA-3.0",
+    "url": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "redistribution": "allowed",
+    "attribution": "required",
+    "share_alike": true
+  },
+  "licence_text_sha256": "45f8c8ea6bb8c20be432b5711739e47158aacd71b4e191dececa02f960ff043b",
+  "attribution": [
+    "## USGS Central Alaska (2023 version)",
+    "",
+    "- Record: terranubis/usgs-central-alaska-2023 (collection terranubis--usgs-central-alaska-2023)",
+    "- Origin: https://terranubis.com/datainfo/USGS-Central-Alaska-2023",
+    "- Licence: Creative Commons 3.0 (the page links the BY-SA 3.0 deed) (CC-BY-SA-3.0), https://creativecommons.org/licenses/by-sa/3.0/",
+    "- Attribution: required",
+    "- Redistribution: allowed",
+    "- Share-alike: derived work must carry CC-BY-SA-3.0",
+    "- Statement: none stated by the publisher in the record",
+    "- Known issue: The publisher's licence label reads only 'Creative Commons 3.0'; the variant (BY-SA 3.0) is taken from the deed the label links to.",
+    "- Known issue: bbox is approximate, from the page's coordinates N 70 4 / W 152 46."
+  ],
+  "takedown": "https://github.com/ophiolite-labs/open-subsurface-data/issues/new?template=takedown.yml",
+  "removal": {
+    "state": "held"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "format": "osd.custody/2",
+  "record_id": "terranubis/oga-rockall-trough",
+  "path": "Rockall_Trough_OGA_2016_v1.zip",
+  "origin_href": null,
+  "key": "mirror/terranubis/oga-rockall-trough/0f571671db59115ba8f60a2b5f30fdfefcb56fbedd4cc166d0c325da616c11a8/Rockall_Trough_OGA_2016_v1.zip",
+  "href": "https://osd-mirror.fsn1.your-objectstorage.com/mirror/terranubis/oga-rockall-trough/0f571671db59115ba8f60a2b5f30fdfefcb56fbedd4cc166d0c325da616c11a8/Rockall_Trough_OGA_2016_v1.zip",
+  "sha256": "0f571671db59115ba8f60a2b5f30fdfefcb56fbedd4cc166d0c325da616c11a8",
+  "bytes": 9961960412,
+  "copied_at": "2026-12-01T10:40:48Z",
+  "deposit": {
+    "obtained_at": "2026-10-31T00:00:00Z",
+    "by": "maintainer",
+    "publisher_page_url": "https://terranubis.com/datainfo/OGA-Rockall-Trough",
+    "publisher_page_sha256": "115257fd91c1d7fc9bf14e73a7ecac63ba00d0e89b2a7f91d22905cc370ee714",
+    "licence_text_sha256": "ea9e3c38899a329ada3bdd9c2d50ece7747823209ae2b380825ee7ae3a2e5464"
+  },
+  "licence": {
+    "name": "Open Government Licence v3.0 (as the page labels it)",
+    "spdx": "OGL-UK-3.0",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "redistribution": "allowed",
+    "attribution": "required"
+  },
+  "licence_text_sha256": "ea9e3c38899a329ada3bdd9c2d50ece7747823209ae2b380825ee7ae3a2e5464",
+  "attribution": [
+    "## OGA Rockall Trough",
+    "",
+    "- Record: terranubis/oga-rockall-trough (collection terranubis--oga-rockall-trough)",
+    "- Origin: https://terranubis.com/datainfo/OGA-Rockall-Trough",
+    "- Licence: Open Government Licence v3.0 (as the page labels it) (OGL-UK-3.0), https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "- Attribution: required",
+    "- Redistribution: allowed",
+    "- Share-alike: not stated",
+    "- Statement: none stated by the publisher in the record",
+    "- Known issue: The page's licence label reads 'License: Open Government License v3.0' (not linked); the OGL v3 webpage is linked under References. Survey description: 'The subsurface data is made freely available [...] under the Open Government License v3.0.' (read 31 Oct 2026)"
+  ],
+  "takedown": "https://github.com/ophiolite-labs/open-subsurface-data/issues/new?template=takedown.yml",
+  "removal": {
+    "state": "held"
+  }
+}

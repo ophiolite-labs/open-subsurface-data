@@ -1,0 +1,45 @@
+{
+  "record_id": "nrcan/canadian-airborne-geophysical-data-base",
+  "checked_at": "2026-12-01T09:57:31+00:00",
+  "tool_version": "0.1.0",
+  "level": "L0",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "fail",
+      "detail": "HTTP 503 from https://geophysical-data.canada.ca/Portal/Search"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "skip",
+      "detail": "origin not reachable"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "skip",
+      "detail": "origin not reachable"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 503,
+    "final_url": "https://geophysical-data.canada.ca/Portal/Search",
+    "content_type": "text/html; charset=us-ascii",
+    "elapsed_ms": 90,
+    "reachability": "dead"
+  }
+}
