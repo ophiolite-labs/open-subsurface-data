@@ -122,7 +122,7 @@ sgudds/register-geotermalnych-vrtov:
     boreholes: {extractor: register-arcgis, kind: wellbore, name: technickeoznaceniezdroja}
 
 nzpam/petroleum-wells:
-  min_features: 1302   # 23 Oct 2026: 1302 wells drawn, as the layer counted
+  min_features: 1301   # 2 Dec 2026: 1301 wells drawn, as the layer counted (1302 on 23 Oct; one well gone)
   inputs:
     wells: {extractor: register-arcgis, kind: wellbore, uwi: UWI, name: Title, period_fields: {"start": "Start_Date", "end": "End_Date"}, period_format: epoch-ms}
 

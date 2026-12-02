@@ -7,7 +7,7 @@
 | record | before (23 Oct / 27 Oct) | after (2 Dec) | bytes before → after | outline-derived | file |
 |---|---|---|---|---|---|
 | sgudds/register-geotermalnych-vrtov | 307 | 307 | 103,547 → 103,567 | pass | rewritten (only `read` added) |
-| nzpam/petroleum-wells | 1,302 | 1,301 | 637,305 (kept) | **fail**: 1,301 features, fewer than the 1,302 the rules record | **left as it was** |
+| nzpam/petroleum-wells | 1,302 | 1,301 | 637,305 → 636,839 | pass after answer 8: the layer's own count (`returnCountOnly`, stored `count` part) is 1,301; min_features lowered to 1,301 and re-derived from the bytes read on 2 Dec | rewritten: well MN3P10 (object id 47784) gone from the register; 3 wells' dates moved by 13 h (the publisher's epoch values, e.g. 1633957200000 → 1633910400000) |
 | nzpam/seismic-surveys-2d | 990 | 990 | 5,805,041 → 5,805,061 | pass | rewritten (only `read` added) |
 | wa-demirs/petroleum-wells | 4,371 | 4,375 | 2,093,512 → 2,095,364 | pass | rewritten; min_features 4,375 |
 | bcer/well-surface-holes-permitted | 34,431 | 34,658 | 13,258,649 → 13,346,817 | pass | rewritten; min_features 34,658 |
@@ -18,8 +18,8 @@
 
 What the registers changed since October: four grew (wa-demirs +4, bcer +227, ut-dogm +72, nd-dmr +102: new
 wells; existing features' positions and names as the diff shows); three unchanged but for `read`; NZP&M's
-petroleum wells lost one (1,302 → 1,301) and Virginia's six (8,605 → 8,599): shrinking registers are a
-finding (rules: "a shrinking register is a finding"), left for review; their committed state is unchanged.
+petroleum wells lost one (1,302 → 1,301, MN3P10; the layer counts 1,301, answer 8: drawn as served) and
+Virginia's six (8,605 → 8,599; no licence stated): Virginia stays without a file (answer 8).
 
 Origin pages: sgudds and both nzpam records answered HTTP 403 to the verifier's origin check today (blocked
 since 2026-12-02, level L0 in this local verify) while their ArcGIS layers answered in full; the outlines
