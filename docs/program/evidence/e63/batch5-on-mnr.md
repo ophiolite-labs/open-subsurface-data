@@ -6,14 +6,11 @@
 
 Live level **L2** (`origin/verification-results` 774ca0b and the live `records.json` agree).
 
-## The wellbore rule (answer 15): stated, for the supervisor
+## The wellbore rule (answers 15, 19)
 
-The publisher's words: "The locations of wells that have been drilled for **oil production, gas or salt resources
-or for underground storage of hydrocarbons**" (title "Petroleum wells", Ontario Petroleum Data System). Oil and
-gas wells hold under the rule; **salt-resource wells are in the same layer** and are not petroleum, gas, geothermal
-or stratigraphic wells. The layer's type field was not read (the rule asks only for the name), so their number is
-not known here; a `keep` on the type field would leave them out. Drawn as the publisher serves it; the choice is
-the supervisor's before merge (inbox note 13).
+The publisher's words: "The locations of wells that have been drilled for oil production, gas or salt resources
+or for underground storage of hydrocarbons" (title "Petroleum wells", Ontario Petroleum Data System). One
+petroleum register under one regulator that also holds salt wells: drawn whole, as served (answer 19).
 
 ## Terms and robots
 
@@ -33,8 +30,9 @@ served); no uwi, no dates, no "Inside". 9.0 MB: a register over 20,000 features,
 
 ## Rows of the wells table (answer 14)
 
-(a) No other record lists Ontario wells; no row shared with another source. (b) `row_is`: "a well drilled in
-Ontario for oil, gas or salt, or for storing hydrocarbons underground" (the publisher's words).
+(a) No other record lists Ontario wells; no row shared with another source. (b) `row_is`: "a well of Ontario's oil, gas and salt resources register"
+(answer 19; the publisher: wells "drilled for oil production, gas or salt resources or for underground storage of
+hydrocarbons").
 
 ## Areas (H7)
 

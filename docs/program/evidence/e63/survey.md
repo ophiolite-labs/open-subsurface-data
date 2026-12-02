@@ -62,8 +62,8 @@ agree).** A record is drawn only when it is listed (level above L0).
 | wa-dnr/oil-gas-wells, wa-dnr/geothermal-wells | L2 | drawn (#167) |
 | wa-demirs/3d-seismic-survey-polygons | L2 | drawn (#172) |
 | nbmg/oil-gas-wells-through-2013 | **L0** | ready, waits on the checker rule (branch `e63-nbmg`) |
-| nsta/offshore-wellbores-top-holes | L2 | drawn on branch `e63-nsta-top-holes`, **held**: +11.7 kB as sent |
-| on-mnr/petroleum-wells | L2 | batch 5 |
+| nsta/offshore-wellbores-top-holes | L2 | **held** (answer 19): drawn and passed on branch `e63-nsta-top-holes`, +11.7 kB as sent in the first view; waits on where wellbore points begin in the tiles (a minimum zoom, or loaded after the page is usable), the planner's |
+| on-mnr/petroleum-wells | L2 | batch 5 (#179), drawn whole as served (answer 19) |
 | wa-demirs/core-library-drill-holes | L2 | dot (mineral holes, answer 15) |
 | wa-demirs/2d-seismic-surveys | L1 | dot (over 64 MB a page) |
 | va-energy/gas-oil-wells | L1 | dot (no licence stated; under min_features) |
