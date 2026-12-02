@@ -135,10 +135,25 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
 /* E56: the key, top left on the map while a kind is pressed: the looks drawn in the view, and the honest limit */
 .maplibregl-ctrl.osd-strip { background: rgba(255,255,255,.94); border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); padding: 6px 10px 5px 8px;
   font-size: 12px; line-height: 1.3; color: var(--fg); max-width: 520px; pointer-events: none; }
-.osd-strip .looks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.maplibregl-ctrl.osd-strip { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 3px 12px; }
+.osd-strip .part { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.osd-strip .looks { order: 2; flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 3px; }
+.osd-strip .looks[hidden], .osd-strip.folded .part { display: none; }
+.osd-strip .counts { flex: 1 1 0; min-width: 0; }
+.osd-strip .fold { order: 1; margin-left: auto; pointer-events: auto; border: 0; background: none; padding: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; }
+/* the marks as the map draws them (E64; CSS, not SVG: answer 6a's first cut) */
+.osd-strip .sw { width: 9px; height: 9px; margin: 3.5px; flex: none; border-radius: 50%; box-sizing: border-box; background: #2f9e63; }
+.sw[data-m="wells"] { width: 13px; height: 13px; margin: 1.5px; opacity: .85; }
+.sw[data-m="placed"] { background: #101824; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #10182433; }
+.sw[data-m="s3"], .sw[data-m="field"] { width: 14px; height: 10px; margin: 3px 1px; border-radius: 1px; background: #f2a93b55; border: 1.5px solid #7b8592; }
+.sw[data-m="field"] { background: #e5484d33; border: 2px solid #e5484d; }
+.sw[data-m="s2"] { width: 14px; height: 2px; margin: 7px 1px; border-radius: 0; background: #7b8592; }
+.sw[data-m="step"] { width: 10px; height: 10px; margin: 3px; background: #fff; border: 2.5px solid #2c6bd6; }
+.sw[data-m="buy"] { width: 13px; height: 13px; margin: 1.5px; background: #8a3ffc; border: 2px solid #101824; }
+.sw[data-m="publisher"] { width: 7px; height: 7px; margin: 4.5px; background: #c2861b; opacity: .6; }
+.sw[data-m="known"] { width: 5px; height: 5px; margin: 5.5px; background: #8a94a3; opacity: .5; }
 .osd-strip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .osd-strip li { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
-.osd-strip svg { width: 16px; height: 16px; flex: none; }
 .osd-strip .limit { margin: 0; color: var(--muted); font-size: 11px; font-style: italic; }
 .osd-ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: none !important; box-shadow: none !important; }
 .osd-ctrl .seg { display: inline-flex; border-radius: 4px; box-shadow: 0 0 0 2px rgba(0,0,0,.1); background: #fff; overflow: hidden; }
@@ -250,6 +265,6 @@ a.getlink::after { content: " ↗"; font-size: 11px; }
   .osd-ctrl .seg[aria-label="Areas drawn"] button { padding: 4px 6px 3px; }
   .maplibregl-ctrl-bottom-left .osd-ctrl { max-width: calc(100vw - 130px); }
   .maplibregl-ctrl.osd-strip { margin: 6px 0 0 6px; padding: 4px 8px 3px 6px; font-size: 11px; line-height: 1.2; }
-  .osd-strip svg { width: 13px; height: 13px; }
+  .osd-strip .sw { transform: scale(.8); margin-left: 0; margin-right: 0; }
   .osd-strip .limit { font-size: 10px; }
 }
