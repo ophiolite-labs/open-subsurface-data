@@ -154,7 +154,8 @@ const withStarters = (edit = r => r) => async c => {
 
 // The page's one checks of the owner's rules (R-S2, R-S6), on any view.
 async function assertOwnerRules(page) {
-  assert.equal(await page.locator('legend, .legend, #key, [class*="legend"], [id*="legend"]').count(), 0, 'no legend');
+  assert.equal(await page.locator('legend, .legend, [class*="legend"], [id*="legend"]').count(), 0, 'no legend');
+  if (!/[#&]k=/.test(await page.evaluate(() => location.hash))) assert.equal(await page.locator('#strip').isHidden(), true, 'E56: no key with no kind pressed');
   const top = await page.locator('#top a').evaluateAll(as => as.map(a => a.getAttribute('href')));
   assert.deepEqual(top.filter(h => /how|status|starters/.test(h)), [], 'no link to how, status or starters in the top bar');
   assert.equal(await page.getByText(/Open in Ophiolite/i).count(), 0, 'no "Open in Ophiolite" (R-S6)');
@@ -414,17 +415,23 @@ async function j5(viewport, more = '') {
 test('J5 presses the green plus on a row: it becomes a tick, the Selection count goes up; nothing on the map changes colour', () => j5(DESKTOP));
 
 // ---- J6 ----------------------------------------------------------------------------------------
-test('J6 reads from the row\'s small icon how the dataset is obtained (download, sign-in, API, on request, purchase)', async () => {
+test('J6 (E56, answer 5) a row\'s small icon says what the click-through costs (sign-in, on request, purchase); beside Download and At the publisher there is none', async () => {
   const base = byId['opm/norne'];
   const set = ['anonymous', 'registration', 'api', 'request', 'purchase'].map((a, i) => ({ ...base, id: `j6/${a}`, title: `J6 ${i} ${a}`,
     origin: { ...base.origin, access: a }, region: { country: 'NO', bbox: [3, 60, 4, 61] } }));
   const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(set) });
   const icons = await page.locator('#list li .acc').evaluateAll(as => as.map(a => ({ access: a.dataset.access, role: a.getAttribute('role'),
     alt: a.getAttribute('aria-label'), svg: a.innerHTML })));
-  assert.deepEqual(icons.map(i => i.access), ['anonymous', 'registration', 'api', 'request', 'purchase']);
-  assert.equal(new Set(icons.map(i => i.svg)).size, 5, 'five different icons');
+  assert.deepEqual(icons.map(i => i.access), ['registration', 'request', 'purchase']);
+  assert.equal(new Set(icons.map(i => i.svg)).size, 3, 'three different icons');
   assert.ok(icons.every(i => i.role === 'img' && i.alt), 'each with a text alternative');
-  assert.deepEqual(icons.map(i => i.alt.split(':')[0]), ['download', 'sign-in', 'API', 'on request', 'purchase']);
+  assert.deepEqual(icons.map(i => i.alt.split(':')[0]), ['sign-in', 'on request', 'purchase']);
+  for (const a of ['anonymous', 'api']) {
+    assert.equal(await page.locator(`#list li[data-id="j6/${a}"] .acc`).count(), 0, `${a}: no icon beside its word`);
+    await page.locator(`#list li[data-id="j6/${a}"] .title`).click();
+    assert.equal(await page.locator('#detail .pub .acc').count(), 0, `${a}: none in the opened row either`);
+    await page.locator('#detail .back').click();
+  }
   await page.locator('#list').screenshot({ path: join(OUT, 'j6-access-icons.png') });
   assert.deepEqual(errors, []);
   await context.close();
@@ -434,8 +441,8 @@ test('J6 (E55, points 10, 11) each how-obtained icon says its words: a tooltip o
   const base = byId['opm/norne'];
   const set = ['anonymous', 'registration', 'api', 'request', 'purchase'].map((a, i) => ({ ...base, id: `j6/${a}`, title: `J6 ${i} ${a}`,
     origin: { ...base.origin, access: a }, region: { country: 'NO', bbox: [2.8, 56.8, 3.2, 57.2] } }));
-  const words = { anonymous: /^Download: anyone can take the files$/, registration: /^Sign-in: an account at the publisher is needed$/,
-    api: /^API: /, request: /^On request: /, purchase: /^Purchase: the publisher sells the files$/ };
+  const words = { registration: /^Sign-in: an account at the publisher is needed$/,   // E56 (answer 5): the icons of a cost only
+    request: /^On request: /, purchase: /^Purchase: the publisher sells the files$/ };
   const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(set) });
   const tip = page.locator('#acc-tip');
   for (const a of Object.keys(words)) {
@@ -469,7 +476,7 @@ test('J6 (E55, points 10, 11) each how-obtained icon says its words: a tooltip o
   await context.close();
   // E56: on a phone, in a row, the row's word link stands beside the icon instead of the icon's own word; in the opened row the word stays
   const ph = await open(NORTH_SEA, { routes: withRecords(set), viewport: { width: 393, height: 690 } });
-  for (const [a, w] of [['anonymous', 'Download'], ['registration', 'Sign-in'], ['api', 'API'], ['request', 'On request'], ['purchase', 'Purchase']]) {
+  for (const [a, w] of [['registration', 'Sign-in'], ['request', 'On request'], ['purchase', 'Purchase']]) {
     const icon = ph.page.locator(`#list li[data-id="j6/${a}"] .acc`);
     await icon.scrollIntoViewIfNeeded();
     assert.equal(await icon.locator('.word').isVisible(), false, `${a}: in a row, no icon word at 393 px`);
@@ -1276,7 +1283,7 @@ test('J15 does J1, J2, J5 and J11 on a phone-width screen (390 × 844): no horiz
 });
 
 // ---- Budget (E36's method) and the live page --------------------------------------------------
-test('budget: the first load of / on the real catalogue stays under 1,020,000 bytes from the site (E55 E, ruled; E63 slice 1, ruled b); fonts and libraries reported apart', { skip: noTiles }, async () => {
+test('budget: the first load of / on the real catalogue stays under 1,030,000 bytes from the site (E55 E, ruled; E63 slice 1, ruled b; E56 slice 2, note 4); fonts and libraries reported apart', { skip: noTiles }, async () => {
   for (const hash of ['', NORTH_SEA]) {
     const context = await browser.newContext({ viewport: DESKTOP });
     const unexpected = [];
@@ -1310,7 +1317,7 @@ test('budget: the first load of / on the real catalogue stays under 1,020,000 by
       const more = log.slice(from).filter(r => r.url.startsWith(server.url));
       console.log(`# switching to ${kind} at #${hash}: site ${sum(more)} bytes in ${more.length} requests`);
     }
-    assert.ok(sum(site) < 1_020_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive; E63 (ruled b, 2 Dec): + 10 kB for the field shapes in the first view
+    assert.ok(sum(site) < 1_030_000, `site bytes ${sum(site)}`);   // E55 slice E (note 12, ruled a): 1 MB + 10 kB for the 4 kB of app.js that waits on no archive; E63 (ruled b, 2 Dec): + 10 kB for the field shapes in the first view; E56 slice 2 (note 4, for ruling): + 10 kB for the marks' looks and the strip (10.8 kB of app.js and style.css, 3.1 kB gzipped)
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     page.removeAllListeners('requestfinished'); await settled();
@@ -1318,3 +1325,73 @@ test('budget: the first load of / on the real catalogue stays under 1,020,000 by
   }
 });
 
+
+// ---- E56 slice 2: with a kind pressed, the marks say how the data is got -------------------------
+// Four datasets with no shapes of their own (each a dot at its box), one of each word, over the North Sea.
+const FOUR = [['anonymous', 'L2', 'download'], ['anonymous', 'L1', 'publisher'], ['registration', 'L1', 'step'], ['purchase', 'L2', 'buy']]
+  .map(([access, level, w], i) => ({ ...byId['opm/norne'], id: `e56/${w}`, title: `E56 ${w}`, kinds: ['wellbore-logs'], level, origin: { ...byId['opm/norne'].origin, access },
+    region: { country: 'NO', bbox: [1 + i * 1.5, 56.4, 1.2 + i * 1.5, 56.6] } }));
+const dotsOf = page => page.evaluate(() => Object.fromEntries(window.osdMap.queryRenderedFeatures({ layers: ['boxes'] })
+  .map(f => [f.properties.record_id, f.layer.paint])));
+const SHAPE = p => JSON.stringify(['circle-radius', 'circle-stroke-width', 'circle-opacity'].map(k => p[k]));
+const hex = c => '#' + [c.r, c.g, c.b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+
+test('E56 (acceptance 1, 7) with "Well logs" pressed each word draws its own look, which differs by more than hue; with no kind pressed all four look as before; k= and l= from an old address open the same', async () => {
+  const { context, page, errors } = await open(NORTH_SEA, { routes: withRecords(FOUR) });
+  const before = await dotsOf(page);
+  assert.equal(Object.keys(before).length, 4);
+  assert.equal(new Set(Object.values(before).map(p => JSON.stringify(p))).size, 1, 'no kind pressed: one look, as today');
+  await page.locator('#bar #kinds .chip', { hasText: /^Well logs$/ }).click();
+  await page.waitForFunction(() => !document.getElementById('strip').hidden);
+  const on = await dotsOf(page);
+  const ink = { download: '#2f9e63', publisher: '#c2861b', step: '#ffffff', buy: '#8a3ffc' };
+  for (const [, , w] of [[0, 0, 'download'], [0, 0, 'publisher'], [0, 0, 'step'], [0, 0, 'buy']]) assert.equal(hex(on[`e56/${w}`]['circle-color']), ink[w], w);
+  assert.equal(new Set(Object.values(on).map(SHAPE)).size, 4, 'the four differ in size, rim or opacity, not only in colour');
+  await page.locator('#list').screenshot({ path: join(OUT, 'e56-looks-rows.png') });
+  assert.deepEqual(errors, []);
+  await context.close();
+  const old = await open(`k=wellbore-logs&l=L2&${NORTH_SEA}`, { routes: withRecords(FOUR) });
+  const o = await listed(old.page);
+  assert.deepEqual([...o.ids, ...o.noplace].sort(), ['e56/download'], 'k= as before, l=L2 presses Download');
+  assert.deepEqual(Object.keys(await dotsOf(old.page)), ['e56/download']);
+  assert.deepEqual(old.errors, []);
+  await old.context.close();
+});
+
+test('E56 (acceptance 3) the strip names exactly the looks in the view and says "by dataset, not by well"; none with no kind pressed; it covers no control at 393, 850 and 1440 px', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 850, height: 929 }, { width: 393, height: 690 }]) {
+    const { context, page, errors } = await open(`k=wellbore-logs&map=6.00/56.5000/3.2000`, { viewport, routes: withRecords(FOUR) });
+    await page.waitForFunction(() => !document.getElementById('strip').hidden && document.querySelector('#strip li'));
+    const inView = Object.keys(await dotsOf(page)).map(id => id.split('/')[1]);
+    assert.ok(inView.length >= 1, 'some in view');
+    assert.deepEqual(await page.locator('#strip li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['download', 'publisher', 'step', 'buy'].filter(w => inView.includes(w)), `${viewport.width}: the looks in view, in order`);
+    assert.equal(await page.locator('#strip .limit').innerText(), 'by dataset, not by well');
+    const strip = await page.locator('#strip').boundingBox();
+    const controls = await page.locator('.maplibregl-ctrl:not(#strip), #bar, #sheet-handle, #list').evaluateAll(es => es.filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return { c: e.className || e.id, x: r.x, y: r.y, w: r.width, h: r.height }; }));
+    const hit = controls.filter(c => c.w && c.h && strip.x < c.x + c.w && c.x < strip.x + strip.width && strip.y < c.y + c.h && c.y < strip.y + strip.height);
+    assert.deepEqual(hit, [], `${viewport.width}: the strip covers nothing`);
+    await page.locator('#bar #kinds .chip', { hasText: /^Well logs$/ }).click();
+    await page.waitForFunction(() => document.getElementById('strip').hidden);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+});
+
+test('E56 (acceptance 2) with "Well logs" pressed a register\'s wells that no matching dataset offers stay drawn, faint, named in the strip; a click on one opens and selects nothing', async () => {
+  const { context, page, errors } = await openFx('k=wellbore-logs&map=8.00/7.0000/5.0000');
+  await page.waitForFunction(() => !document.getElementById('strip').hidden);
+  const known = await page.evaluate(() => window.osdMap.queryRenderedFeatures({ layers: ['known-wells', 'known-wells-tiles'].filter(l => window.osdMap.getLayer(l)) })
+    .map(f => ({ id: f.properties.record_id, opacity: f.layer.paint['circle-opacity'], r: f.layer.paint['circle-radius'], at: f.geometry.coordinates })));
+  assert.ok(known.length > 0 && known.every(k => k.id === 'fixture/register'), 'the register\'s wells are drawn');
+  assert.ok(known.every(k => k.opacity <= 0.5 && k.r <= 3), 'faint and small');
+  assert.deepEqual(await page.locator('#strip li').evaluateAll(ls => ls.map(l => l.dataset.look)), ['known']);
+  assert.equal(await page.locator('#strip li').innerText(), 'Known, no matching dataset');
+  const xy = await page.evaluate(at => { const p = window.osdMap.project(at), r = window.osdMap.getCanvas().getBoundingClientRect(); return { x: r.x + p.x, y: r.y + p.y }; }, known[0].at);
+  await page.mouse.click(xy.x, xy.y);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator('#detail').isHidden(), true, 'nothing opened');
+  assert.equal(await page.locator('#sel-btn .n').innerText(), '0', 'nothing selected');
+  assert.doesNotMatch(await page.evaluate(() => location.hash), /sel=|pick=/);
+  assert.deepEqual(errors, []);
+  await context.close();
+});
