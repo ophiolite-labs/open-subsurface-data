@@ -272,13 +272,16 @@
   const span = r => r.period && (r.period.start || r.period.end)
     ? [year(r.period.start) ?? -Infinity, year(r.period.end) ?? new Date().getUTCFullYear()] : null;
   const yearsLabel = r => { const [a, b] = [year(r.period.start), year(r.period.end)]; return a === b ? String(a) : `${a ?? ''}–${b ?? 'today'}`; };
-  function matches(r) {
+  // E64: passes(r, true) holds every filter but the kind (the chips' numbers); matches(r) holds them all and
+  // stays one argument, since it is handed to filter() (which passes the index).
+  function matches(r) { return passes(r, false); }
+  function passes(r, anyKind) {
     if (state.words.size && !state.words.has(wordOf(r))) return false;
     const p = span(r);
     if (state.dated && !p) return false;
     if (state.starter && !hasStarter(r)) return false;
     if (p && ((state.to !== null && p[0] > state.to) || (state.from !== null && p[1] < state.from))) return false;
-    if (state.kinds.size && !r.kinds.some(k => state.kinds.has(k))) return false;
+    if (!anyKind && state.kinds.size && !r.kinds.some(k => state.kinds.has(k))) return false;
     if (state.access.size && !state.access.has(r.origin.access)) return false;
     if (state.q) {
       const hay = [r.title, r.publisher.name, r.region && r.region.basin, r.region && r.region.country, r.id, ...r.kinds.map(kindName)].join(' ').toLowerCase();
@@ -834,20 +837,23 @@
     renderChip();
     if (state.area) {
       const a = areaById[state.kind][state.area], inIt = records.filter(r => a.ids.includes(r.id) && matches(r)).sort(byTitle);
+      chipNumbers(records.filter(r => a.ids.includes(r.id) && passes(r, true)));
       shown = { ids: inIt.map(r => r.id), noplace: [] };
       $('count').textContent = `${inIt.length} dataset${inIt.length === 1 ? '' : 's'} in ${a.name}`;
       document.querySelector('#list > ul').replaceChildren(...inIt.map(rowOf));
       $('noplace').hidden = true; $('more').hidden = true;
       return;
     }
-    const win = windowOf(), placed = [], noplace = [], outside = [];
+    const win = windowOf(), placed = [], noplace = [], outside = [], here = [];
     for (const r of records) {
+      if (!passes(r, true)) continue;
+      const b = placeOf(r), rel = b && relation(b, win);
+      if (rel || (!b && win.world)) here.push(r);
       if (!matches(r)) continue;
-      const b = placeOf(r);
       if (!b) { if (win.world) noplace.push(r); else outside.push(r); continue; }
-      const rel = relation(b, win);
       if (rel) placed.push([rel, r]); else outside.push(r);
     }
+    chipNumbers(here);
     placed.sort((x, y) => (y[0] - x[0]) || byTitle(x[1], y[1]));
     noplace.sort(byTitle);
     shown = { ids: placed.map(p => p[1].id), noplace: noplace.map(r => r.id) };
@@ -903,6 +909,14 @@
     el.appendChild(c); return c;
   };
   const kindChips = allKinds.map(k => chip($('kinds'), k, kindName(k), () => state.kinds));
+  // E64 design 4: each kind chip carries how many datasets of the view hold that kind, whatever kind is pressed
+  // (the other filters hold). A bare number in a small badge after the name (CSS, data-n): datasets, not
+  // things on the map, which the strip counts with its unit word.
+  function chipNumbers(here) {
+    const n = {}; for (const r of here) for (const k of new Set(r.kinds)) n[k] = (n[k] || 0) + 1;
+    for (const c of kindChips) { const k = c.dataset.value, x = n[k] || 0;
+      c.dataset.n = x; c.title = `${x} dataset${x === 1 ? '' : 's'} in this view hold${x === 1 ? 's' : ''} ${kindName(k)}`; }
+  }
   const accessValues = Object.keys(ACCESS).filter(a => records.some(r => r.origin.access === a));
   const accessChips = accessValues.map(a => chip($('access'), a, ACCESS[a].label, () => state.access));
   const yearOf = v => /^\d{4}$/.test(v.trim()) ? Number(v) : null;
