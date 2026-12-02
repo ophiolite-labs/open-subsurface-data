@@ -28,4 +28,9 @@ period:
   start: "1860-01-01"
   end: "2025-12-01"
   stated: "SPUD_DATE in the publisher's ArcGIS layer: earliest after 1800-01-01 is 1860-01-01, latest 2025-12-01 (24 Oct 2026); catalogue 'Last Validated Date February 19, 2016', 'Update frequency Other'"
+inputs:
+  - name: wells
+    url: "https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_OPEN_DATA/LIO_Open08/MapServer/22"
+    format: arcgis
+    crs: "EPSG:4269"
 added: 2026-10-24
