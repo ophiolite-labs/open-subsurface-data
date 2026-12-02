@@ -36,6 +36,7 @@ ROW_IS = {
     "sgudds/register-geotermalnych-vrtov": "a borehole of the register",
     "wa-dnr/oil-gas-wells": "an oil and gas test well site in Washington State",
     "wa-dnr/geothermal-wells": "a known geothermal or heat flow well in Washington State",
+    "on-mnr/petroleum-wells": "a well of Ontario's oil, gas and salt resources register",
 }
 ROW_IS_DEFAULT = "a well of the register"
 
