@@ -94,6 +94,8 @@ policy for the origin page, a terms-of-use clause on automated access).
 
 ## OSD-D46 (1 Dec 2026, owner direction; two defaults by the supervisor): the front page shows no level code; licences are the first and default outline
 
+Default (a) SUPERSEDED on 2 Dec by OSD-D49 for the front page: no level words there at all; the five words remain on status.html and "How it works".
+
 Owner, Paper comments of 1 Dec 2026 (13 points, verbatim in the program inbox file
 `owner-paper-comments-2026-12-01.md`): the codes L0 to L4 mean nothing to a visitor and leave the
 interface for words that are also filters at the top; Countries is no outline option; Licences is
@@ -119,6 +121,8 @@ account, a payment path, and which publishers' rows a charged service may carry.
 
 ## OSD-D48 (2 Dec 2026, owner go; two defaults by the supervisor): with a kind pressed the marks say whether the data can be got
 
+CHANGED the same day by OSD-D49: the words are Download / At the publisher / After a step / To buy; a dataset whose page did not answer our check is not listed at all. The text below is the morning's.
+
 Owner go of 2 Dec 2026 on the Paper boards Find 01 and Find 02 (charter E56). Four words: "To get
 now" (anonymous, files checked or better), "After a step" (registration, request), "To buy"
 (purchase), "Listed, files not checked" (anonymous, below files checked). What is known to exist but
@@ -126,4 +130,41 @@ offered by no matching dataset stays on the map, faint. Two defaults, shown live
 (a) the four words as written; (b) access `api` (a documented service, no account, no person, no
 price) counts as anonymous in this rule. Status: DECIDED (owner) for the direction; DEFAULT for (a)
 and (b).
+
+## OSD-D49 (2 Dec 2026, owner ruling; defaults by the supervisor and a reading by the planner, labelled): visitors see no checking levels; an unchecked dataset is not listed; every listed dataset gives a download or a link to click through
+
+Owner, 2 Dec 2026, Paper thread c-x7my7n on the table of level words, verbatim: "users dont give a
+crap. we need to ensure all these are checked and if not then not list them. once checked each
+dataset gives either a direct download link or the link so that the user can click through and
+download themselves." Kept in the program inbox file `findings-2026-12-02-owner-paper-evening.md`.
+
+The owner's words: (a) visitors are not shown checking levels; (b) a dataset that is not checked is
+not listed; (c) every listed dataset gives one of two things: a direct download link, or a link to
+click through and download at the publisher.
+
+The planner's reading, taken as the default (not the owner's words): "checked" means the
+publisher's page answered our check (level L1 or higher); "direct download" means we reached the
+files (L2 or higher). On the live catalogue of 2 Dec (237 datasets): 89 direct, 124 at the
+publisher, 24 not listed. The lock and price icons stay: they say what the click-through costs.
+"Ready for your tools" is an offer (starter projects), not a level: its own filter when the first
+one exists, absent until then. The levels stay in the data, on status.html and on "How it works".
+
+The supervisor's defaults, shown live for correction: (1) one word per listed dataset, by this
+rule: access purchase "To buy"; registration or request "After a step"; otherwise (anonymous, api)
+"Download" at L2 or higher and "At the publisher" at L1. (2) "Not listed" is the front page only:
+list, map marks, search, counts and Selection; the catalogue files, `osd get`, the Python function
+and status.html are unchanged, and status.html says how many datasets are not listed and why. (3)
+An old address that names a dataset no longer listed opens the page with one line saying we could
+not check it, and the publisher's link. (4) The level chips become chips for the four words; an old
+`l=L2` (or higher) address presses "Download"; `l=L0`, `l=L1` are accepted and ignored. (5) The 13
+datasets that answer a browser but refuse our checker stay not listed until a rule for a check
+that counts exists (open question below).
+
+This supersedes OSD-D46's default (a) (the five level words on the front page; they remain the
+words of status.html and "How it works") and changes OSD-D48: "Listed, files not checked" is gone;
+the words are Download / At the publisher / After a step / To buy. Charters: E56 (amended), E65.
+
+OPEN for the owner or planner, not blocking: what check counts for a publisher that answers a
+browser and refuses our checker (a browser-run check by the weekly run, or a person's dated check).
+Status: DECIDED (owner) for (a), (b), (c); DEFAULT for the reading and for (1) to (5).
 

@@ -95,3 +95,49 @@ the owner's corrections to E55's wording come to this lane while it is open.
   the view: build the key as a strip element that E64 extends, not as a separate box.
 - After slice 2 the lane continues with E64 in the same files.
 
+## Amendment, 2 Dec 2026 (evening; owner ruling OSD-D49). Where it differs from the text above, this holds.
+
+Owner, verbatim: "users dont give a crap. we need to ensure all these are checked and if not then
+not list them. once checked each dataset gives either a direct download link or the link so that
+the user can click through and download themselves." The Names switch going and the thumbnails
+staying is now the owner's word as well (thread c-6fdk8g): slice 0 as amended this afternoon.
+
+1. *The rule (replaces design 1).* A dataset at level L0 is **not listed**. Every listed dataset
+   has exactly one word: access purchase "To buy"; registration or request "After a step";
+   otherwise (anonymous, api) "Download" at L2 or higher and "At the publisher" at L1. "Listed,
+   files not checked" does not exist. One function of `access` and `level`; a table test over the
+   25 pairs.
+2. *No checking level on the front page.* The level chips and the level label on rows and in the
+   opened row go; nothing on `index.html` names a level in a word or a code. In the chips' place:
+   chips for the four words (a chip is shown only when the catalogue has such a dataset). "Ready
+   for your tools" is not shown until a starter project exists (its filter is E42/E43's to add).
+   status.html and how.html keep the levels in words, unchanged, and status.html gains one line:
+   how many datasets are not listed and why (from the catalogue's `reason`), with their names one
+   click deeper.
+3. *Not listed means the front page:* list, map marks (dots, outlines, well points of that
+   dataset), search, counts, Selection. No build, record or schema change: the page leaves them
+   out. An old address naming such a dataset opens the page with one line ("We could not check
+   this dataset, so it is not listed. The publisher's page: …") and nothing selected.
+4. *Every listed row gives its link, in the row and in the opened row:* "Download" leads to the
+   files (the existing Select / Get the data path, and the direct file link where the catalogue has
+   one file); the other three words carry a link that opens the publisher's page in a new tab,
+   worded by the word ("At the publisher", "Sign up or ask at the publisher", "Buy at the
+   publisher": the lane's wording, shown for correction). The how-obtained icons (lock, price)
+   stay with their tooltips. Acceptance: on the harness catalogue every listed dataset has exactly
+   one of the two kinds of link, and none has neither (mutation: a dataset without an origin
+   address fails the test and is reported, not hidden).
+5. *Old addresses.* `l=L2`, `l=L3`, `l=L4` press "Download"; `l=L0` and `l=L1` are accepted and
+   ignored. `k=` as before.
+6. *Marks (designs 2 to 4, 6):* unchanged except that the looks are the four words of point 1.
+7. *Slices, replacing design 9:* 0 thinner highlight, no Names switch (in flight); 1 this ruling
+   (points 1 to 5: not listed, no levels, word and link on every row, word chips); 2 marks by word,
+   known-not-offered faint, the strip's first form; 3 the Selection sentence. Then E64.
+8. *Acceptance added:* `words.test.mjs` gains: no level word of OSD-D46 and no level code in any
+   text of `index.html` as rendered; a harness dataset at L0 is absent from list, map layers'
+   features, search results and counts, and its old address shows the one line; counts stated in
+   the pull request from the live catalogue (2 Dec: 89 Download-capable by level, 124 at the
+   publisher by level, 24 not listed; by word after access is applied: the lane's numbers).
+9. *Stop rule added.* If a not-listed dataset's marks cannot be left out without a build change (a
+   tile feature without its dataset's level), write the smallest field needed and continue on the
+   default "its marks are drawn at the faint look of known-not-offered and cannot be opened".
+
