@@ -414,6 +414,22 @@ def test_empty_response_never_passes(tmp_path):
     assert o == "fail"
 
 
+def test_an_empty_layer_passes_only_when_the_service_counts_zero(tmp_path):
+    """E63 slice 1c: Sodir's paused surveys were 1 on 23 Oct and the service counts 0 on 2 Dec. An empty
+    page is believed when the stored hits say numberMatched="0"; without a count it stays refused."""
+    d = tmp_path / "fixture"
+    d.mkdir()
+    (d / "hits").write_bytes(b'<wfs:FeatureCollection numberMatched="0" numberReturned="0"/>')
+    rec = only(RECS["sodir/factpages"], "seismic-paused")
+    fetch_inputs(rec, RULES, wfs_opener(d, []), tmp_path / "in")
+    fc = derive(rec, RULES, tmp_path / "in")
+    assert fc["features"] == [] and set(fc["inputs"]) == {"seismic-paused"}
+    (d / "hits").unlink()
+    fetch_inputs(rec, RULES, wfs_opener(d, []), tmp_path / "in2")
+    with pytest.raises(Refused, match="empty response"):
+        derive(rec, RULES, tmp_path / "in2")
+
+
 def test_missing_inputs_never_passes(tmp_path):
     rec = copy.deepcopy(RECS["sodir/factpages"])
     del rec["inputs"]
