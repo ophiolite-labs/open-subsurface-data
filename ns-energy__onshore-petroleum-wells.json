@@ -1,0 +1,53 @@
+{
+  "record_id": "ns-energy/onshore-petroleum-wells",
+  "checked_at": "2026-12-06T12:31:29+00:00",
+  "tool_version": "0.1.0",
+  "level": "L1",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "pass",
+      "detail": "HTTP 200 from https://data.novascotia.ca/Environment-and-Energy/Onshore-Petroleum-Wells/5q4c-27fh"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "pass",
+      "detail": "sample, not the whole dataset: 1 of 1 selected files hashed (32635 bytes); 1 entries listed; listing dated 2020-11-19"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "fail",
+      "detail": "licence page http://novascotia.ca/opendata/licence.asp answered HTTP 503"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 200,
+    "final_url": "https://data.novascotia.ca/Environment-and-Energy/Onshore-Petroleum-Wells/5q4c-27fh",
+    "content_type": "text/html; charset=utf-8",
+    "elapsed_ms": 1249,
+    "reachability": "ok"
+  },
+  "files": [
+    {
+      "path": "rows.csv",
+      "url": "https://data.novascotia.ca/api/views/5q4c-27fh/rows.csv?accessType=DOWNLOAD",
+      "bytes": 32635,
+      "sha256": "183b56180759e0fec3516188108ec11109f94f668a0a8cd05e351c99da944c5d"
+    }
+  ]
+}

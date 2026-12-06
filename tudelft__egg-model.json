@@ -1,0 +1,47 @@
+{
+  "record_id": "tudelft/egg-model",
+  "checked_at": "2026-12-06T12:13:55+00:00",
+  "tool_version": "0.1.0",
+  "level": "L1",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "pass",
+      "detail": "HTTP 200; moved from doi.org to data.4tu.nl: a known_issues note or a new origin.url is due"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "skip",
+      "detail": "nothing to sample (verifier/samples.yaml): the DOI metadata names no content URL, only the landing page"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "pass",
+      "detail": "1914 characters captured from https://doi.org/10.4121/resource:terms_of_use"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 200,
+    "final_url": "https://data.4tu.nl/articles/_/12707642/1",
+    "content_type": "text/html; charset=utf-8",
+    "elapsed_ms": 1722,
+    "reachability": "moved"
+  },
+  "licence_text_sha256": "27a8fb5c6f0bf7ba39f99e3b6ad58b9b8218a080105e3325adc1d04f8e2c9b92",
+  "licence_text": "Log in About your Data Getting started Manage & Share Publish & Cite Find & Re-use Scientific Visualisation NetCDF & OPeNDAP CODECHECK Image interoperability with IIIF RO-CRATE IGSN 4TU.ResearchData Organisation Policies & Guidelines Team & Contact Frequently Asked Questions Strategy 2025 \u2013 2029 Branding Our Community Join our community Community members Community groups FAIR Data Fund Training Training Introduction to Version Control with Git Introduction to programming in research with Python Efficient Research Workflows with the UNIX Shell Materials Collaborations Collaborations Digital Capacity for NES Call 1: Instructors Call for Lesson Dev Open Call: Instructor Training News Latest news Use cases Subscribe to newsletter Log in & Upload Data About Log in / Sign up Log in (Data Repository) Log in (Community) General terms of use for 4TU.Centre for Research Data DOI: 10.4121/resource:terms_of_use Cite Datacite citation style 4TU.Centre for Research Data (2016): General terms of use for 4TU.Centre for Research Data. Version 1. 4TU.ResearchData. dataset. https://doi.org/10.4121/resource:terms_of_use Other citation styles (APA, Harvard, MLA, Vancouver, Chicago, IEEE) available at Datacite Dataset Usage statistics 3443 views 577 downloads Categories Expanding Knowledge Keywords Expanding Knowledge Licence CC0 Interoperability IIIF Manifest RO-Crate Metadata Export as RefWorks BibTeX Reference Manager Endnote DataCite NLM DC CFF by 4TU.Centre for Research Data General terms of use for 4TU.Centre for Research Data, for datasets where no other licence is given. History 2016-01-01 first online, published, posted Publisher 4TU.Centre for Research Data Format media types: application/pdf Data Files (1) 191,259 bytes MD5: 5a37f1aea024a6339971a69994e094d5 General_terms_of_use.pdf Getting started | Contact | Data Collection Policy | Privacy Policy | Terms of Use | Source code Djehuty v26.9.1"
+}
