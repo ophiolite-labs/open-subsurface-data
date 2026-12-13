@@ -1,0 +1,43 @@
+{
+  "format": "osd.custody/2",
+  "record_id": "terranubis/oga-mnsh",
+  "path": "MNSH_OGA_2016_v1.zip",
+  "origin_href": null,
+  "key": "mirror/terranubis/oga-mnsh/a43f4827c816fab8a2d4de8261a6972d952b9542866ac6abc2666146aed43a6c/MNSH_OGA_2016_v1.zip",
+  "href": "https://osd-mirror.fsn1.your-objectstorage.com/mirror/terranubis/oga-mnsh/a43f4827c816fab8a2d4de8261a6972d952b9542866ac6abc2666146aed43a6c/MNSH_OGA_2016_v1.zip",
+  "sha256": "a43f4827c816fab8a2d4de8261a6972d952b9542866ac6abc2666146aed43a6c",
+  "bytes": 11537303224,
+  "copied_at": "2026-12-01T10:22:39Z",
+  "deposit": {
+    "obtained_at": "2026-10-31T00:00:00Z",
+    "by": "maintainer",
+    "publisher_page_url": "https://terranubis.com/datainfo/OGA-MNSH",
+    "publisher_page_sha256": "5032fd6239176b6dbffe4192e45e825cbd058eb2377ed3c240ac36c659a0205b",
+    "licence_text_sha256": "ea9e3c38899a329ada3bdd9c2d50ece7747823209ae2b380825ee7ae3a2e5464"
+  },
+  "licence": {
+    "name": "Open Government Licence v3.0 (as the page labels it)",
+    "spdx": "OGL-UK-3.0",
+    "url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "redistribution": "allowed",
+    "attribution": "required"
+  },
+  "licence_text_sha256": "ea9e3c38899a329ada3bdd9c2d50ece7747823209ae2b380825ee7ae3a2e5464",
+  "attribution": [
+    "## OGA Mid North Sea High",
+    "",
+    "- Record: terranubis/oga-mnsh (collection terranubis--oga-mnsh)",
+    "- Origin: https://terranubis.com/datainfo/OGA-MNSH",
+    "- Licence: Open Government Licence v3.0 (as the page labels it) (OGL-UK-3.0), https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "- Attribution: required",
+    "- Redistribution: allowed",
+    "- Share-alike: not stated",
+    "- Statement: none stated by the publisher in the record",
+    "- Known issue: The page's licence label reads 'License: Open Government License v3.0' (not linked); the OGL v3 webpage is linked under References. Survey description: 'The subsurface data is made freely available [...] under the Open Government License v3.0.' (read 31 Oct 2026)",
+    "- Known issue: The page's printed coordinates (44 07 N / 60 06 W) are those of Penobscot, not of this survey; bbox follows the page's map link."
+  ],
+  "takedown": "https://github.com/ophiolite-labs/open-subsurface-data/issues/new?template=takedown.yml",
+  "removal": {
+    "state": "held"
+  }
+}

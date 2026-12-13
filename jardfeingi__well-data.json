@@ -1,0 +1,45 @@
+{
+  "record_id": "jardfeingi/well-data",
+  "checked_at": "2026-12-13T18:00:04+00:00",
+  "tool_version": "0.1.0",
+  "level": "L1",
+  "checks": [
+    {
+      "name": "origin-reachable",
+      "level": "L1",
+      "outcome": "pass",
+      "detail": "HTTP 202 from https://jf.fo/datur/boridatur/"
+    },
+    {
+      "name": "files-checksummed",
+      "level": "L2",
+      "outcome": "fail",
+      "detail": "the listing (html) names no files"
+    },
+    {
+      "name": "licence-text-captured",
+      "level": "L2",
+      "outcome": "skip",
+      "detail": "no licence.url"
+    },
+    {
+      "name": "outline-present",
+      "level": "L3",
+      "outcome": "fail",
+      "detail": "no outlines file"
+    },
+    {
+      "name": "canonical-conversion",
+      "level": "L4",
+      "outcome": "skip",
+      "detail": "no fidelity record (osd verify <id> --fidelity-from)"
+    }
+  ],
+  "origin": {
+    "http_status": 202,
+    "final_url": "https://jf.fo/datur/boridatur/",
+    "content_type": "text/html",
+    "elapsed_ms": 260,
+    "reachability": "ok"
+  }
+}
